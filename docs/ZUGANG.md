@@ -2,6 +2,8 @@
 
 Die Werkbank liegt öffentlich auf GitHub Pages. Wer sie benutzen darf, entscheidet Tom: Gäste kommen nur über eine
 Einladung (QR-Code) hinein und werden einzeln zugelassen. Tom selbst meldet sich mit einem Passkey (Face ID) an.
+Dazu kommen feste Zugänge mit Anmeldename und Passwort, die Tom über die iPhone-App verwaltet: Vertrag in
+[`docs/LIZENZEN.md`](LIZENZEN.md) (seit Dienst-Fassung 1.1.0), dazu „Zugang beantragen“ mit Freigabe durch Tom (seit 1.2.0).
 
 **Ehrlicher Hinweis:** Das Repository ist öffentlich. Die Anmeldung schützt die gehostete Seite (wer sie im Browser
 öffnet, sieht ohne Zulassung nur die Anmeldemaske), nicht den Quelltext. Wer das Repository herunterlädt, kann die
@@ -67,15 +69,19 @@ Sprache; auf der Freigabeseite zusätzlich die Sitzung.
 
 ## Schutz
 
+- Ohne `Origin`-Kopf (iPhone-App) gehen nur `/api/app/koppeln` und `/api/verwaltung/*` (Code bzw. Bearer nötig),
+  alles andere bleibt an die Ursprungsliste gebunden.
 - CORS nur für die Ursprünge in `server/wrangler.jsonc` (`ORIGINS`: `https://temmchen.github.io`, lokal
   `http://127.0.0.1:*` und `http://localhost:*`); andere Ursprünge bekommen 403.
 - Begrenzer je Minute: Anfragen 60 je IP (eine Klasse teilt sich im Schulnetz oft eine IP) und 120 je Einladung,
-  Statusabfragen und Zeichenprüfungen je 1200 je IP, Passkey 30 je IP, Verwaltung 300 je IP; darüber 429.
+  Statusabfragen und Zeichenprüfungen je 1200 je IP, Passkey 30 je IP, Verwaltung 300 je IP, Anmeldung mit Zugang 30
+  je IP, Koppeln 10 je IP, Anträge 10 je IP; darüber 429. Dazu sperrt der Dienst einen Anmeldenamen nach 8 falschen Passwörtern in
+  15 Minuten für 15 Minuten.
 - Höchstens 300 Gäste und 80 wartende Anfragen je Einladung, 60 Einladungen.
 - Namen: nur Buchstaben, Ziffern, Leerzeichen, Punkt, Bindestrich, Apostroph – alles mit `<`, `>`, `&`, `"` wird
   abgelehnt; angezeigt werden Namen nur über `textContent` (nie als HTML).
 - Passkeys werden im Worker von Hand geprüft (WebCrypto, ES256 und RS256, Face ID/Touch ID verlangt), ohne Paket.
-- Verwaltungsaufrufe nur mit gültiger Sitzung.
+- Verwaltungsaufrufe nur mit gültiger Sitzung oder gültigem App-Schlüssel (nur als Hash gespeichert).
 
 ## Schnittstelle des Workers (alle `POST` mit JSON, außer Status)
 
@@ -91,13 +97,19 @@ Sprache; auf der Freigabeseite zusätzlich die Sitzung.
 | `/api/passkey/anmelden` | `{ vorgang, antwort }` | `{ sitzung, sitzungBis, zeichen, bis }` |
 | `/api/abmelden` | Bearer | `{ ok }` |
 | `/api/verwaltung/<aktion>` | Bearer + Daten | `uebersicht`, `einladung-neu {bezeichnung, bis: "JJJJ-MM-TT", hoechst}`, `einladung-aendern {einladung, aktion: schliessen/oeffnen/beenden}`, `einladung-loeschen {einladung}`, `gaeste-loeschen {einladung}`, `gast-setzen {gast, zustand: frei/abgelehnt/gesperrt}`, `gast-loeschen {gast}` |
+| `/api/lizenz/anmelden` | `{ kennung, passwort }` | `{ zeichen, bis, name, art }` – Zugang mit Passwort (LIZENZEN.md) |
+| `/api/app/koppeln` | `{ code, geraet }` (auch ohne `Origin`) | `{ schluessel, konto, app }` |
+| `/api/lage` | – | `{ antraege }` – ob die Maske „Zugang beantragen“ zeigt |
+| `/api/antrag/stellen` | `{ name, passwort, notiz? }` | `{ antrag, schluessel, kennung, name }` |
+| `/api/antrag/status` | `{ antrag, schluessel }` | `{ zustand, kennung, name }` (+ `zeichen, bis, art` bei `aktiv`) |
+| `/api/verwaltung/…` (neu) | Bearer + Daten | `einstellung`, `app-code`, `app-entkoppeln`, `lizenz-neu`, `lizenz-aendern`, `lizenz-passwort`, `lizenz-loeschen`; `uebersicht` zusätzlich mit `lizenzen`, `apps` und `antraege` – Einzelheiten in LIZENZEN.md |
 
 Fehler: `{ fehler: "<kennung>" }` mit passendem HTTP-Status (400, 401, 403, 404, 409, 410, 413, 429, 503).
 
 ## Prüfen (lokal, ohne Konto)
 
 ```
-node --test tests/zugang*.test.mjs        # Logik, Router, Tor, Passkeys, QR (nachgebildete Ablage)
+node --test tests/zugang*.test.mjs        # Logik, Router, Tor, Passkeys, QR, Zugänge, Koppeln (nachgebildete Ablage)
 cd server && npm install && npm run ablauf # ganzer Ablauf gegen den echten Worker in wrangler dev --local
 ```
 
@@ -122,7 +134,7 @@ Alle Befehle im Terminal am Mac Studio. Nichts davon ist bisher geschehen; ohne 
    npx wrangler deploy
    ```
    wrangler nennt am Ende die Adresse, z. B. `https://werkbank-zugang.<name>.workers.dev`. Prüfen:
-   `curl https://werkbank-zugang.<name>.workers.dev/api/status` → `{"ok":true,"version":"1.0.0"}`.
+   `curl https://werkbank-zugang.<name>.workers.dev/api/status` → `{"ok":true,"version":"1.2.0"}`.
    (Scheitert es wegen des Datenstandorts, in `wrangler.jsonc` `"JURISDICTION": ""` setzen und erneut veröffentlichen.)
 4. **Geheimnis `SIGNATUR` setzen** (langer Zufallswert, muss sich niemand merken):
    ```

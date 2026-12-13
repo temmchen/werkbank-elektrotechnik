@@ -1,7 +1,9 @@
 // Ganzer Ablauf gegen den echten Worker in `wrangler dev --local` (kein Konto, kein Netz, Wegwerf-Speicher).
 // Aufruf im Ordner server/: `npm run ablauf` (nach `npm install`) oder mit einem vorhandenen wrangler:
 //   WRANGLER=/pfad/zu/node_modules/.bin/wrangler node tests/ablauf-lokal.mjs
-// Spielt: Passkey einrichten → Einladung → Gast fragt an → wartet → Zulassen → Zeichen gültig → Sperren → ungültig.
+// Spielt: Passkey einrichten → Einladung → Gast fragt an → wartet → Zulassen → Zeichen gültig → Sperren → ungültig;
+// dann Zugang mit Passwort (anlegen, anmelden, neues Passwort), Koppeln der iPhone-App (ohne Origin) und
+// „Zugang beantragen“ (Schalter, Antrag, Freigabe), docs/LIZENZEN.md.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -53,8 +55,9 @@ for (;;) {
   await new Promise((r) => setTimeout(r, 250));
 }
 
-async function api(pfad, body = {}, token) {
-  const headers = { Origin: URSPRUNG, 'Content-Type': 'application/json', 'CF-Connecting-IP': '10.2.2.2' };
+async function api(pfad, body = {}, token, ursprung = URSPRUNG) {
+  const headers = { 'Content-Type': 'application/json', 'CF-Connecting-IP': '10.2.2.2' };
+  if (ursprung) headers.Origin = ursprung;
   if (token) headers.Authorization = `Bearer ${token}`;
   const r = await fetch(basis + pfad, { method: 'POST', headers, body: JSON.stringify(body) });
   return { status: r.status, daten: await r.json(), cors: r.headers.get('access-control-allow-origin') };
@@ -103,6 +106,80 @@ try {
   const fremd = await fetch(basis + '/api/zeichen/pruefen', { method: 'POST', headers: { Origin: 'https://boese.example' }, body: '{}' });
   assert.equal(fremd.status, 403);
   schritt('Fremder Ursprung abgewiesen');
+
+  // Zugang mit Passwort
+  const st = await (await fetch(basis + '/api/status')).json();
+  assert.equal(st.version, '1.2.0');
+  const ln = await api('/api/verwaltung/lizenz-neu', { name: 'Marc Weber', art: 'schueler', bis: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) }, sitzung);
+  assert.equal(ln.status, 200, JSON.stringify(ln.daten));
+  assert.equal(ln.daten.lizenz.kennung, 'marc.weber');
+  assert.match(ln.daten.passwort, /^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
+  const falsch = await api('/api/lizenz/anmelden', { kennung: 'marc.weber', passwort: 'falsch-falsch' });
+  const unbekannt = await api('/api/lizenz/anmelden', { kennung: 'niemand', passwort: 'falsch-falsch' });
+  assert.deepEqual([falsch.status, falsch.daten, unbekannt.status, unbekannt.daten], [401, { fehler: 'anmeldung' }, 401, { fehler: 'anmeldung' }]);
+  const t0 = Date.now();
+  const gut = await api('/api/lizenz/anmelden', { kennung: 'MARC.WEBER', passwort: ` ${ln.daten.passwort.toUpperCase()} ` });
+  const dauer = Date.now() - t0;
+  assert.equal(gut.status, 200, JSON.stringify(gut.daten));
+  assert.deepEqual([gut.daten.name, gut.daten.art], ['Marc Weber', 'schueler']);
+  const gp = await api('/api/zeichen/pruefen', { zeichen: gut.daten.zeichen });
+  assert.deepEqual([gp.daten.gueltig, gp.daten.art, gp.daten.name], [true, 'schueler', 'Marc Weber']);
+  schritt(`Zugang angelegt, Anmeldung (PBKDF2 im Worker, ${dauer} ms), falsches Passwort und unbekannter Name gleich abgewiesen`);
+  assert.equal((await api('/api/lizenz/anmelden', { kennung: 'marc.weber', passwort: ln.daten.passwort }, null, null)).status, 403);
+  schritt('Anmeldung ohne Origin abgewiesen');
+
+  // iPhone-App koppeln (ohne Origin wie die App)
+  const code = await api('/api/verwaltung/app-code', {}, sitzung);
+  assert.match(code.daten.code, /^\d{8}$/);
+  const kop = await api('/api/app/koppeln', { code: code.daten.code, geraet: 'iPhone von Tom' }, null, null);
+  assert.equal(kop.status, 200, JSON.stringify(kop.daten));
+  assert.equal(kop.cors, null);
+  assert.equal((await api('/api/app/koppeln', { code: code.daten.code, geraet: 'iPhone' }, null, null)).daten.fehler, 'code');
+  const app = kop.daten.schluessel;
+  const ua = await api('/api/verwaltung/uebersicht', {}, app, null);
+  assert.equal(ua.status, 200);
+  assert.deepEqual([ua.daten.lizenzen.length, ua.daten.apps.length, ua.daten.apps[0].geraet], [1, 1, 'iPhone von Tom']);
+  assert.ok(!JSON.stringify(ua.daten).includes('salz') && !JSON.stringify(ua.daten).includes('hash'));
+  assert.equal((await api('/api/verwaltung/app-code', {}, app, null)).status, 403);
+  schritt('App gekoppelt (Code einmalig), Übersicht mit App-Schlüssel ohne Origin, kein Koppel-Code für die App');
+
+  const np = await api('/api/verwaltung/lizenz-passwort', { lizenz: ln.daten.lizenz.id }, app, null);
+  assert.equal(np.status, 200);
+  assert.deepEqual((await api('/api/zeichen/pruefen', { zeichen: gut.daten.zeichen })).daten, { gueltig: false, grund: 'widerrufen' });
+  assert.equal((await api('/api/lizenz/anmelden', { kennung: 'marc.weber', passwort: np.daten.passwort })).status, 200);
+  await api('/api/verwaltung/lizenz-aendern', { lizenz: ln.daten.lizenz.id, zustand: 'gesperrt' }, app, null);
+  assert.equal((await api('/api/lizenz/anmelden', { kennung: 'marc.weber', passwort: np.daten.passwort })).status, 403);
+  schritt('Neues Passwort aus der App: altes Zeichen ungültig; gesperrt → 403');
+
+  assert.equal((await api('/api/verwaltung/app-entkoppeln', { app: ua.daten.apps[0].id }, sitzung)).status, 200);
+  assert.equal((await api('/api/verwaltung/uebersicht', {}, app, null)).status, 401);
+  assert.equal((await api('/api/verwaltung/lizenz-loeschen', { lizenz: ln.daten.lizenz.id }, sitzung)).status, 200);
+  schritt('Entkoppelt → App-Schlüssel ungültig; Zugang gelöscht');
+
+  // Zugang beantragen
+  assert.deepEqual((await api('/api/lage')).daten, { antraege: false });
+  assert.equal((await api('/api/antrag/stellen', { name: 'Lea Muster', passwort: 'mein passwort 1' })).daten.fehler, 'aus');
+  assert.deepEqual((await api('/api/verwaltung/einstellung', { antraege: true }, sitzung)).daten, { antraege: true });
+  assert.deepEqual((await api('/api/lage')).daten, { antraege: true });
+  const antr = await api('/api/antrag/stellen', { name: 'Lea Muster', passwort: 'Mein Passwort 1', notiz: '2GIGF' });
+  assert.equal(antr.status, 200, JSON.stringify(antr.daten));
+  assert.equal(antr.daten.kennung, 'lea.muster');
+  assert.equal((await api('/api/antrag/status', { antrag: antr.daten.antrag, schluessel: antr.daten.schluessel })).daten.zustand, 'beantragt');
+  assert.equal((await api('/api/antrag/status', { antrag: antr.daten.antrag, schluessel: 'falsch' })).status, 404);
+  assert.deepEqual((await api('/api/lizenz/anmelden', { kennung: 'lea.muster', passwort: 'mein passwort 1' })).daten, { fehler: 'wartet' });
+  const ueb = await api('/api/verwaltung/uebersicht', {}, sitzung);
+  assert.deepEqual([ueb.daten.antraege, ueb.daten.offen, ueb.daten.lizenzen[0].zustand, ueb.daten.lizenzen[0].notiz], [true, 1, 'beantragt', '2GIGF']);
+  schritt('Schalter an, Antrag gestellt, wartet (Anmeldung 403), Lehrkraft sieht ihn');
+  assert.equal((await api('/api/verwaltung/lizenz-aendern', { lizenz: antr.daten.antrag, zustand: 'aktiv' }, sitzung)).daten.fehler, 'bis');
+  const bisTag = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  assert.equal((await api('/api/verwaltung/lizenz-aendern', { lizenz: antr.daten.antrag, zustand: 'aktiv', bis: bisTag }, sitzung)).status, 200);
+  const fr = await api('/api/antrag/status', { antrag: antr.daten.antrag, schluessel: antr.daten.schluessel });
+  assert.equal(fr.daten.zustand, 'aktiv');
+  assert.equal((await api('/api/zeichen/pruefen', { zeichen: fr.daten.zeichen })).daten.gueltig, true);
+  assert.equal((await api('/api/lizenz/anmelden', { kennung: 'lea.muster', passwort: 'mein passwort 1' })).status, 200);
+  assert.equal((await api('/api/verwaltung/lizenz-loeschen', { lizenz: antr.daten.antrag }, sitzung)).status, 200);
+  assert.deepEqual((await api('/api/antrag/status', { antrag: antr.daten.antrag, schluessel: antr.daten.schluessel })).daten, { zustand: 'abgelehnt' });
+  schritt('Freigabe nur mit Ablauf → Zeichen über den Status, Anmeldung geht; gelöscht → abgelehnt');
   console.log('Ablauf mit wrangler dev: alles in Ordnung.');
 } catch (e) {
   console.error('✖', e.message);

@@ -1,5 +1,6 @@
 // Freigabeseite (zugang/index.html): Lehrkraft meldet sich mit Passkey an, legt Einladungen mit QR-Code an,
-// lässt Gäste zu oder lehnt sie ab, sperrt und löscht. Alle Namen gehen nur über textContent in die Seite.
+// lässt Gäste zu oder lehnt sie ab, sperrt und löscht, koppelt die iPhone-App (docs/LIZENZEN.md).
+// Alle Namen gehen nur über textContent in die Seite.
 import { NetzFehler, ladeKonfig, rufe } from './api.js';
 import { entfernen, lesen, schreiben } from './ablage.js';
 import { passkeyAnmelden, passkeyEinrichten, passkeysMoeglich } from './passkey.js';
@@ -18,6 +19,9 @@ let uhr = null;
 let ton = null;            // AudioContext, erst nach einer Berührung erlaubt (iOS)
 let qrEinladung = null;
 let letzterStand = '';     // zuletzt gezeichneter Stand (unverändert → nicht neu zeichnen)
+let serverVersatz = 0;     // Uhr des Dienstes minus eigene Uhr (für die Restzeit des Koppel-Codes)
+let appCode = null;        // { code, ende (eigene Uhr), bekannt: Set der App-Kennungen beim Erzeugen }
+let appUhr = null;         // Sekundentakt der Restzeit
 
 // ------------------------------------------------------------------ kleine Helfer
 
@@ -42,6 +46,8 @@ function melde(text, fehler = false) {
 const datum = (ms) => new Date(ms).toLocaleDateString(sprache() === 'fr' ? 'fr-LU' : 'de-LU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }); // Abläufe sind Tagesenden in UTC
 const zeit = (ms) => new Date(ms).toLocaleTimeString(sprache() === 'fr' ? 'fr-LU' : 'de-LU', { hour: '2-digit', minute: '2-digit' });
 const isoTag = (ms) => new Date(ms).toISOString().slice(0, 10);
+const ortsDatum = (ms) => new Date(ms).toLocaleDateString(sprache() === 'fr' ? 'fr-LU' : 'de-LU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const ortsZeit = (ms) => new Date(ms).toLocaleString(sprache() === 'fr' ? 'fr-LU' : 'de-LU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 function sitzung() {
   const s = lesen(SITZUNG);
@@ -107,6 +113,7 @@ function signal() {
 function abgemeldet(hinweis = '') {
   entfernen(SITZUNG);
   stoppen();
+  appCodeWeg();
   daten = null;
   letzterStand = '';
   bekannteWartende = null;
@@ -177,6 +184,7 @@ async function aktualisieren() {
   const neu = await verwaltung('uebersicht');
   if (neu) {
     daten = neu;
+    if (Number.isFinite(neu.jetzt)) serverVersatz = neu.jetzt - Date.now();
     pruefeNeueAnfragen();
     zeichneUebersicht();
   }
@@ -226,11 +234,13 @@ function zeichneUebersicht(erzwingen = false) {
       el('section', { class: 'karte', id: 'abschnitt-anfragen' }),
       neuesFormular(),
       el('section', { class: 'karte', id: 'abschnitt-liste' }),
+      appAbschnitt(),
       weitererPasskey(),
     );
     erzwingen = true;
   }
-  const stand = JSON.stringify([sprache(), daten.einladungen]);
+  appCodeEingeloest();
+  const stand = JSON.stringify([sprache(), daten.einladungen, daten.apps || []]);
   if (!erzwingen && stand === letzterStand) return;
   letzterStand = stand;
   const ende = daten.schuljahresende;
@@ -257,6 +267,103 @@ function zeichneUebersicht(erzwingen = false) {
   liste.replaceChildren(el('h2', { text: t('einladungen') }));
   if (!daten.einladungen.length) liste.append(el('p', { class: 'hinweis', text: t('keineEinladungen') }));
   for (const e of daten.einladungen) liste.append(zeichneEinladung(e, offenesDetails.has(e.id)));
+  zeichneApps();
+}
+
+// ------------------------------------------------------------------ iPhone-App koppeln
+
+/** Abschnitt „iPhone-App koppeln“ (entsteht einmal; Code und Liste werden darin erneuert). */
+function appAbschnitt() {
+  const knopf = el('button', { class: 'haupt', type: 'button', id: 'app-knopf', text: t('appCodeKnopf') });
+  knopf.addEventListener('click', async () => {
+    tonFreigeben();
+    knopf.disabled = true;
+    const r = await verwaltung('app-code');
+    knopf.disabled = false;
+    if (!r || typeof r.code !== 'string' || !/^\d{8}$/.test(r.code)) return;
+    const dauer = Math.max(0, Math.min(10 * 60_000, r.bis - serverVersatz - Date.now()));
+    appCode = { code: r.code, ende: Date.now() + dauer, bekannt: new Set((daten?.apps || []).map((a) => a.id)) };
+    melde('');
+    zeigeAppCode();
+  });
+  const kopieren = el('button', { type: 'button', id: 'app-kopieren', text: t('appKopieren') });
+  kopieren.addEventListener('click', async () => {
+    if (!appCode) return;
+    try { await navigator.clipboard.writeText(appCode.code); melde(t('appKopiert')); } catch { /* ohne Zwischenablage */ }
+  });
+  return el('section', { class: 'karte', id: 'abschnitt-app' },
+    el('h2', { id: 'app-titel', text: t('appTitel') }),
+    el('p', { class: 'hinweis', id: 'app-hinweis', text: t('appHinweis') }),
+    el('div', { class: 'app-code-feld', id: 'app-code-feld', hidden: true },
+      el('div', { class: 'app-code', id: 'app-code', 'aria-live': 'polite' }),
+      el('div', { class: 'zeile app-code-zeile' }, kopieren, el('span', { class: 'hinweis', id: 'app-restzeit' }))),
+    el('div', { class: 'zeile' }, knopf),
+    el('h3', { id: 'app-geraete', text: t('appGeraete') }),
+    el('ul', { class: 'gaeste', id: 'app-liste' }));
+}
+
+function zeigeAppCode() {
+  if (!$('app-code-feld')) return;
+  if (appUhr) clearInterval(appUhr);
+  const c = appCode.code;
+  $('app-code').textContent = `${c.slice(0, 4)} ${c.slice(4)}`;
+  $('app-code-feld').hidden = false;
+  $('app-knopf').textContent = t('appCodeNeu');
+  restzeit();
+  appUhr = setInterval(restzeit, 1000);
+}
+
+function restzeit() {
+  if (!appCode) return;
+  const rest = appCode.ende - Date.now();
+  if (rest <= 0) { appCodeWeg(); melde(t('appAbgelaufen'), true); return; }
+  const s = Math.ceil(rest / 1000);
+  $('app-restzeit').textContent = t('appRestzeit', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+}
+
+function appCodeWeg() {
+  appCode = null;
+  if (appUhr) { clearInterval(appUhr); appUhr = null; }
+  if (!$('app-code-feld')) return;
+  $('app-code-feld').hidden = true;
+  $('app-code').textContent = '';
+  $('app-restzeit').textContent = '';
+  $('app-knopf').textContent = t('appCodeKnopf');
+}
+
+/** Ist seit dem Erzeugen ein neues Gerät dazugekommen, ist der Code verbraucht. */
+function appCodeEingeloest() {
+  if (!appCode || !daten) return;
+  if ((daten.apps || []).some((a) => !appCode.bekannt.has(a.id))) { appCodeWeg(); melde(t('appGekoppelt')); }
+}
+
+function zeichneApps() {
+  const liste = $('app-liste');
+  if (!liste) return;
+  const apps = Array.isArray(daten.apps) ? daten.apps : [];
+  liste.replaceChildren();
+  if (!apps.length) liste.append(el('li', {}, el('span', { class: 'hinweis', text: t('appKeine') })));
+  for (const a of apps) {
+    const zeiten = [t('appSeit', ortsDatum(a.erstellt)), a.zuletzt ? t('appZuletzt', ortsZeit(a.zuletzt)) : ''].filter(Boolean).join(' · ');
+    liste.append(el('li', {},
+      el('span', { class: 'name', text: a.geraet }),
+      el('span', { class: 'hinweis', text: zeiten }),
+      el('button', {
+        class: 'nein', type: 'button', text: t('appEntkoppeln'),
+        onclick: () => loeschen('app-entkoppeln', { app: a.id }, t('sicherEntkoppeln', a.geraet)),
+      }),
+    ));
+  }
+}
+
+function appTexte() {
+  if (!$('abschnitt-app')) return;
+  $('app-titel').textContent = t('appTitel');
+  $('app-hinweis').textContent = t('appHinweis');
+  $('app-geraete').textContent = t('appGeraete');
+  $('app-kopieren').textContent = t('appKopieren');
+  $('app-knopf').textContent = t(appCode ? 'appCodeNeu' : 'appCodeKnopf');
+  restzeit();
 }
 
 function neuesFormular() {
@@ -304,6 +411,7 @@ function formularTexte() {
   $('l-hoechst').textContent = t('hoechst');
   $('anlegen').textContent = t('anlegen');
   $('weiter').textContent = t('weitererPasskey');
+  appTexte();
 }
 
 function weitererPasskey() {

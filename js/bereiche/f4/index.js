@@ -574,6 +574,137 @@ function komp(id, R, Lw, C, titel, text, frage, soll) {
     soll: [{ name: 'R1', groesse: 'u', wert: 230 * Math.SQRT2 }, { name: 'P1', groesse: 'i', wert: 2.3 * Math.SQRT2 }, { name: 'R1', groesse: 'p', wert: 2 * 230 * 230 / 100 }] });
 }
 
+// ================================================================ Erweiterung 0.11: Bandsperre, Wien-Glied, Maxwell-Brücke, RC-Kette, Filter weit über f_g
+// ---------------------------------------------------------------- Bandsperre (Sperrkreis im Längszweig)
+// Reale Spule R = 10 Ω, L = 0,1 H parallel C = 0,1 µF; R1 = 1 kΩ am Ausgang; U = 10 V bei f_0 = 1/(2π·√(L·C)) = 1591,5 Hz (ω_0 = 10⁴ s⁻¹)
+// Z_Sperr = (R + jω_0·L)/(jω_0·R·C) = (10 + j·1000)/(j·0,01) = 100 000 − j·1000 Ω (Resonanzwiderstand ≈ L/(R·C) = 100 kΩ)
+// I = 10 V/|101 000 − j·1000| = 10 V/101 005 Ω = 99,0 µA; U_R1 = 0,0990 V (fast alles gesperrt)
+// U_Sperr = I·|Z_Sperr| = 9,901 V; Kreisstrom I_C = U_Sperr·ω_0·C = 9,901 mA (100-fach überhöht)
+{
+  const f0 = 1 / (2 * Math.PI * Math.sqrt(0.1 * 0.1e-6)), Zs = { re: 1e5, im: -1000 }, Z = Math.hypot(Zs.re + 1000, Zs.im), I = 10 / Z, Us = I * Math.hypot(Zs.re, Zs.im);
+  const { a, g, p1 } = rahmen('Bandsperre', 10, f0);
+  const l1 = a.b('f4.RealeSpule', 'L1', 320, 100, { R: 10, L: 0.1 }), c1 = a.b('C', 'C1', 320, 40, { C: 0.1e-6 }), r1 = a.b('R', 'R1', 480, 220, { R: 1000 }, 90);
+  a.d([p1, 'b'], [l1, 'a']); a.d([280, 100], [280, 40], [c1, 'a']); a.d([c1, 'b'], [360, 40], [360, 100]); a.d([l1, 'b'], [480, 100], [r1, 'a']); a.d([r1, 'b'], [480, 340], [80, 340], [g, 'b']);
+  neu({ id: 'bandsperre', steckbrief: 'f4.bandsperre', titel: N('Bandsperre mit Sperrkreis', 'Filtre coupe-bande à circuit bouchon'),
+    text: N('Spule und Kondensator parallel im Längszweig bilden einen Sperrkreis. Bei seiner Resonanzfrequenz 1,59 kHz wird er sehr hochohmig (etwa 100 kΩ): am Ausgang R1 kommt nur noch 1 % der Spannung an, während im Kreis selbst ein hundertfach größerer Strom pendelt.',
+      'La bobine et le condensateur en parallèle dans la branche série forment un circuit bouchon. À sa fréquence de résonance de 1,59 kHz, il devient très résistant (environ 100 kΩ) : la sortie R1 ne reçoit plus que 1 % de la tension, tandis qu’un courant cent fois plus grand circule dans le circuit lui-même.'),
+    frage: N('Wie groß ist U_R1 bei 50 Hz?', 'Que vaut U_R1 à 50 Hz ?'),
+    schaltung: a.fertig(), oszi: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }],
+    zeiger: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }, { name: 'L1', groesse: 'u' }, { name: 'C1', groesse: 'i' }, { name: 'L1', groesse: 'i' }, { name: 'P1', groesse: 'i' }],
+    bode: { quelle: 'G1', aus: { name: 'R1', groesse: 'u' }, fmin: 10, fmax: 1e5, f0 },
+    soll: [{ name: 'R1', groesse: 'u', wert: I * 1000 }, { name: 'P1', groesse: 'i', wert: I }, { name: 'C1', groesse: 'u', wert: Us }, { name: 'C1', groesse: 'i', wert: Us * 1e4 * 0.1e-6 }] });
+}
+
+// ---------------------------------------------------------------- Wien-Glied (Wien-Brücke, Zweig mit Mitkopplung)
+// R1 = R2 = 1 kΩ, C1 = C2 = 1 µF: f_0 = 1/(2π·R·C) = 159,15 Hz, dort X_C = R
+// Reihen-RC: Z_1 = R − jR; Parallel-RC: Z_2 = R ∥ (−jR) = R·(1 − j)/2 → Z_1 = 2·Z_2 · … genauer: U_a/U = Z_2/(Z_1 + Z_2) = 1/3 mit φ = 0°
+// U = 9 V → U_R2 = 3 V, in Phase mit G1; I = U/|Z_1 + Z_2| = 9 V/|1500 − j·1500| = 4,243 mA; U_R1 = 4,243 V
+{
+  const f0 = 1 / (2 * Math.PI * 1e-3);
+  const { a, g, p1 } = rahmen('Wien-Glied', 9, f0);
+  const r1 = a.b('R', 'R1', 320, 100, { R: 1000 }), c1 = a.b('C', 'C1', 440, 100, { C: 1e-6 }), r2 = a.b('R', 'R2', 560, 220, { R: 1000 }, 90), c2 = a.b('C', 'C2', 680, 220, { C: 1e-6 }, 90);
+  a.d([p1, 'b'], [r1, 'a']); a.d([r1, 'b'], [c1, 'a']); a.d([c1, 'b'], [680, 100], [c2, 'a']); a.d([560, 100], [r2, 'a']);
+  a.d([c2, 'b'], [680, 340], [80, 340], [g, 'b']); a.d([r2, 'b'], [560, 340]);
+  neu({ id: 'wien-glied', steckbrief: 'f4.wienglied', titel: N('Wien-Glied (Wien-Brücke)', 'Réseau de Wien (pont de Wien)'),
+    text: N('Ein Reihen-RC-Glied und ein Parallel-RC-Glied bilden einen Spannungsteiler. Bei f_0 = 1/(2π·R·C) = 159 Hz liegt am Ausgang genau ein Drittel der Eingangsspannung, und zwar ohne Phasenverschiebung – darauf beruht der Wien-Oszillator.',
+      'Une cellule RC série et une cellule RC parallèle forment un diviseur de tension. À f_0 = 1/(2π·R·C) = 159 Hz, la sortie reçoit exactement un tiers de la tension d’entrée, sans déphasage – c’est le principe de l’oscillateur de Wien.'),
+    frage: N('Welche Verstärkung muss ein Verstärker haben, damit mit diesem Glied eine Schwingung entsteht?', 'Quel gain doit avoir un amplificateur pour qu’une oscillation naisse avec ce réseau ?'),
+    schaltung: a.fertig(), oszi: [{ name: 'G1', groesse: 'u' }, { name: 'R2', groesse: 'u' }],
+    zeiger: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }, { name: 'C1', groesse: 'u' }, { name: 'R2', groesse: 'u' }, { name: 'P1', groesse: 'i' }],
+    bode: { quelle: 'G1', aus: { name: 'R2', groesse: 'u' }, fmin: 1, fmax: 1e4, f0 },
+    soll: [{ name: 'R2', groesse: 'u', wert: 3 }, { name: 'R2', groesse: 'phi', wert: 0, abs: 0.01 }, { name: 'P1', groesse: 'i', wert: 9 / Math.hypot(1500, 1500) }, { name: 'R1', groesse: 'u', wert: 9000 / Math.hypot(1500, 1500) }] });
+}
+
+// ---------------------------------------------------------------- Maxwell-Wien-Brücke (Induktivitätsmessung)
+// Links oben die zu messende reale Spule (R_x = 20 Ω, L_x = 0,5 H), links unten R3 = 1 kΩ; rechts oben R2 = 1 kΩ, rechts unten R4 = 50 kΩ ∥ C4 = 0,5 µF
+// Abgleich Z_x · Z_4 = R2 · R3 → L_x = R2 · R3 · C4 = 0,5 H; R_x = R2 · R3 / R4 = 20 Ω (unabhängig von der Frequenz)
+// 10 V, 1 kHz: X_Lx = 3141,6 Ω; φ_links = 10 V · R3/|R3 + R_x + jX_Lx| = 10 V · 1000/|1020 + j·3141,6| = 3,028 V = φ_rechts → U_Br = 0
+{
+  const a = aufbau('Maxwell-Wien-Brücke');
+  const g = a.b('UW', 'G1', 80, 220, { U: 10, f: 1000 });
+  const lx = a.b('f4.RealeSpule', 'L1', 240, 140, { R: 20, L: 0.5 }, 90), r3 = a.b('R', 'R3', 240, 300, { R: 1000 }, 90), r2 = a.b('R', 'R2', 440, 140, { R: 1000 }, 90),
+    r4 = a.b('R', 'R4', 400, 300, { R: 50000 }, 90), c4 = a.b('C', 'C4', 480, 300, { C: 0.5e-6 }, 90), p1 = a.b('VM', 'P1', 340, 220);
+  a.d([g, 'a'], [80, 60], [440, 60], [r2, 'a']); a.d([240, 60], [lx, 'a']); a.d([lx, 'b'], [r3, 'a']); a.d([r2, 'b'], [440, 240], [400, 240], [r4, 'a']); a.d([440, 240], [480, 240], [c4, 'a']);
+  a.d([240, 220], [p1, 'a']); a.d([p1, 'b'], [440, 220]); a.d([c4, 'b'], [480, 380], [80, 380], [g, 'b']); a.d([r3, 'b'], [240, 380]); a.d([r4, 'b'], [400, 380]);
+  const U3 = 10 * 1000 / Math.hypot(1020, 2 * Math.PI * 1000 * 0.5);
+  neu({ id: 'maxwell-bruecke', steckbrief: 'f4.wechselstrombruecke', titel: N('Maxwell-Wien-Brücke (Induktivitätsmessung)', 'Pont de Maxwell-Wien (mesure d’inductance)'),
+    text: N('Die unbekannte Spule wird mit einem R-C-Zweig im gegenüberliegenden Brückenarm verglichen. Abgleich in Betrag und Phase verlangt zwei Bedingungen: L_x = R2 · R3 · C4 und R_x = R2 · R3/R4. Hier ist die Brücke abgeglichen, P1 zeigt null.',
+      'La bobine inconnue est comparée à une branche R-C dans le bras opposé du pont. L’équilibre en module et en phase exige deux conditions : L_x = R2 · R3 · C4 et R_x = R2 · R3/R4. Ici le pont est équilibré, P1 indique zéro.'),
+    frage: N('Welchen Wert muss C4 haben, wenn die Spule 0,2 H hat?', 'Quelle valeur doit avoir C4 si la bobine fait 0,2 H ?'),
+    schaltung: a.fertig(), zeiger: [{ name: 'G1', groesse: 'u' }, { name: 'R3', groesse: 'u' }, { name: 'R4', groesse: 'u' }, { name: 'L1', groesse: 'u' }],
+    soll: [{ name: 'P1', groesse: 'u', wert: 0, abs: 1e-3 }, { name: 'R3', groesse: 'u', wert: U3 }, { name: 'R4', groesse: 'u', wert: U3 }] });
+}
+
+// ---------------------------------------------------------------- RC-Kette mit 180° Phasendrehung (Phasenschieber-Oszillator)
+// Drei Hochpassglieder C – R hintereinander, R = 1 kΩ, C = 1 µF; bei ω = 1/(√6 · R · C) (f = 64,97 Hz) gilt U_a/U = −1/29
+// Rückwärts mit X = 1/(ωC) = √6 · R gerechnet (U_R3 = 1 V, Bezug R = 1): U_R2 = 1 − j√6 → √7 = 2,646 V; U_R1 = −5 − j·3√6 → √79 = 8,888 V;
+// I_C1 = (−3 − j·4√6)/R → √105 mA = 10,25 mA; U = U_R1 − jX · I_C1 = −29 V: also U = 29 V → U_R3 = 1 V, gegenphasig zu G1 (180°)
+{
+  const f = 1 / (2 * Math.PI * Math.sqrt(6) * 1e-3);
+  const { a, g, p1 } = rahmen('RC-Kette', 29, f);
+  const c1 = a.b('C', 'C1', 300, 100, { C: 1e-6 }), r1 = a.b('R', 'R1', 380, 220, { R: 1000 }, 90), c2 = a.b('C', 'C2', 460, 100, { C: 1e-6 }), r2 = a.b('R', 'R2', 540, 220, { R: 1000 }, 90),
+    c3 = a.b('C', 'C3', 620, 100, { C: 1e-6 }), r3 = a.b('R', 'R3', 700, 220, { R: 1000 }, 90);
+  a.d([p1, 'b'], [c1, 'a']); a.d([c1, 'b'], [c2, 'a']); a.d([380, 100], [r1, 'a']); a.d([c2, 'b'], [c3, 'a']); a.d([540, 100], [r2, 'a']); a.d([c3, 'b'], [700, 100], [r3, 'a']);
+  a.d([r3, 'b'], [700, 340], [80, 340], [g, 'b']); a.d([r1, 'b'], [380, 340]); a.d([r2, 'b'], [540, 340]);
+  neu({ id: 'rc-kette-180', steckbrief: 'f4.rckette', titel: N('RC-Kette: 180° Phasendrehung', 'Chaîne RC : déphasage de 180°'),
+    text: N('Jedes RC-Glied dreht die Phase um weniger als 90°, drei hintereinander schaffen zusammen 180°. Das geschieht bei f = 1/(2π · √6 · R · C) = 65 Hz; die Spannung sinkt dabei auf 1/29.',
+      'Chaque cellule RC déphase de moins de 90° ; trois en cascade atteignent ensemble 180°. Cela se produit à f = 1/(2π · √6 · R · C) = 65 Hz ; la tension tombe alors à 1/29.'),
+    frage: N('Welche Verstärkung braucht ein invertierender Verstärker, damit mit dieser Kette ein Oszillator entsteht?', 'Quel gain doit avoir un amplificateur inverseur pour réaliser un oscillateur avec cette chaîne ?'),
+    schaltung: a.fertig(), oszi: [{ name: 'G1', groesse: 'u' }, { name: 'R3', groesse: 'u' }],
+    zeiger: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }, { name: 'R2', groesse: 'u' }, { name: 'R3', groesse: 'u' }],
+    bode: { quelle: 'G1', aus: { name: 'R3', groesse: 'u' }, fmin: 1, fmax: 1e4 },
+    soll: [{ name: 'R3', groesse: 'u', wert: 1 }, { name: 'R2', groesse: 'u', wert: Math.sqrt(7) }, { name: 'R1', groesse: 'u', wert: Math.sqrt(79) }, { name: 'P1', groesse: 'i', wert: Math.sqrt(105) / 1000 }] });
+}
+
+// ---------------------------------------------------------------- RC-Tiefpass eine Dekade über der Grenzfrequenz
+// R = 1 kΩ, C = 1 µF (f_g = 159,15 Hz), f = 10 · f_g = 1591,5 Hz: X_C = R/10 = 100 Ω
+// U_C/U = 1/√(1 + 10²) = 0,0995 → U_C = 0,995 V bei U = 10 V (−20 dB); I = 10 V/√(1000² + 100²) = 9,950 mA; φ_UC gegen U ≈ −84,3°
+neu({ id: 'tiefpass-dekade', steckbrief: 'f4.filter', titel: N('RC-Tiefpass bei zehnfacher Grenzfrequenz', 'Passe-bas RC à dix fois la fréquence de coupure'),
+  text: N('Eine Dekade über der Grenzfrequenz ist X_C nur noch ein Zehntel von R: am Kondensator liegt knapp ein Zehntel der Eingangsspannung (−20 dB), fast um 90° nacheilend. Jede weitere Dekade dämpft um weitere 20 dB.',
+    'Une décade au-dessus de la fréquence de coupure, X_C ne vaut plus qu’un dixième de R : le condensateur reçoit à peine un dixième de la tension d’entrée (−20 dB), avec un retard proche de 90°. Chaque décade supplémentaire atténue de 20 dB de plus.'),
+  frage: N('Wie groß ist U_C bei 15,9 kHz?', 'Que vaut U_C à 15,9 kHz ?'),
+  schaltung: reihe('Tiefpass 10 f_g', [['R', 'R1', { R: 1000 }], ['C', 'C1', { C: 1e-6 }]], 10, 10 / (2 * Math.PI * 1e-3)), oszi: [{ name: 'G1', groesse: 'u' }, { name: 'C1', groesse: 'u' }], zeiger: zeigerU('R1', 'C1'),
+  bode: { quelle: 'G1', aus: { name: 'C1', groesse: 'u' }, fmin: 1, fmax: 1e5, fg: 1 / (2 * Math.PI * 1e-3) },
+  soll: [{ name: 'C1', groesse: 'u', wert: 10 / Math.sqrt(101) }, { name: 'P1', groesse: 'i', wert: 10 / Math.hypot(1000, 100) }] });
+
+// ---------------------------------------------------------------- Kondensator mit Serienersatzwiderstand (ESR)
+// Elko C = 1000 µF mit ESR = 0,1 Ω bei 100 Hz (Brummfrequenz hinter dem Brückengleichrichter), U = 1 V
+// X_C = 1/(2π·100·1 mF) = 1,5915 Ω; Z = √(0,1² + 1,5915²) = 1,5946 Ω; I = 0,6271 A; tan δ = ESR/X_C = 0,0628
+// P = I² · ESR = 39,3 mW (wird im Kondensator zu Wärme)
+neu({ id: 'kondensator-esr', steckbrief: 'f4.realerkondensator', titel: N('Elektrolytkondensator mit ESR', 'Condensateur électrolytique avec ESR'),
+  text: N('Ein echter Elko hat einen kleinen Serienwiderstand (ESR) aus Zuleitungen und Elektrolyt. Bei 100 Hz Brummstrom setzt er 39 mW in Wärme um – der Grund, warum Elkos in Netzteilen altern.',
+    'Un condensateur électrolytique réel possède une petite résistance série (ESR) due aux connexions et à l’électrolyte. Avec un courant d’ondulation de 100 Hz, il dissipe 39 mW en chaleur – la raison du vieillissement des condensateurs dans les alimentations.'),
+  frage: N('Wie groß ist der Verlustfaktor tan δ bei 1 kHz?', 'Que vaut le facteur de pertes tan δ à 1 kHz ?'),
+  schaltung: reihe('Elko mit ESR', [['R', 'R1', { R: 0.1 }], ['C', 'C1', { C: 1000e-6 }]], 1, 100), oszi, zeiger: zeigerU('R1', 'C1'),
+  soll: [{ name: 'P1', groesse: 'i', wert: 1 / Math.hypot(0.1, 1 / (wf(100) * 1e-3)) }, { name: 'R1', groesse: 'p', wert: 0.1 / (0.01 + (1 / (wf(100) * 1e-3)) ** 2) }] });
+
+// ---------------------------------------------------------------- Frequenzgang (Bode-Diagramm, Ortskurve): Feld bode an allen Beispielen mit Frequenzverhalten
+// H(f) = U_aus/U_G1 (bei groesse 'i': I/U_G1, Leitwert). Kennfrequenzen von Hand: f_g = 1/(2π·R·C) bzw. R/(2π·L), f_0 = 1/(2π·√(L·C))
+{
+  const fRC = (R, C) => 1 / (2 * Math.PI * R * C), fRL = (R, Lw) => R / (2 * Math.PI * Lw), fLC = (Lw, C) => 1 / (2 * Math.PI * Math.sqrt(Lw * C));
+  const um = (fc) => ({ fmin: 10 ** Math.floor(Math.log10(fc) - 2), fmax: 10 ** Math.ceil(Math.log10(fc) + 2) });
+  const B = {
+    l: ['P1', 'i'], c: ['P1', 'i'], 'l-frequenz': ['P1', 'i'], 'c-frequenz': ['P1', 'i'], 'spulen-reihe': ['P1', 'i'], 'kondensatoren-reihe': ['P1', 'i'],
+    'kondensatoren-parallel': ['P1', 'i'], 'realer-kondensator': ['P1', 'i', { fg: fRC(10000, 10e-6) }], 'kondensator-esr': ['P1', 'i', { fg: fRC(0.1, 1e-3) }],
+    'rl-reihe': ['L1', 'u', { fg: fRL(100, 0.3) }], 'rl-reihe-2': ['L1', 'u', { fg: fRL(30, 0.127) }],
+    'rc-reihe': ['C1', 'u', { fg: fRC(220, 10e-6) }], 'rc-reihe-2': ['C1', 'u', { fg: fRC(1000, 4.7e-6) }],
+    'rlc-reihe': ['R1', 'u', { f0: fLC(0.5, 22e-6) }], 'rlc-reihe-kap': ['R1', 'u', { f0: fLC(0.2, 33e-6) }],
+    'rl-parallel': ['P1', 'i', { fg: fRL(100, 0.5) }], 'rl-parallel-2': ['P1', 'i', { fg: fRL(470, 1) }],
+    'rc-parallel': ['P1', 'i', { fg: fRC(330, 10e-6) }], 'rc-parallel-2': ['P1', 'i', { fg: fRC(100, 47e-6) }],
+    'rlc-parallel': ['P1', 'i', { f0: fLC(0.5, 10e-6) }], 'rlc-parallel-kap': ['P1', 'i', { f0: fLC(0.5, 10e-6) }],
+    'reale-spule': ['P1', 'i', { fg: fRL(50, 0.5) }], 'gemischt-a': ['R1', 'u', { f0: fLC(0.5, 10e-6) }], 'gemischt-b': ['R1', 'u'], 'gemischt-c': ['P1', 'i'],
+    resonanz: ['R1', 'u', { f0: fLC(0.1, 100e-6) }], 'resonanz-guete': ['R1', 'u', { f0: fLC(0.1, 100e-6) }], parallelresonanz: ['P1', 'i', { f0: fLC(0.1, 100e-6) }],
+    'tiefpass-rc': ['C1', 'u', { fg: fRC(1000, 1e-6) }], 'hochpass-rc': ['R1', 'u', { fg: fRC(1000, 100e-9) }], 'tiefpass-rl': ['R1', 'u', { fg: fRL(100, 0.01) }],
+    'hochpass-rl': ['L1', 'u', { fg: fRL(1000, 0.1) }], bandpass: ['R1', 'u', { f0: fLC(0.1, 0.1e-6) }],
+    'kapazitiver-teiler': ['C2', 'u'], 'messbruecke-c': ['P1', 'u'], phasenschieber: ['P1', 'u', { f0: fRC(1000, 1e-6) }],
+  };
+  for (const b of beispiele) {
+    const e = B[b.id]; if (!e || b.bode) continue;
+    const [name, groesse, kenn = {}] = e, fc = kenn.f0 ?? kenn.fg ?? b.schaltung.bauteile.find((x) => x.name === 'G1').p.f;
+    b.bode = { quelle: 'G1', aus: { name, groesse }, ...um(fc), ...kenn };
+  }
+}
+
 // ================================================================ Bibliothek: Themen, Stufen, Stichworte, Reihenfolge
 const THEMEN = {
   grund: N('Grundzweipole R, L, C', 'Dipôles de base R, L, C'),
@@ -609,6 +740,7 @@ const META = [
   ['reale-spule-gleich', 'gem', 2, ['reale Spule', 'Gleichstrommessung', 'Drahtwiderstand bestimmen', 'R messen']],
   ['reale-spule-wechsel', 'gem', 3, ['reale Spule', 'R und L bestimmen', 'Wattmeter', 'Leistungsmesser', 'Impedanz messen']],
   ['realer-kondensator', 'gem', 2, ['realer Kondensator', 'Verlustfaktor', 'tan delta', 'Verlustwinkel', 'Dielektrikum']],
+  ['kondensator-esr', 'gem', 2, ['ESR', 'Elko', 'Serienersatzwiderstand', 'Verlustfaktor', 'Brummstrom']],
   ['gemischt-a', 'gem', 3, ['gemischte Schaltung', 'R vor L ∥ C', 'komplexe Rechnung', 'Sperrkreis']],
   ['gemischt-b', 'gem', 3, ['gemischte Schaltung', 'L vor R ∥ C', 'Spannungsanhebung', 'komplexe Rechnung']],
   ['gemischt-c', 'gem', 3, ['gemischte Schaltung', 'RL parallel C', 'Kompensation', 'komplexe Rechnung']],
@@ -620,6 +752,10 @@ const META = [
   ['tiefpass-rl', 'res', 2, ['Tiefpass', 'RL-Filter', 'Grenzfrequenz', 'Drossel', '−3 dB']],
   ['hochpass-rl', 'res', 2, ['Hochpass', 'RL-Filter', 'Grenzfrequenz', '−3 dB']],
   ['bandpass', 'res', 3, ['Bandpass', 'Bandbreite', 'Reihenschwingkreis', 'Grenzfrequenz', 'Filter']],
+  ['tiefpass-dekade', 'res', 2, ['Tiefpass', 'Dekade', '−20 dB', 'Dämpfung', 'Bode-Diagramm']],
+  ['bandsperre', 'res', 3, ['Bandsperre', 'Sperrkreis', 'Parallelschwingkreis', 'Resonanzwiderstand', 'Kerbfilter']],
+  ['wien-glied', 'res', 3, ['Wien-Glied', 'Wien-Brücke', 'Wien-Oszillator', 'Mitkopplung', 'ein Drittel']],
+  ['rc-kette-180', 'res', 3, ['RC-Kette', 'Phasenschieber-Oszillator', '180 Grad', '1/29', 'Phasendrehung']],
   ['leistung', 'leist', 2, ['Wirkleistung', 'Blindleistung', 'Scheinleistung', 'Leistungsdreieck', 'cos phi']],
   ['kompensation', 'leist', 2, ['Kompensation', 'Blindleistungskompensation', 'Kondensator', 'cos phi verbessern']],
   ['komp-leuchtstoff', 'leist', 2, ['Kompensation', 'Leuchtstofflampe', 'Neonröhre', 'cos phi 0,95']],
@@ -628,6 +764,7 @@ const META = [
   ['leuchtstofflampe', 'anw', 2, ['Leuchtstofflampe', 'Drossel', 'Vorschaltgerät', 'Neonröhre', 'KVG']],
   ['kapazitiver-teiler', 'anw', 2, ['kapazitiver Spannungsteiler', 'Kondensatorteiler', 'Spannungsprüfer']],
   ['messbruecke-c', 'anw', 3, ['Messbrücke', 'Kapazitätsmessung', 'Wechselstrombrücke', 'Abgleich']],
+  ['maxwell-bruecke', 'anw', 3, ['Maxwell-Wien-Brücke', 'Induktivitätsmessung', 'Wechselstrombrücke', 'Abgleich', 'reale Spule']],
   ['phasenschieber', 'anw', 3, ['Phasenschieber', 'Allpass', 'Phasendrehung', '90 Grad']],
   ['ueberlagerung-ac', 'anw', 3, ['Überlagerung', 'Zeigeraddition', 'zwei Quellen', 'Phasenverschiebung', 'Außenleiterspannung']],
 ];

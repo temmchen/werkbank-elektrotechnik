@@ -1,5 +1,6 @@
 // Zugangszeichen: kleiner, mit HMAC-SHA-256 signierter Ausweis. Form: "z1.<Inhalt base64url>.<Signatur base64url>".
-// Inhalt (JSON): { a: "g" (Gast) | "l" (Lehrer), k: Kennung (Gast oder Konto), e: Einladung (nur Gast),
+// Inhalt (JSON): { a: "g" (Gast) | "l" (Lehrer) | "z" (Zugang mit Passwort, docs/LIZENZEN.md),
+//                  k: Kennung (Gast, Konto oder Lizenz), e: Einladung (nur Gast), pv: Passwort-Fassung (nur Zugang),
 //                  bis: Ablauf in ms, ab: Ausstellung in ms }
 // Das Geheimnis SIGNATUR kennt nur der Worker. Der Browser liest den Inhalt (für den Offline-Betrieb), kann ihn aber
 // nicht fälschen: jede Änderung macht die Signatur ungültig.
@@ -44,7 +45,8 @@ export async function zeichenLesen(geheimnis, zeichen) {
   } catch {
     return null;
   }
-  if (!inhalt || typeof inhalt !== 'object' || (inhalt.a !== 'g' && inhalt.a !== 'l')) return null;
+  if (!inhalt || typeof inhalt !== 'object' || !['g', 'l', 'z'].includes(inhalt.a)) return null;
   if (typeof inhalt.k !== 'string' || !Number.isFinite(inhalt.bis)) return null;
+  if (inhalt.a === 'z' && !(Number.isInteger(inhalt.pv) && inhalt.pv >= 1)) return null;
   return inhalt;
 }

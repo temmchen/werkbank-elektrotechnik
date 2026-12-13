@@ -90,10 +90,15 @@ function motorZustand(b, sim, strang) {
 const pMotor = [
   { id: 'R', name: N('Wirkwiderstand je Strang', 'Résistance par phase'), einheit: 'Ω', std: 40, min: 0.1 },
   { id: 'L', name: N('Induktivität je Strang', 'Inductance par phase'), einheit: 'H', std: 0.0955, min: 0 },
-  { id: 'k', name: N('Stromfaktor bei blockierter Welle', 'Facteur de courant rotor bloqué'), einheit: '', std: 3, min: 1 },
+  { id: 'k', name: N('Stromfaktor bei blockierter Welle bzw. im Anlauf', 'Facteur de courant rotor bloqué ou au démarrage'), einheit: '', std: 3, min: 1 },
+  { id: 'TA', name: N('Hochlaufzeit (0 = ohne Anlaufstrom)', 'Durée de démarrage (0 = sans courant de démarrage)'), einheit: 's', std: 0, min: 0 },
+  { id: 'last', name: N('Belastet (Phasenausfall: Strom steigt)', 'En charge (perte de phase : le courant augmente)'), art: 'bool', std: false },
 ];
-// blockiert (bedien 'schalter'): Strangimpedanz durch k geteilt → k-facher Strom (Überlast)
-const strang = (b, a, e, id) => { const f = b.z.betaetigt ? b.p.k : 1, m = id.m; return [{ ...(id.r ? { id: id.r } : {}), art: 'R', a, b: m, R: b.p.R / f }, { id: id.l, art: 'L', a: m, b: e, L: b.p.L / f }]; };
+// Stromfaktor: blockiert (bedien 'schalter') oder im Anlauf (TA > 0, noch nicht hochgelaufen) → k-facher Strom;
+// Zweiphasenlauf unter Last → halbe Strangimpedanz (Schaltwerk, art 'motor')
+const faktor = (b) => (b.z.betaetigt ? b.p.k : +b.p.TA > 0 ? (!b.z.an ? b.p.k : b.z.zweiph ? 2 : 1) : 1);
+const strang = (b, a, e, id) => { const f = faktor(b), m = id.m; return [{ ...(id.r ? { id: id.r } : {}), art: 'R', a, b: m, R: b.p.R / f }, { id: id.l, art: 'L', a: m, b: e, L: b.p.L / f }]; };
+const schaltMotor = { art: 'motor', straenge: ['', 'v', 'w'] };
 // Drehrichtungspfeil rechts außen am Kreis (rechts = im Uhrzeigersinn, von oben nach unten)
 const motorBild = (b) => {
   const r = b.z?.richtung ?? 0, kl = r ? 'aktiv' : '';
@@ -102,7 +107,46 @@ const motorBild = (b) => {
 };
 // Zuleitungen U, V, W (oben, s = −1) bzw. U2, V2, W2 (unten, s = 1) vom Abstand 40 auf den Kreis
 const motorLeitungen = (s) => P(`M-40 ${40 * s} V${30 * s} L-17 ${17 * s}`) + L(0, 40 * s, 0, 24 * s) + P(`M40 ${40 * s} V${30 * s} L17 ${17 * s}`);
-const motorText = (b, sp) => { const r = b.z?.richtung ?? 0; return r === 1 ? (sp === 'fr' ? 'tourne à droite' : 'läuft rechts') : r === -1 ? (sp === 'fr' ? 'tourne à gauche' : 'läuft links') : (sp === 'fr' ? 'arrêt' : 'steht'); };
+const motorText = (b, sp) => {
+  const r = b.z?.richtung ?? 0, fr = sp === 'fr', hoch = +b.p?.TA > 0;
+  if (hoch && b.z?.zweiph) return fr ? 'deux phases, surcharge' : 'zwei Phasen, Überlast';
+  if (hoch && b.z?.an && !r) return fr ? 'ralentit (sans champ tournant)' : 'läuft aus (ohne Drehfeld)';
+  if (hoch && !b.z?.an && r) return fr ? 'démarre' : 'läuft an';
+  return r === 1 ? (fr ? 'tourne à droite' : 'läuft rechts') : r === -1 ? (fr ? 'tourne à gauche' : 'läuft links') : (fr ? 'arrêt' : 'steht');
+};
+// Drehsinn aus den symmetrischen Komponenten dreier Strangströme (a = 1∠120°): Mitsystem I_1 = (I_a + a·I_b + a²·I_c)/3,
+// Gegensystem I_2 = (I_a + a²·I_b + a·I_c)/3; überwiegt I_1 → rechts (+1), I_2 → links (−1), sonst kein Drehfeld (0)
+function drehsinn(ia, ib, ic, grenze) {
+  if (!ia || !ib || !ic) return 0;
+  const c = -0.5, s = Math.sqrt(3) / 2, dreh = (z, k) => (k === 1 ? { re: c * z.re - s * z.im, im: s * z.re + c * z.im } : { re: c * z.re + s * z.im, im: -s * z.re + c * z.im });
+  const sum = (x, y, z) => Math.hypot(x.re + y.re + z.re, x.im + y.im + z.im) / 3;
+  const i1 = sum(ia, dreh(ib, 1), dreh(ic, 2)), i2 = sum(ia, dreh(ib, 2), dreh(ic, 1));
+  return Math.max(i1, i2) < grenze ? 0 : i1 > 1.2 * i2 ? 1 : i2 > 1.2 * i1 ? -1 : 0;
+}
+// Dahlandermotor: Stufe aus den Strömen der beiden Hälften des Strangs a (1U–2U und 2U–1V):
+// gleicher Strom (Reihe) → Dreieck, niedrige Drehzahl (1); entgegengesetzt (parallel ab 2U) → Doppelstern, hohe Drehzahl (2)
+function dahlanderZustand(b, sim) {
+  const z = (e) => strangZeiger(sim, e ? b.id + '.' + e : b.id), a1 = z(''), a2 = z('a2'), b1 = z('b1'), c1 = z('c1');
+  const Zh = Math.hypot(b.p.R, 2 * Math.PI * 50 * b.p.L), grenze = 0.02 * 230 / Zh;
+  let stufe = 0;
+  if (a1 && a2 && Math.hypot(a1.re, a1.im) + Math.hypot(a2.re, a2.im) > 2 * grenze) {
+    const d = Math.hypot(a1.re - a2.re, a1.im - a2.im), s = Math.hypot(a1.re + a2.re, a1.im + a2.im);
+    stufe = d < 0.1 * s ? 1 : s < 0.1 * d ? 2 : 0;
+  }
+  const r = stufe ? drehsinn(a1, b1, c1, grenze) : 0, f = sim.f ?? 50, p = stufe === 2 ? b.p.p / 2 : b.p.p;
+  b.z.stufe = r ? stufe : 0; b.z.richtung = r; b.z.laeuft = r ? 1 : 0;
+  b.z.n = r ? Math.round(60 * f / p * (1 - b.p.s)) : 0;
+  return b.z.stufe;
+}
+// Wahlschalter mit drei Stellungen: jeder Klick dreht eine Raste weiter, über 0 (0 → H → 0 → A → 0 …)
+const FOLGE3 = ['0', 'H', '0', 'A'];
+function stellung3(b) {
+  const z = b.z;
+  if (z.idx === undefined) { const s = b.p.stellung ?? '0'; z.idx = s === 'H' ? 1 : s === 'A' ? 3 : 0; z.alt = !!z.betaetigt; }
+  if (!!z.betaetigt !== z.alt) { z.alt = !!z.betaetigt; z.idx = (z.idx + 1) % 4; }
+  const st = FOLGE3[z.idx]; z.stufe = st === 'H' ? 1 : st === 'A' ? 2 : 0;
+  return st;
+}
 
 // ------------------------------------------------------------------ Bauteile
 export const bauteile = [
@@ -157,8 +201,10 @@ export const bauteile = [
   // Schutzgeräte
   { typ: 'f8.Motorschutz', kb: 'F', name: N('Motorschutzrelais (Überlastrelais)', 'Relais thermique (de surcharge)'), gruppe: 'schutz', steckbrief: 'f8.Motorschutz', pins: DREI, box: [-52, -20, 50, 20],
     schalt: { art: 'schutz', faktor: 1.2, pole: ['', 'p2', 'p3'] }, bedien: 'reset',
-    param: [{ id: 'In', name: N('Einstellstrom', 'Courant de réglage'), einheit: 'A', std: 5, min: 0.01 }, { id: 'T', name: N('Auslösezeit bei Überlast', 'Temps de déclenchement en surcharge'), einheit: 's', std: 2, min: 0.01 }],
-    netz: (b, k) => [{ art: 'AM', a: k('1'), b: k('2') }, { id: 'p2', art: 'AM', a: k('3'), b: k('4') }, { id: 'p3', art: 'AM', a: k('5'), b: k('6') }],
+    param: [{ id: 'In', name: N('Einstellstrom', 'Courant de réglage'), einheit: 'A', std: 5, min: 0.01 }, { id: 'T', name: N('Auslösezeit bei Überlast', 'Temps de déclenchement en surcharge'), einheit: 's', std: 2, min: 0.01 },
+      { id: 'Rh', name: N('Widerstand des Heizleiters je Pol (0 = ideal)', 'Résistance de l’élément chauffant par pôle (0 = idéal)'), einheit: 'Ω', std: 0, min: 0 }],
+    // ideal als Strommesser; mit Heizleiterwiderstand Rh > 0 als Widerstand (nötig, wenn ein Schütz das Relais überbrückt)
+    netz: (b, k) => [['1', '2', ''], ['3', '4', 'p2'], ['5', '6', 'p3']].map(([a, z, id]) => ({ ...(id ? { id } : {}), ...(b.p.Rh > 0 ? { art: 'R', R: b.p.Rh } : { art: 'AM' }), a: k(a), b: k(z) })),
     takt: (b) => (b.z.an ? 1 : 0),
     zeichne: (b) => R(-50, -10, 100, 20, b.z?.an ? 'aktiv' : '') + POLE.map((x) => P(`M${x} -20 V-10 M${x} -6 H${x + 5} V6 H${x} M${x} 10 V20`)).join('') },
   { typ: 'f8.Ruecksteller', kb: 'F', name: N('Rückstelltaste (Schutzgerät)', 'Bouton de réarmement'), gruppe: 'schutz', steckbrief: 'f8.Motorschutz', bedien: 'reset', deko: true, pins: [], box: [-16, -12, 16, 12],
@@ -182,13 +228,13 @@ export const bauteile = [
     netz: (b, k) => [{ art: 'R', a: k('a'), b: k('b'), R: b.p.Un ** 2 / b.p.Pn }],
     takt: (b, w) => (w && Math.abs(w.p) > 0.25 * b.p.Pn ? 1 : 0),
     zeichne: (b, lauf) => { const h = lauf?.w ? Math.min(1, Math.abs(lauf.w.p) / b.p.Pn) : 0; return L(0, -20, 0, -10) + L(0, 10, 0, 20) + `<circle cx="0" cy="0" r="10" class="leucht" style="--hell:${h.toFixed(2)}"/>` + L(-7, -7, 7, 7) + L(-7, 7, 7, -7); } },
-  { typ: 'f8.Motor', kb: 'M', name: N('Drehstrommotor (U, V, W)', 'Moteur triphasé (U, V, W)'), gruppe: 'verbraucher', steckbrief: 'f8.Motor', bedien: 'schalter',
+  { typ: 'f8.Motor', kb: 'M', name: N('Drehstrommotor (U, V, W)', 'Moteur triphasé (U, V, W)'), gruppe: 'verbraucher', steckbrief: 'f8.Motor', bedien: 'schalter', schalt: schaltMotor,
     pins: [{ id: 'U', x: -40, y: -40 }, { id: 'V', x: 0, y: -40 }, { id: 'W', x: 40, y: -40 }], box: [-44, -40, 44, 28], param: pMotor,
     netz: (b, k) => { const s = k.intern(), m1 = k.intern(), m2 = k.intern(), m3 = k.intern();
       return [...strang(b, k('U'), s, { m: m1, l: 'lu' }), ...strang(b, k('V'), s, { m: m2, r: 'v', l: 'lv' }), ...strang(b, k('W'), s, { m: m3, r: 'w', l: 'lw' })]; },
     takt: (b, w, sim) => Math.abs(motorZustand(b, sim, 'v')), anzeige: (b, sim, sp) => motorText(b, sp),
     zeichne: (b) => motorLeitungen(-1) + motorBild(b) },
-  { typ: 'f8.Motor6', kb: 'M', name: N('Drehstrommotor, sechs Klemmen (Stern-Dreieck)', 'Moteur triphasé à six bornes (étoile-triangle)'), gruppe: 'verbraucher', steckbrief: 'f8.Motor', bedien: 'schalter',
+  { typ: 'f8.Motor6', kb: 'M', name: N('Drehstrommotor, sechs Klemmen (Stern-Dreieck)', 'Moteur triphasé à six bornes (étoile-triangle)'), gruppe: 'verbraucher', steckbrief: 'f8.Motor', bedien: 'schalter', schalt: schaltMotor,
     pins: [{ id: 'U1', x: -40, y: -40 }, { id: 'V1', x: 0, y: -40 }, { id: 'W1', x: 40, y: -40 }, { id: 'U2', x: -40, y: 40 }, { id: 'V2', x: 0, y: 40 }, { id: 'W2', x: 40, y: 40 }], box: [-44, -40, 44, 40], param: pMotor,
     netz: (b, k) => { const m1 = k.intern(), m2 = k.intern(), m3 = k.intern();
       return [...strang(b, k('U1'), k('U2'), { m: m1, l: 'lu' }), ...strang(b, k('V1'), k('V2'), { m: m2, r: 'v', l: 'lv' }), ...strang(b, k('W1'), k('W2'), { m: m3, r: 'w', l: 'lw' })]; },
@@ -226,4 +272,45 @@ export const bauteile = [
       return [{ art: 'S', a: k('a'), b: m, zu }, { id: 'r', art: 'R', a: m, b: k('b'), R: b.p.art === 'unterbrechung' ? 0.001 : b.p.R }]; },
     zeichne: (b) => { const zu = b.p?.art === 'unterbrechung' ? !b.z?.betaetigt : !!b.z?.betaetigt;
       return L(0, -20, 0, -8) + L(0, 8, 0, 20) + (zu ? L(0, -8, 0, 8, 'aktiv') : '') + P('M10 -12 L2 -1 H8 L0 10', b.z?.betaetigt ? 'aktiv' : '') + P('M0 10 l1 -6 l4 3 Z', 'fl'); } },
+
+  // Dahlandermotor (polumschaltbar Δ/YY): je Strang zwei gleiche Wicklungshälften mit Mittelanzapfung.
+  // Ecken 1U, 1V, 1W (oben), Anzapfungen 2U, 2V, 2W (unten). Niedrige Drehzahl: Netz an 1U-1V-1W, 2U-2V-2W offen (Dreieck,
+  // je Strang zwei Hälften in Reihe). Hohe Drehzahl: Netz an 2U-2V-2W, 1U-1V-1W verbunden (Doppelstern YY, Hälften parallel).
+  { typ: 'f8.Dahlander', kb: 'M', name: N('Dahlandermotor (polumschaltbar, Δ/YY)', 'Moteur Dahlander (à couplage de pôles, Δ/YY)'), gruppe: 'verbraucher', steckbrief: 'f8.Dahlander',
+    pins: [{ id: '1U', x: -40, y: -40 }, { id: '1V', x: 0, y: -40 }, { id: '1W', x: 40, y: -40 }, { id: '2U', x: -40, y: 40 }, { id: '2V', x: 0, y: 40 }, { id: '2W', x: 40, y: 40 }], box: [-44, -40, 44, 40],
+    offenErlaubt: ['1U', '1V', '1W', '2U', '2V', '2W'],
+    param: [{ id: 'R', name: N('Wirkwiderstand je Wicklungshälfte', 'Résistance par demi-enroulement'), einheit: 'Ω', std: 32, min: 0.1 },
+      { id: 'L', name: N('Induktivität je Wicklungshälfte', 'Inductance par demi-enroulement'), einheit: 'H', std: 0.076394, min: 0 },
+      { id: 'p', name: N('Polpaarzahl bei niedriger Drehzahl', 'Nombre de paires de pôles en petite vitesse'), einheit: '', std: 2, min: 2 },
+      { id: 's', name: N('Schlupf', 'Glissement'), einheit: '', std: 0.04, min: 0, max: 0.5 }],
+    // Hälften: a1 1U–2U, a2 2U–1V; b1 1V–2V, b2 2V–1W; c1 1W–2W, c2 2W–1U (Hauptelement: R der Hälfte a1)
+    netz: (b, k) => {
+      const h = [['1U', '2U', 'a1'], ['2U', '1V', 'a2'], ['1V', '2V', 'b1'], ['2V', '1W', 'b2'], ['1W', '2W', 'c1'], ['2W', '1U', 'c2']], el = [];
+      for (const [a, z, id] of h) { const m = k.intern(); el.push({ ...(id === 'a1' ? {} : { id }), art: 'R', a: k(a), b: m, R: b.p.R }, { id: 'l' + id, art: 'L', a: m, b: k(z), L: b.p.L }); }
+      return el;
+    },
+    takt: (b, w, sim) => dahlanderZustand(b, sim),
+    anzeige: (b, sim, sp) => (b.z?.n ? `n = ${b.z.n} ${sp === 'fr' ? 'tr/min' : '1/min'}` : sp === 'fr' ? 'arrêt' : 'steht'),
+    zeichne: (b) => motorLeitungen(-1) + motorLeitungen(1) + motorBild(b) + T(-26, 3, 'Δ/YY', { gr: 7, anker: 'end' })
+      + T(-44, -30, '1U', { gr: 8, anker: 'end' }) + T(44, -30, '1W', { gr: 8, anker: 'start' }) + T(-44, 36, '2U', { gr: 8, anker: 'end' }) + T(44, 36, '2W', { gr: 8, anker: 'start' }) },
+
+  // Wischrelais: Kontakte schalten nur kurz (Zeit T) beim Erregen (Einschaltwischer) bzw. beim Abschalten (Ausschaltwischer)
+  { ...spule('f8.Wischrelais', 'K', N('Wischrelais (Ein- oder Ausschaltwischer)', 'Relais à impulsion (à l’enclenchement ou au déclenchement)'), { art: 'wisch' },
+    R(-28, -8, 14, 16) + P('M-25 4 H-23 V-4 H-19 V4 H-17')),
+    param: [pUn(24), pRs(480), pAc, pT(2), { id: 'art', name: N('Wischen', 'Impulsion'), art: 'wahl', std: 'ein', wahl: [{ w: 'ein', name: N('beim Einschalten', 'à l’enclenchement') }, { w: 'aus', name: N('beim Ausschalten', 'au déclenchement') }] }] },
+  // Wischkontakt: Schließer eines Wischrelais (Zeichen mit Wischpfeil am beweglichen Kontakt)
+  { typ: 'f8.Wischkontakt', kb: 'K', name: N('Wischkontakt (Schließer eines Wischrelais)', 'Contact à impulsion (NO d’un relais à impulsion)'), gruppe: 'kontakte', steckbrief: 'f8.Wischrelais', pins: ZWEI, box: [-18, -20, 10, 20], schalt: { art: 'kontakt' },
+    netz: kontaktNetz(false), zeichne: (b) => kontaktBild('S', b, P('M-16 4 L-10 -4 M-10 -4 l-1 5 M-10 -4 l-5 2')) },
+
+  // Wahlschalter mit drei Rastungen Hand – 0 – Automatik: zwei Schließer (H: c–h, A: c–a), in 0 beide offen
+  { typ: 'f8.Wahlschalter3', kb: 'S', name: N('Wahlschalter Hand – 0 – Automatik (drei Stellungen)', 'Sélecteur manuel – 0 – automatique (trois positions)'), gruppe: 'befehl', steckbrief: 'f8.Wahlschalter3', bedien: 'schalter',
+    pins: [{ id: 'c', x: 0, y: -20 }, { id: 'h', x: 0, y: 20 }, { id: 'a', x: 40, y: 20 }], box: [-26, -20, 50, 20],
+    param: [{ id: 'stellung', name: N('Stellung beim Start', 'Position au départ'), art: 'wahl', std: '0', wahl: [{ w: 'H', name: N('Hand', 'Manuel') }, { w: '0', name: N('Aus (0)', 'Arrêt (0)') }, { w: 'A', name: N('Automatik', 'Automatique') }] }],
+    takt: (b) => b.z.stufe ?? 0,
+    anzeige: (b, sim, sp) => { const s = FOLGE3[b.z?.idx ?? 0]; return s === 'H' ? (sp === 'fr' ? 'manuel' : 'Hand') : s === 'A' ? (sp === 'fr' ? 'automatique' : 'Automatik') : '0'; },
+    netz: (b, k) => { const st = stellung3(b); return [{ art: 'S', a: k('c'), b: k('h'), zu: st === 'H' }, { id: 'a', art: 'S', a: k('c'), b: k('a'), zu: st === 'A' }]; },
+    zeichne: (b) => { const st = b.z?.idx !== undefined ? FOLGE3[b.z.idx] : b.p?.stellung ?? '0';
+      return L(0, -20, 40, -20) + [[0, st === 'H'], [40, st === 'A']].map(([x, zu]) => verschiebe(x, g(kontakt('S', zu), zu ? 'aktiv' : ''))).join('')
+        + strich(-4, 0, 36, 0) + strich(-6, 0, -14, 0) + K(-19, 0, 5) + L(-19, -5, -19, 5)
+        + T(-6, 17, 'H', { gr: 8, anker: 'end' }) + T(44, 13, 'A', { gr: 8, anker: 'start' }); } },
 ];

@@ -6,17 +6,17 @@ import { bearbeite, aufrufAn } from '../server/src/router.js';
 import { Zugang } from '../server/src/zugang.js';
 import { TestAblage } from '../server/tests/hilfe/ablage.mjs';
 import { TestAuthenticator, b64u, vonB64u } from '../server/tests/hilfe/authenticator.mjs';
-import { anfrageSenden, entscheide, lehrerAnmelden, nachfragen, pruefeZugang } from '../js/zugang/tor.js';
+import { anfrageSenden, antragNachfragen, antragStellen, antragVerwerfen, entscheide, lageLaden, lehrerAnmelden, nachfragen, pruefeZugang, zugangAnmelden, zugangAusUrl } from '../js/zugang/tor.js';
 import { ladeKonfig } from '../js/zugang/api.js';
 import { passkeyEinrichten } from '../js/zugang/passkey.js';
 import { entfernen, lesen, schreiben } from '../js/zugang/ablage.js';
-import { maskiere } from '../js/zugang/texte.js';
+import { TEXTE, maskiere } from '../js/zugang/texte.js';
 
 const URSPRUNG = 'http://127.0.0.1:8000';
 const SERVER = 'http://zugang.test';
 const EINRICHTUNG = 'test-einrichtung-nur-lokal';
 
-beforeEach(() => { for (const k of ['zeichen', 'anfrage', 'geraet', 'sprache']) entfernen(k); });
+beforeEach(() => { for (const k of ['zeichen', 'anfrage', 'antrag', 'geraet', 'sprache']) entfernen(k); });
 
 function welt() {
   let jetzt = Date.UTC(2026, 11, 13, 9, 0, 0);
@@ -187,4 +187,168 @@ test('Tor: Entscheidung ohne Netz und ohne Zeichen → Maske „offline“ nur b
 test('Maskieren: Namen mit HTML werden beim Anzeigen entschärft', () => {
   assert.equal(maskiere('<img src=x onerror="alert(1)">'), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
   assert.equal(maskiere("Lou & D'Arc"), 'Lou &amp; D&#39;Arc');
+});
+
+// ------------------------------------------------------------------ Zugang mit Passwort (docs/LIZENZEN.md)
+
+test('Tor: ?zugang=<name> füllt den Anmeldenamen vor (nur gültige Form), Einladung hat Vorrang', async () => {
+  assert.equal(zugangAusUrl('http://x/index.html?zugang=Marc.Weber'), 'marc.weber');
+  for (const u of ['http://x/?zugang=a', 'http://x/?zugang=%3Cb%3E', 'http://x/?zugang=' + 'x'.repeat(25), 'http://x/', 'kaputt']) {
+    assert.equal(zugangAusUrl(u), null, u);
+  }
+  const w = welt();
+  assert.deepEqual((await w.zugang('http://127.0.0.1:8000/index.html?zugang=marc.weber')).maske, { zustand: 'zugang', kennung: 'marc.weber', grund: null });
+  const code = 'C'.repeat(22);
+  assert.equal((await w.zugang(`http://127.0.0.1:8000/?einladung=${code}&zugang=marc.weber`)).maske.zustand, 'name');
+});
+
+test('Tor: Anmeldung mit Zugang → frei; offline weiter frei; neues Passwort → Maske mit Anmeldename; gesperrt; abgelaufen', async () => {
+  const w = welt();
+  const sitzung = await lehrerEinrichten(w);
+  entfernen('zeichen');
+  const neu = await verwalte(w, sitzung, 'lizenz-neu', { name: 'Lea Muster', art: 'schueler', bis: '2027-03-01' });
+  const { lizenz, passwort } = neu;
+  // Mitschnitt aller Aufrufe: das Passwort steht nie in einer Adresse
+  const adressen = [];
+  const echt = w.holen;
+  w.holen = async (url, init) => { adressen.push(String(url)); return echt(url, init); };
+
+  assert.deepEqual(await zugangAnmelden(w.umg(), lizenz.kennung, 'falsch-falsch'), { fehler: 'zugang_anmeldung' });
+  assert.deepEqual(await zugangAnmelden(w.umg(), 'niemand', passwort), { fehler: 'zugang_anmeldung' });
+  assert.deepEqual(await zugangAnmelden(w.umg(), '', passwort), { fehler: 'zugang_eingabe' });
+  assert.deepEqual(await zugangAnmelden(w.umg(), lizenz.kennung, '   '), { fehler: 'zugang_eingabe' });
+  assert.equal(lesen('zeichen'), null);
+  assert.deepEqual(await zugangAnmelden(w.umg(), ` ${lizenz.kennung.toUpperCase()} `, passwort.toUpperCase()), { ok: true, name: 'Lea Muster' });
+  const z = lesen('zeichen');
+  assert.deepEqual([z.quelle, z.kennung, z.art, z.name, z.bis], ['zugang', lizenz.kennung, 'schueler', 'Lea Muster', lizenz.bis]);
+  assert.ok(!JSON.stringify(z).includes(passwort), 'Passwort wird nicht gespeichert');
+  assert.ok(adressen.every((a) => !a.includes(passwort) && !a.includes('falsch')), 'nie in der Adresse');
+  w.holen = echt;
+
+  assert.deepEqual(await w.zugang('http://127.0.0.1:8000/'), { frei: true, name: 'Lea Muster' });
+  assert.equal(lesen('zeichen').quelle, 'zugang', 'bleibt nach dem Erneuern erhalten');
+  w.offline = true;
+  assert.deepEqual(await w.zugang('http://127.0.0.1:8000/'), { frei: true, name: 'Lea Muster' }, 'offline wie bei Gästen');
+  w.offline = false;
+
+  // neues Passwort: beim nächsten Start mit Netz zu, Maske „Zugang“ mit vorgefülltem Anmeldenamen
+  const pw2 = (await verwalte(w, sitzung, 'lizenz-passwort', { lizenz: lizenz.id })).passwort;
+  assert.deepEqual((await w.zugang('http://127.0.0.1:8000/')).maske, { zustand: 'zugang', kennung: lizenz.kennung, grund: 'zugang_widerrufen' });
+  assert.equal(lesen('zeichen'), null);
+  w.offline = true;
+  assert.equal((await w.zugang('http://127.0.0.1:8000/')).frei, false, 'offline danach zu');
+  w.offline = false;
+  assert.equal((await zugangAnmelden(w.umg(), lizenz.kennung, passwort)).fehler, 'zugang_anmeldung', 'altes Passwort');
+  assert.equal((await zugangAnmelden(w.umg(), lizenz.kennung, pw2)).ok, true);
+
+  // gesperrt
+  await verwalte(w, sitzung, 'lizenz-aendern', { lizenz: lizenz.id, zustand: 'gesperrt' });
+  assert.equal((await w.zugang('http://127.0.0.1:8000/')).maske.grund, 'zugang_widerrufen');
+  assert.deepEqual(await zugangAnmelden(w.umg(), lizenz.kennung, pw2), { fehler: 'zugang_gesperrt' });
+  await verwalte(w, sitzung, 'lizenz-aendern', { lizenz: lizenz.id, zustand: 'aktiv' });
+  assert.equal((await zugangAnmelden(w.umg(), lizenz.kennung, pw2)).ok, true);
+
+  // abgelaufen
+  w.vor(100 * 86_400_000);
+  assert.deepEqual((await w.zugang('http://127.0.0.1:8000/')).maske, { zustand: 'zugang', kennung: lizenz.kennung, grund: 'zugang_abgelaufen' });
+  assert.deepEqual(await zugangAnmelden(w.umg(), lizenz.kennung, pw2), { fehler: 'zugang_abgelaufen' });
+});
+
+test('Tor: Sperre nach Fehlversuchen meldet „zu viele“; ohne Netz wirft die Anmeldung', async () => {
+  const w = welt();
+  const sitzung = await lehrerEinrichten(w);
+  const { lizenz } = await verwalte(w, sitzung, 'lizenz-neu', { name: 'Ben Test', art: 'lehrer', bis: '2027-03-01' });
+  for (let i = 0; i < 8; i++) assert.equal((await zugangAnmelden(w.umg(), lizenz.kennung, 'falsch-falsch')).fehler, 'zugang_anmeldung');
+  assert.equal((await zugangAnmelden(w.umg(), lizenz.kennung, 'falsch-falsch')).fehler, 'zugang_zu_viele');
+  w.offline = true;
+  await assert.rejects(zugangAnmelden(w.umg(), lizenz.kennung, 'x'));
+});
+
+test('Texte: jede Fehlerkennung der Zugangs-Anmeldung und der Koppel-Seite hat DE und FR', () => {
+  const schluessel = ['zugangKnopf', 'zugangHinweis', 'anmeldename', 'passwort', 'anmeldenKnopf', 'zurueck', 'zugang_anmeldung',
+    'zugang_gesperrt', 'zugang_abgelaufen', 'zugang_widerrufen', 'zugang_zu_viele', 'zugang_eingabe', 'appTitel', 'appHinweis',
+    'appCodeKnopf', 'appKopieren', 'appRestzeit', 'appAbgelaufen', 'appGeraete', 'appKeine', 'appEntkoppeln', 'sicherEntkoppeln', 'nur_sitzung'];
+  for (const k of schluessel) {
+    assert.ok(TEXTE.de[k] && TEXTE.fr[k], k);
+    assert.notEqual(TEXTE.de[k], TEXTE.fr[k], k);
+  }
+  assert.deepEqual(Object.keys(TEXTE.de).sort(), Object.keys(TEXTE.fr).sort());
+});
+
+// ------------------------------------------------------------------ Zugang beantragen
+
+test('Tor: Antrag nur bei eingeschaltetem Schalter; danach wartet, Freigabe → frei (auch nach Neuladen)', async () => {
+  const w = welt();
+  const sitzung = await lehrerEinrichten(w);
+  entfernen('zeichen');
+  assert.equal(await lageLaden(w.umg()), false, 'Vorgabe aus');
+  assert.deepEqual(await antragStellen(w.umg(), 'Lea Muster', 'mein passwort 1'), { fehler: 'antrag_aus' });
+  await verwalte(w, sitzung, 'einstellung', { antraege: true });
+  assert.equal(await lageLaden(w.umg()), true);
+  w.offline = true;
+  assert.equal(await lageLaden(w.umg()), false, 'ohne Netz kein Antrag angeboten');
+  w.offline = false;
+
+  assert.deepEqual(await antragStellen(w.umg(), '<b>', 'mein passwort 1'), { fehler: 'antrag_name' });
+  assert.deepEqual(await antragStellen(w.umg(), 'Lea Muster', 'kurz'), { fehler: 'antrag_passwort' });
+  assert.deepEqual(await antragStellen(w.umg(), 'Lea Muster', 'mein passwort 1', '<x>'), { fehler: 'antrag_notiz' });
+  const a = await antragStellen(w.umg(), 'Lea Muster', 'Mein Passwort 1', '2GIGF');
+  assert.deepEqual(a, { zustand: 'beantragt', kennung: 'lea.muster', name: 'Lea Muster' });
+  const gemerkt = lesen('antrag');
+  assert.ok(gemerkt.antrag && gemerkt.schluessel);
+  assert.ok(!JSON.stringify(gemerkt).toLowerCase().includes('mein passwort'), 'Passwort nie gespeichert');
+
+  assert.deepEqual(await antragNachfragen(w.umg()), { zustand: 'beantragt', kennung: 'lea.muster', name: 'Lea Muster' });
+  assert.deepEqual((await w.zugang('http://127.0.0.1:8000/')).maske, { zustand: 'antrag_wartet', kennung: 'lea.muster', name: 'Lea Muster', grund: null });
+  assert.equal((await zugangAnmelden(w.umg(), 'lea.muster', 'mein passwort 1')).fehler, 'zugang_wartet');
+  w.offline = true;
+  assert.equal((await w.zugang('http://127.0.0.1:8000/')).maske.zustand, 'offline');
+  w.offline = false;
+
+  const l = (await verwalte(w, sitzung, 'uebersicht', {})).lizenzen[0];
+  await verwalte(w, sitzung, 'lizenz-aendern', { lizenz: l.id, zustand: 'aktiv', bis: '2027-06-30' });
+  assert.deepEqual(await w.zugang('http://127.0.0.1:8000/'), { frei: true, name: 'Lea Muster' });
+  assert.equal(lesen('antrag'), null);
+  const z = lesen('zeichen');
+  assert.deepEqual([z.quelle, z.kennung, z.art], ['zugang', 'lea.muster', 'schueler']);
+  w.offline = true;
+  assert.deepEqual(await w.zugang('http://127.0.0.1:8000/'), { frei: true, name: 'Lea Muster' }, 'offline wie bei Gästen');
+  w.offline = false;
+  entfernen('zeichen');
+  assert.equal((await zugangAnmelden(w.umg(), 'lea.muster', 'mein passwort 1')).ok, true, 'später mit Anmeldename und Passwort');
+});
+
+test('Tor: Antrag abgelehnt → Maske „start“ mit Hinweis; verfallen; gesperrt → Zugangsmaske; verwerfen', async () => {
+  const w = welt();
+  const sitzung = await lehrerEinrichten(w);
+  entfernen('zeichen');
+  await verwalte(w, sitzung, 'einstellung', { antraege: true });
+  await antragStellen(w.umg(), 'Max Probe', 'passwort-123');
+  let l = (await verwalte(w, sitzung, 'uebersicht', {})).lizenzen[0];
+  await verwalte(w, sitzung, 'lizenz-loeschen', { lizenz: l.id });
+  assert.deepEqual((await w.zugang('http://127.0.0.1:8000/')).maske, { zustand: 'start', grund: 'antrag_abgelehnt' });
+  assert.equal(lesen('antrag'), null);
+
+  // verfallen nach 14 Tagen
+  await antragStellen(w.umg(), 'Max Probe', 'passwort-123');
+  w.vor(15 * 86_400_000);
+  assert.equal((await w.zugang('http://127.0.0.1:8000/')).maske.grund, 'antrag_abgelehnt');
+
+  // freigegeben, aber gleich gesperrt → Zugangsmaske mit Anmeldename
+  await antragStellen(w.umg(), 'Max Probe', 'passwort-123');
+  l = (await verwalte(w, sitzung, 'uebersicht', {})).lizenzen.find((x) => x.zustand === 'beantragt');
+  await verwalte(w, sitzung, 'lizenz-aendern', { lizenz: l.id, zustand: 'gesperrt', bis: '2027-06-30' });
+  assert.deepEqual((await w.zugang('http://127.0.0.1:8000/')).maske, { zustand: 'zugang', kennung: l.kennung, grund: 'zugang_gesperrt' });
+
+  // falscher Abholschlüssel im Speicher → wie abgelehnt, Antrag vergessen
+  await antragStellen(w.umg(), 'Ina Probe', 'passwort-123');
+  schreiben('antrag', { ...lesen('antrag'), schluessel: 'gefaelscht' });
+  assert.deepEqual(await antragNachfragen(w.umg()), { zustand: 'abgelehnt' });
+  assert.equal(lesen('antrag'), null);
+  await antragStellen(w.umg(), 'Ina Probe', 'passwort-123');
+  antragVerwerfen();
+  assert.equal((await w.zugang('http://127.0.0.1:8000/')).maske.zustand, 'start');
+  // Einladung in der Adresse hat Vorrang vor einem gemerkten Antrag
+  await antragStellen(w.umg(), 'Ina Probe', 'passwort-123');
+  assert.equal((await w.zugang(`http://127.0.0.1:8000/?einladung=${'C'.repeat(22)}`)).maske.zustand, 'name');
 });

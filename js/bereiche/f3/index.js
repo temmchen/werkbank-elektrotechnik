@@ -1,6 +1,18 @@
 // Bereich f3: Schaltvorgänge an Kondensator und Spule (Zeitverlauf).
-import { aufbau, N } from '../f2/aufbau.js';
+import { aufbau, meldePins, N } from '../f2/aufbau.js';
+import { L, spule } from '../../core/symbol.js';
 import steckbriefe from './steckbriefe.js';
+
+// Spule mit Anfangsstrom: wie die ideale Spule, zusätzlich i_0 (Strom von a nach b zu Beginn des Zeitlaufs)
+const bauteile = [
+  { typ: 'f3.L0', kb: 'L', name: N('Spule mit Anfangsstrom', 'Bobine avec courant initial'), gruppe: 'speicher', steckbrief: 'f3.anfangsstrom',
+    pins: [{ id: 'a', x: -40, y: 0 }, { id: 'b', x: 40, y: 0 }], box: [-40, -12, 40, 12],
+    param: [{ id: 'L', name: N('Induktivität', 'Inductance'), einheit: 'H', std: 1, min: 0, lauf: true },
+      { id: 'i0', name: N('Anfangsstrom (von a nach b)', 'Courant initial (de a vers b)'), einheit: 'A', std: 0.1 }],
+    netz: (b, k) => [{ art: 'L', a: k('a'), b: k('b'), L: b.p.L, i0: b.p.i0 }],
+    zeichne: () => spule() + L(-14, -20, 10, -20) + L(4, -24, 10, -20) + L(4, -16, 10, -20) },   // Pfeil über der Spule: Richtung von i_0
+];
+meldePins(bauteile);
 
 const beispiele = [];
 const e = Math.exp;
@@ -441,6 +453,99 @@ beispiele.push({ id: 'integrierglied', steckbrief: 'f3.integrierglied', titel: N
     soll: [{ name: 'C1', groesse: 'u', wert: 12 }, { name: 'L1', groesse: 'i', wert: 0.12 }, { name: 'R1', groesse: 'i', wert: 0, abs: 1e-4 }] });
 }
 
+// ================================================================ Erweiterung 0.11: Freilaufdiode, Anfangsstrom, Ersatzquelle, Umpolen, Rechteck mit h = τ
+// ---------------------------------------------------------------- Spule ausschalten mit Freilaufdiode
+// R1 = 100 Ω, L1 = 1 H (τ = L/R = 10 ms), U = 12 V; S1 schließt bei 0 s und öffnet bei 0,1 s (dann i = 0,12 A eingeschwungen)
+// Nach dem Öffnen treibt die Spule den Strom über D1 weiter: L · di/dt = −(R · i + U_F) → i = (I_0 + U_F/R) · e^{−t/τ} − U_F/R
+// 1τ nach dem Öffnen: i = (0,12 + 0,007) A · e^{−1} − 0,007 A = 39,72 mA; Spulenspannung u_L = −(R · i + U_F) = −(3,972 + 0,7) V = −4,672 V
+// Ohne Diode wäre der Strom schlagartig null und die Abschaltspannung sehr hoch; mit Diode bleibt sie bei −0,7 V an den Klemmen von R1 und L1
+{
+  const a = aufbau('Freilaufdiode');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 12 }), s1 = a.b('Schalter', 'S1', 180, 100), r1 = a.b('R', 'R1', 440, 160, { R: 100 }, 90), l1 = a.b('L', 'L1', 440, 280, { L: 1 }, 90);
+  a.b('f7.D', 'D1', 320, 220, {}, 270);
+  a.d([g, 'a'], [80, 100], [s1, 'a']); a.d([s1, 'b'], [440, 100], [r1, 'a']); a.d([r1, 'b'], [l1, 'a']); a.d([l1, 'b'], [440, 340], [80, 340], [g, 'b']);
+  a.d([320, 100], [320, 180]); a.d([320, 260], [320, 340]);
+  const i = (0.12 + 0.007) * e(-1) - 0.007;
+  beispiele.push({ id: 'l-aus-freilaufdiode', steckbrief: 'f3.freilaufdiode', titel: N('Spule ausschalten mit Freilaufdiode', 'Ouverture d’une bobine avec diode de roue libre'),
+    text: N('Beim Öffnen von S1 will die Spule ihren Strom weitertreiben. Die Freilaufdiode D1 übernimmt ihn: der Strom klingt mit τ = L/R = 10 ms ab, und an der Spule entsteht keine gefährliche Spannungsspitze.',
+      'À l’ouverture de S1, la bobine tend à maintenir son courant. La diode de roue libre D1 le reprend : le courant décroît avec τ = L/R = 10 ms et aucune surtension dangereuse n’apparaît aux bornes de la bobine.'),
+    frage: N('Warum dauert das Abklingen mit einer Diode länger als mit einem großen Freilaufwiderstand?', 'Pourquoi la décroissance dure-t-elle plus longtemps avec une diode qu’avec une grande résistance de roue libre ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-4, fenster: 0.15 }, ablauf: [{ t: 0, name: 'S1', aktion: 'klick' }, { t: 0.1, name: 'S1', aktion: 'klick' }], dauer: 0.11,
+    oszi: [{ name: 'L1', groesse: 'i' }, { name: 'L1', groesse: 'u' }, { name: 'D1', groesse: 'i' }],
+    soll: [{ name: 'L1', groesse: 'i', wert: i, tol: 0.01 }, { name: 'D1', groesse: 'i', wert: i, tol: 0.01 }, { name: 'L1', groesse: 'u', wert: -(100 * i + 0.7), tol: 0.01 }] });
+}
+
+// ---------------------------------------------------------------- Spule mit Anfangsstrom
+// L1 = 1 H führt zu Beginn i_0 = 0,12 A (gespeicherte Energie W = ½ · L · i_0² = 7,2 mJ) und ist nur an R1 = 100 Ω angeschlossen
+// i(t) = i_0 · e^{−t/τ}, τ = L/R = 10 ms; nach 1τ: i = 0,12 A · e^{−1} = 44,15 mA; u_R1 = 4,415 V
+// Energie, die R1 bis dahin in Wärme umgesetzt hat: W_0 · (1 − e^{−2}) = 7,2 mJ · 0,8647 = 6,23 mJ
+{
+  const a = aufbau('Spule mit Anfangsstrom');
+  a.b('f3.L0', 'L1', 440, 220, { L: 1, i0: 0.12 }, 90); a.b('R', 'R1', 300, 220, { R: 100 }, 270);
+  a.d([440, 180], [440, 100], [300, 100], [300, 180]); a.d([440, 260], [440, 340], [300, 340], [300, 260]);
+  beispiele.push({ id: 'l-anfangsstrom', steckbrief: 'f3.anfangsstrom', titel: N('Spule mit Anfangsstrom', 'Bobine avec courant initial'),
+    text: N('Die Spule führt zu Beginn schon 0,12 A und hat damit 7,2 mJ im Magnetfeld gespeichert. Ohne Quelle treibt sie den Strom durch R1 weiter, bis die Energie in Wärme umgesetzt ist: i fällt mit τ = L/R = 10 ms.',
+      'La bobine conduit déjà 0,12 A au départ et a stocké 7,2 mJ dans son champ magnétique. Sans source, elle maintient le courant dans R1 jusqu’à ce que l’énergie soit transformée en chaleur : i décroît avec τ = L/R = 10 ms.'),
+    frage: N('Wie lange dauert es, bis nur noch 1 % des Anfangsstroms fließt?', 'Combien de temps faut-il pour que le courant tombe à 1 % de sa valeur initiale ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-4, fenster: 0.05 }, dauer: 0.01,
+    oszi: [{ name: 'L1', groesse: 'i' }, { name: 'R1', groesse: 'u' }],
+    soll: [{ name: 'L1', groesse: 'i', wert: 0.12 * e(-1), tol: 0.01 }, { name: 'R1', groesse: 'u', wert: 12 * e(-1), tol: 0.01 }] });
+}
+
+// ---------------------------------------------------------------- Laden über einen Spannungsteiler (Ersatzspannungsquelle)
+// R1 = R2 = 1 kΩ, C1 = 100 µF, U = 12 V. Ersatzquelle für C1: U_0 = U · R2/(R1 + R2) = 6 V, R_i = R1 ∥ R2 = 500 Ω → τ = R_i · C = 50 ms
+// 1τ nach dem Schließen: u_C = 6 V · (1 − e^{−1}) = 3,793 V; i_R2 = 3,793 mA; i_R1 = (12 − 3,793) V/1 kΩ = 8,207 mA
+{
+  const a = aufbau('Laden über Teiler');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 12 }), s1 = a.b('Schalter', 'S1', 180, 100), r1 = a.b('R', 'R1', 320, 100, { R: 1000 }),
+    c1 = a.b('C', 'C1', 440, 220, { C: 100e-6 }, 90), r2 = a.b('R', 'R2', 560, 220, { R: 1000 }, 90);
+  a.d([g, 'a'], [80, 100], [s1, 'a']); a.d([s1, 'b'], [r1, 'a']); a.d([r1, 'b'], [560, 100], [r2, 'a']); a.d([440, 100], [c1, 'a']);
+  a.d([r2, 'b'], [560, 340], [80, 340], [g, 'b']); a.d([c1, 'b'], [440, 340]);
+  const uc = 6 * (1 - e(-1));
+  beispiele.push({ id: 'rc-teiler-laden', steckbrief: 'f3.ersatzquelle', titel: N('Kondensator am belasteten Teiler laden', 'Charge d’un condensateur sur un diviseur chargé'),
+    text: N('C1 lädt nicht auf 12 V, sondern nur auf die Leerlaufspannung des Teilers (6 V), und zwar mit τ = (R1 ∥ R2) · C = 50 ms. Der Kondensator „sieht“ eine Ersatzspannungsquelle mit 6 V und 500 Ω Innenwiderstand.',
+      'C1 ne se charge pas à 12 V mais seulement à la tension à vide du diviseur (6 V), avec τ = (R1 ∥ R2) · C = 50 ms. Le condensateur « voit » une source de tension équivalente de 6 V et de résistance interne 500 Ω.'),
+    frage: N('Auf welche Spannung und mit welcher Zeitkonstante lädt C1, wenn R2 = 3 kΩ ist?', 'À quelle tension et avec quelle constante de temps C1 se charge-t-il si R2 = 3 kΩ ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 5e-4, fenster: 0.3 }, ablauf: [{ t: 0.05, name: 'S1', aktion: 'klick' }], dauer: 0.1,
+    oszi: [{ name: 'C1', groesse: 'u' }, { name: 'R1', groesse: 'i' }, { name: 'R2', groesse: 'i' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: uc }, { name: 'R2', groesse: 'i', wert: uc / 1000 }, { name: 'R1', groesse: 'i', wert: (12 - uc) / 1000 }] });
+}
+
+// ---------------------------------------------------------------- Kondensator umpolen
+// C1 = 100 µF ist auf +12 V vorgeladen; S1 legt ihn über R1 = 1 kΩ an die umgekehrt gepolte Quelle (−12 V am oberen Anschluss), τ = 0,1 s
+// u_C = −12 V + 24 V · e^{−t/τ}; Nulldurchgang nach τ · ln 2 = 69,3 ms; 1τ nach dem Schließen: u_C = −12 + 24 · 0,3679 = −3,171 V
+// i_R1 (von links nach rechts) = (−12 V − u_C)/R1 = −8,829 mA; Anfangsstrom −24 mA (doppelt so groß wie beim Laden aus 0 V)
+{
+  const a = aufbau('Kondensator umpolen');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 12 }, 180), s1 = a.b('Schalter', 'S1', 180, 100), r1 = a.b('R', 'R1', 320, 100, { R: 1000 }), c1 = a.b('C', 'C1', 440, 220, { C: 100e-6, u0: 12 }, 90);
+  a.d([g, 'b'], [80, 100], [s1, 'a']); a.d([s1, 'b'], [r1, 'a']); a.d([r1, 'b'], [440, 100], [c1, 'a']); a.d([c1, 'b'], [440, 340], [80, 340], [g, 'a']);
+  const uc = -12 + 24 * e(-1);
+  beispiele.push({ id: 'c-umpolen', steckbrief: 'f3.rcglied', titel: N('Kondensator umpolen', 'Inversion de la charge d’un condensateur'),
+    text: N('C1 trägt anfangs +12 V. Die Quelle ist umgekehrt angeschlossen, darum lädt er über null hinaus auf −12 V um. Die Kurve verläuft nach derselben e-Funktion, nur über die doppelte Spannungsdifferenz von 24 V.',
+      'C1 porte au départ +12 V. La source est branchée en sens inverse ; il se recharge donc en passant par zéro jusqu’à −12 V. La courbe suit la même exponentielle, mais sur une différence de tension double de 24 V.'),
+    frage: N('Wann ist der Kondensator gerade leer?', 'À quel instant le condensateur est-il exactement déchargé ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-3, fenster: 0.6 }, ablauf: [{ t: 0.1, name: 'S1', aktion: 'klick' }], dauer: 0.2,
+    oszi: [{ name: 'C1', groesse: 'u' }, { name: 'R1', groesse: 'i' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: uc }, { name: 'R1', groesse: 'i', wert: (-12 - uc) / 1000 }] });
+}
+
+// ---------------------------------------------------------------- RC-Glied am Rechteck mit Halbperiode h = τ
+// PWM 0 … 5 V, Tastgrad 0,5, f = 500 Hz → h = 1 ms = τ (R = 1 kΩ, C = 1 µF): C1 wird weder voll geladen noch ganz entladen
+// Eingeschwungen: u_max = U/(1 + e^{−1}) = 3,655 V am Ende der Ladephase, u_min = U · e^{−1}/(1 + e^{−1}) = 1,345 V am Ende der Entladephase; Mittelwert 2,5 V
+// Auswertung bei t = 39,5 ms, mitten in der Entladephase (0,5τ nach ihrem Beginn): u_C = u_max · e^{−0,5} = 2,217 V
+{
+  const a = aufbau('Rechteck h = tau');
+  const g = a.b('FG', 'G1', 80, 220, { form: 'pwm', Us: 5, f: 500, tast: 0.5 }), r1 = a.b('R', 'R1', 240, 100, { R: 1000 }), c1 = a.b('C', 'C1', 400, 220, { C: 1e-6 }, 90);
+  a.d([g, 'a'], [80, 100], [r1, 'a']); a.d([r1, 'b'], [400, 100], [c1, 'a']); a.d([c1, 'b'], [400, 340], [80, 340], [g, 'b']);
+  beispiele.push({ id: 'rc-rechteck-tau', steckbrief: 'f3.rcglied', titel: N('RC-Glied am Rechteck: Halbperiode gleich τ', 'Circuit RC en signal rectangulaire : demi-période égale à τ'),
+    text: N('Jede Halbperiode dauert nur eine Zeitkonstante. C1 pendelt darum eingeschwungen zwischen 1,35 V und 3,65 V um den Mittelwert 2,5 V – ein Zwischenzustand zwischen vollem Umladen und Glättung.',
+      'Chaque demi-période ne dure qu’une constante de temps. En régime établi, C1 oscille donc entre 1,35 V et 3,65 V autour de la valeur moyenne 2,5 V – un état intermédiaire entre recharge complète et lissage.'),
+    frage: N('Zwischen welchen Werten pendelt u_C bei h = 0,1 τ?', 'Entre quelles valeurs oscille u_C pour h = 0,1 τ ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-5, fenster: 0.004 }, dauer: 0.0395,
+    oszi: [{ name: 'G1', groesse: 'u' }, { name: 'C1', groesse: 'u' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: 5 / (1 + e(-1)) * e(-0.5), tol: 0.01 }, { name: 'C1', groesse: 'Um', wert: 2.5, tol: 0.01 }] });
+}
+
 // ================================================================ Bibliothek: Themen, Stufen, Stichworte, Reihenfolge
 const THEMEN = {
   laden: N('Kondensator laden und entladen', 'Charge et décharge du condensateur'),
@@ -452,6 +557,7 @@ const THEMEN = {
 const META = [
   ['c-laden', 'laden', 1, ['Kondensator laden', 'Ladekurve', 'e-Funktion', 'Zeitkonstante', 'tau', '63 %']],
   ['c-entladen', 'laden', 1, ['Kondensator entladen', 'Entladekurve', 'e-Funktion', 'Umschalter']],
+  ['c-umpolen', 'laden', 2, ['Umpolen', 'Umladen', 'Vorladung', 'Anfangsspannung', 'Nulldurchgang']],
   ['c-laden-3tau', 'laden', 1, ['Ladekurve', '5 tau', 'voll geladen', 'Zeitkonstante', '95 %']],
   ['tau-vergleich', 'laden', 2, ['Zeitkonstante', 'Vergleich', 'Kapazität', 'schneller laden']],
   ['c-stromquelle', 'laden', 2, ['Konstantstrom', 'Stromquelle', 'linear laden', 'Rampe', 'Sägezahn']],
@@ -460,8 +566,10 @@ const META = [
   ['rc-verzoegerung', 'rc', 2, ['Verzögerung', 'Zeitglied', 'Timer', 'Schwelle', 'Einschaltverzögerung']],
   ['entladen-lampe', 'rc', 1, ['Entladen', 'Lampe', 'Goldcap', 'Pufferkondensator', 'nachleuchten']],
   ['umladen', 'rc', 3, ['Umladen', 'Ladungsausgleich', 'Ladungserhaltung', 'Energieverlust']],
+  ['rc-teiler-laden', 'rc', 3, ['Ersatzspannungsquelle', 'Spannungsteiler', 'Thevenin', 'Zeitkonstante', 'Innenwiderstand']],
   ['blitz', 'rc', 2, ['Blitzlicht', 'Blitz', 'Fotoblitz', 'Energiespeicher', 'Impulsentladung']],
   ['rc-rechteck', 'rechteck', 2, ['Rechteck', 'Funktionsgenerator', 'RC-Glied', 'Laden und Entladen', 'PWM']],
+  ['rc-rechteck-tau', 'rechteck', 2, ['Rechteck', 'Halbperiode', 'Zeitkonstante', 'eingeschwungen', 'Mittelwert']],
   ['integrierglied', 'rechteck', 3, ['Integrierglied', 'Tiefpass', 'Glättung', 'Dreieck', 'Mittelwert']],
   ['differenzierglied', 'rechteck', 3, ['Differenzierglied', 'Hochpass', 'Nadelimpulse', 'Flanken', 'Koppelkondensator']],
   ['rl-rechteck', 'rechteck', 2, ['Rechteck', 'RL-Glied', 'Spule', 'Funktionsgenerator', 'Stromverlauf']],
@@ -470,6 +578,8 @@ const META = [
   ['reale-spule-ein', 'rl', 2, ['reale Spule', 'Wicklungswiderstand', 'Zeitkonstante', 'Endstrom']],
   ['l-aus', 'rl', 2, ['Spule ausschalten', 'Freilauf', 'Abschaltspannung', 'Induktionsspannung']],
   ['l-aus-spitze', 'rl', 3, ['Abschaltspitze', 'Überspannung', 'Funken', 'Relaisspule', 'Freilaufdiode']],
+  ['l-aus-freilaufdiode', 'rl', 2, ['Freilaufdiode', 'Spule ausschalten', 'Relais', 'Schutzdiode', 'Abklingen']],
+  ['l-anfangsstrom', 'rl', 3, ['Anfangsstrom', 'Spule', 'magnetische Energie', 'Abklingen', 'Anfangsbedingung']],
   ['schwingkreis', 'schwing', 2, ['Schwingkreis', 'gedämpfte Schwingung', 'Überschwingen', 'LC']],
   ['schwingkreis-schwach', 'schwing', 2, ['Schwingkreis', 'schwach gedämpft', 'Hüllkurve', 'Abklingen']],
   ['grenzfall', 'schwing', 3, ['aperiodischer Grenzfall', 'kritische Dämpfung', 'ohne Überschwingen']],
@@ -485,5 +595,5 @@ const META = [
 
 export default {
   id: 'f3', name: N('Schaltvorgänge', 'Régimes transitoires'),
-  gruppen: [], bauteile: [], beispiele, steckbriefe,
+  gruppen: [{ id: 'speicher', name: N('Energiespeicher', 'Accumulateurs d’énergie') }], bauteile, beispiele, steckbriefe,
 };

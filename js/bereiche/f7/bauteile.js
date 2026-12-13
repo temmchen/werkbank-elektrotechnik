@@ -152,7 +152,26 @@ const bauteile = [
     zeichne: (b, lauf) => R(-20, -30, 40, 60) + L(-40, -20, -20, -20) + L(-40, 20, -20, 20) + L(20, 0, 40, 0, kl(!!zust(lauf) && zust(lauf) !== 'lin'))
       + T(-12, -16, '−', { gr: 13 }) + T(-12, 25, '+', { gr: 13 }) + P('M0 -22 L12 -14 L0 -6 Z') + T(9, 14, '∞', { gr: 12 }) },
 
+  // OPV mit Versorgungsanschlüssen: Aussteuergrenze folgt der angeschlossenen Versorgung (φ(+U_B) − ΔU bzw. φ(−U_B) + ΔU)
+  { typ: 'f7.OPVV', kb: 'N', name: N('Operationsverstärker mit Versorgungsanschlüssen', 'Amplificateur opérationnel avec bornes d’alimentation'), gruppe: 'opv', steckbrief: 'f7.opv_versorgung',
+    pins: [{ id: 'n', x: -40, y: -20 }, { id: 'p', x: -40, y: 20 }, { id: 'o', x: 40, y: 0 }, { id: 'vp', x: 0, y: -40 }, { id: 'vn', x: 0, y: 40 }], box: [-40, -40, 40, 40],
+    param: [{ id: 'dU', name: N('Aussteuerreserve ΔU (Abstand zur Versorgung)', 'Réserve de sortie ΔU (écart à l’alimentation)'), einheit: 'V', std: 1, min: 0 },
+      { id: 'V0', name: N('Leerlaufverstärkung V_0', 'Gain en boucle ouverte V_0'), einheit: '', std: 1e5, min: 1 }],
+    netz: (b, k) => [{ art: 'OP', p: k('p'), n: k('n'), o: k('o'), vp: k('vp'), vn: k('vn'), dU: b.p.dU, V0: b.p.V0 }],
+    zeichne: (b, lauf) => R(-20, -30, 40, 60) + L(-40, -20, -20, -20) + L(-40, 20, -20, 20) + L(20, 0, 40, 0, kl(!!zust(lauf) && zust(lauf) !== 'lin'))
+      + L(0, -40, 0, -30) + L(0, 30, 0, 40) + T(-12, -16, '−', { gr: 13 }) + T(-12, 25, '+', { gr: 13 }) + P('M0 -22 L12 -14 L0 -6 Z') + T(9, 14, '∞', { gr: 12 })
+      + T(7, -33, '+', { gr: 8 }) + T(7, 39, '−', { gr: 8 }) },
+
   // ------------------------------------------------------------ Ansteuerung
+  // Symmetrische Spannungsversorgung ±U_B: zwei gleiche Gleichspannungsquellen in Reihe, Mitte = 0 V
+  { typ: 'f7.Netzteil2', kb: 'G', name: N('Symmetrische Spannungsversorgung ±U_B', 'Alimentation symétrique ±U_B'), gruppe: 'ansteuerung', steckbrief: 'f7.netzteil2', quelle: true,
+    pins: [{ id: 'p', x: 0, y: -60 }, { id: 'm', x: 40, y: 0 }, { id: 'n', x: 0, y: 60 }], box: [-24, -60, 40, 60],
+    param: [{ id: 'UB', name: N('Versorgungsspannung U_B (je Hälfte)', 'Tension d’alimentation U_B (par moitié)'), einheit: 'V', std: 15, art: 'wahl',
+      wahl: [5, 9, 12, 15].map((w) => ({ w, name: N(`±${w} V`, `±${w} V`) })) }],
+    netz: (b, k) => [{ art: 'U', a: k('p'), b: k('m'), U: b.p.UB }, { id: 'n', art: 'U', a: k('m'), b: k('n'), U: b.p.UB }],
+    zeichne: () => L(0, -60, 0, -46) + L(0, 46, 0, 60) + R(-20, -46, 40, 92) + L(20, 0, 40, 0) + K(0, -23, 11) + L(0, -34, 0, -12) + K(0, 23, 11) + L(0, 12, 0, 34)
+      + T(-8, -38, '+', { gr: 10 }) + T(-8, 44, '−', { gr: 10 }) + T(30, -4, '0', { gr: 9 }) },
+
   { typ: 'f7.Zuend', kb: 'G', name: N('Zündimpulsgeber', 'Générateur d’impulsions d’amorçage'), gruppe: 'ansteuerung', steckbrief: 'f7.zuendgeraet', quelle: true,
     pins: [{ id: 'a', x: 0, y: -40 }, { id: 'b', x: 0, y: 40 }], box: [-20, -40, 20, 40],
     param: [{ id: 'alpha', name: N('Zündwinkel α', 'Angle d’amorçage α'), einheit: '°', std: 90, min: 0, max: 360, lauf: true, regler: true },

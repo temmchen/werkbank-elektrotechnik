@@ -16,7 +16,7 @@ import { steckbriefArtikel } from './seitenleiste.js';
 import { vorfuehren } from './ablauf.js';
 
 const html = document.documentElement;
-const F = { frage: '', bereich: null, thema: null, stufen: new Set(), nurFavoriten: false, sort: 'reihe', ansicht: 'alle' };
+const F = { frage: '', bereich: null, thema: null, stufen: new Set(), nurFavoriten: false, nurBode: false, sort: 'reihe', ansicht: 'alle' };
 let el = null, liste = [], sichtbar = [], beobachter = null, auswahl = null;
 const bildCache = new Map();
 
@@ -79,6 +79,7 @@ function zeichneAlles() {
       <div class="bib-filter" role="group" aria-label="${t('bibStufe')}">
         ${[1, 2, 3].map((s) => `<button type="button" class="knopf klein chip" data-stufe="${s}" aria-pressed="${F.stufen.has(s)}" title="${t('stufe' + s)}"><b>${s}</b> <span>${t('stufe' + s)}</span></button>`).join('')}
         <button type="button" class="knopf klein chip" data-fav aria-pressed="${F.nurFavoriten}">★ <span>${t('favoriten')}</span></button>
+        <button type="button" class="knopf klein chip" data-bode aria-pressed="${F.nurBode}" title="${t('fqBodeFilter')}"><b>Bode</b></button>
         <label class="wahl"><span class="nur-leser">${t('sortierung')}</span><select class="bib-sort"><option value="reihe"${F.sort === 'reihe' ? ' selected' : ''}>${t('sortReihe')}</option><option value="name"${F.sort === 'name' ? ' selected' : ''}>${t('sortName')}</option></select></label>
         <button type="button" class="knopf klein" data-auswahl aria-pressed="${!!auswahl}">${t('mehrfach')}</button>
       </div>
@@ -115,6 +116,7 @@ function inhalt() {
   if (beobachter) beobachter.disconnect();
   el.wurzel.querySelectorAll('[data-stufe]').forEach((k) => k.setAttribute('aria-pressed', String(F.stufen.has(+k.dataset.stufe))));
   el.wurzel.querySelector('[data-fav]')?.setAttribute('aria-pressed', String(F.nurFavoriten));
+  el.wurzel.querySelector('[data-bode]')?.setAttribute('aria-pressed', String(F.nurBode));
   if (F.ansicht === 'meine') { meineAnsicht(); leiste(); return; }
   sichtbar = sortiere(filtere(liste, aktuellerFilter()), F.sort, aktuelleSprache());
   const fav = favoriten();
@@ -131,6 +133,7 @@ function inhalt() {
         <div class="kachel-text"><strong>${schuetze(e.titel)}</strong><span class="leise">${schuetze(e.bereichName)} · ${schuetze(e.thema)}</span></div>
       </button>
       ${e.stufe ? `<span class="stufe s${e.stufe}" title="${t('stufe' + e.stufe)}">${e.stufe}</span>` : ''}
+      ${e.bode ? `<span class="bode-marke" title="${t('bode')}">Bode</span>` : ''}
       <button type="button" class="stern" data-stern="${schuetze(e.schluessel)}" aria-pressed="${fav.has(e.schluessel)}" aria-label="${t('favorit')}">${fav.has(e.schluessel) ? '★' : '☆'}</button>
       ${auswahl ? `<input type="checkbox" class="kachel-wahl" data-wahl="${schuetze(e.schluessel)}"${gew ? ' checked' : ''} aria-label="${t('waehlen')}">` : ''}
     </li>`;
@@ -244,6 +247,7 @@ function klick(e) {
   if (z('[data-zu]')) { schliesseBibliothek(); return; }
   if ((k = z('[data-stufe]'))) { const s = +k.dataset.stufe; if (F.stufen.has(s)) F.stufen.delete(s); else F.stufen.add(s); gliederung(); inhalt(); return; }
   if (z('[data-fav]')) { F.nurFavoriten = !F.nurFavoriten; gliederung(); inhalt(); return; }
+  if (z('[data-bode]')) { F.nurBode = !F.nurBode; gliederung(); inhalt(); return; }
   if ((k = z('[data-auswahl]'))) { auswahl = auswahl ? null : new Set(); F.ansicht = 'alle'; gliederung(); inhalt(); k.setAttribute('aria-pressed', String(!!auswahl)); return; }
   if (z('[data-auswahl-ende]')) { auswahl = null; el.wurzel.querySelector('[data-auswahl]')?.setAttribute('aria-pressed', 'false'); inhalt(); return; }
   if (z('[data-alle-waehlen]')) { auswahl = new Set(sichtbar.map((x) => x.schluessel)); inhalt(); return; }

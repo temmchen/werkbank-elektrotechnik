@@ -141,10 +141,12 @@ function stempel(s, e, c, m) {
       if (m.gez) { const G = 1 / drF(e); s.g(a, e.k, G); s.i(a, e.k, -(e.UF ?? 1) * G); } else s.g(a, e.k, GAUS);
       break;
     }
-    case 'OP': {
+    case 'OP': {                                   // wahlweise vp, vn (Versorgungsknoten) und dU: Aussteuergrenzen φ(vp) − dU und φ(vn) + dU statt Umax/Umin
       const j = e.j, o = e.o - 1;
       s.add(o, j, 1); s.add(j, o, 1);
       if (m.zust === 'lin') { const V = e.V0 ?? 1e5; s.add(j, e.p - 1, -V); s.add(j, e.n - 1, V); }
+      else if (m.zust === 'hoch' && e.vp != null) { s.add(j, e.vp - 1, -1); s.rhs(j, -(e.dU ?? 0)); }      // Grenze folgt der Versorgung: u_o = φ(vp) − ΔU
+      else if (m.zust === 'tief' && e.vn != null) { s.add(j, e.vn - 1, -1); s.rhs(j, e.dU ?? 0); }        // u_o = φ(vn) + ΔU
       else s.rhs(j, m.zust === 'hoch' ? (e.Umax ?? 13.5) : (e.Umin ?? -(e.Umax ?? 13.5)));
       break;
     }
@@ -186,10 +188,13 @@ function pruefe(e, v, x, m) {
       if ((uak - UF) / drF(e) < (e.IH ?? 0.001)) { m.gez = false; return true; } return false;
     }
     case 'OP': {
-      const V = e.V0 ?? 1e5, Up = e.Umax ?? 13.5, Um = e.Umin ?? -Up, ud = V * (v(e.p) - v(e.n)); let z = m.zust;
+      const V = e.V0 ?? 1e5, U0 = e.Umax ?? 13.5, Up = e.vp != null ? v(e.vp) - (e.dU ?? 0) : U0, Um = e.vn != null ? v(e.vn) + (e.dU ?? 0) : (e.Umin ?? -U0), ud = V * (v(e.p) - v(e.n)); let z = m.zust;
       if (m.zust === 'lin') { const uo = v(e.o); if (uo > Up + E) z = 'hoch'; else if (uo < Um - E) z = 'tief'; }
       else if (m.zust === 'hoch') { if (ud < Up - E) z = ud < Um ? 'tief' : 'lin'; }
       else if (ud > Um + E) z = ud > Up ? 'hoch' : 'lin';
+      // Springt der Ausgang innerhalb einer Lösung mehrfach zwischen hoch und tief hin und her (Verlassen der Begrenzung bei Gegenkopplung),
+      // liegt die Lösung im linearen Bereich dazwischen
+      if ((z === 'hoch' && m.zust === 'tief') || (z === 'tief' && m.zust === 'hoch')) { m.kipp = (m.kipp ?? 0) + 1; if (m.kipp > 2) z = 'lin'; }
       if (z !== m.zust) { m.zust = z; return true; } return false;
     }
   }
@@ -245,6 +250,7 @@ function vorbereiten(netz, mem) {
 function loeseReell(netz, c, mem) {
   const N = vorbereiten(netz, mem), n1 = netz.n - 1;
   let x = null, wechsel = false;
+  for (const m of mem.values()) if (m.kipp) m.kipp = 0;
   for (let it = 0; it < 80; it++) {
     const s = new Sys(N, false);
     for (let k = 0; k < n1; k++) s.A[k][k] += GMIN;

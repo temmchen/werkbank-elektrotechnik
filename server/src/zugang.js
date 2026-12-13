@@ -10,8 +10,11 @@
 // Schlüssel der Ablage:
 //   einladung:<id>  code:<code> → id   gast:<id>   geraet:<einladung>:<geraet> → gast
 //   konto:<id>   passkey:<credId>   sitzung:<hash>   vorgang:<id>   wartung → Zeitpunkt
+//   lizenz:<id>  lizenzname:<anmeldename> → id   app:<hash des App-Schlüssels>   koppeln:<hash des Codes>
+//   einstellung → { antraege }   (Zugänge mit Passwort, Anträge und Koppeln der iPhone-App: docs/LIZENZEN.md)
 import {
-  CODE, KENNUNG, gleichText, hash, pruefeBezeichnung, pruefeName, schuljahresende, tagesende, zahl, zufall,
+  CODE, KENNUNG, anmeldenameAusName, gleichText, hash, kodiere, passwortErzeugen, passwortHash, passwortNormal,
+  pruefeAnmeldename, pruefeBezeichnung, pruefeName, schuljahresende, tagesende, zahl, zifferncode, zufall,
 } from './hilfe.js';
 import { anmeldungPruefen, registrierungPruefen } from './webauthn.js';
 import { zeichenAusstellen, zeichenLesen } from './zeichen.js';
@@ -23,6 +26,24 @@ const ZUSTAENDE = new Set(['wartet', 'frei', 'abgelehnt', 'gesperrt']);
 const MAX_EINLADUNGEN = 60;
 const MAX_GAESTE_JE_EINLADUNG = 300;
 const MAX_WARTENDE_JE_EINLADUNG = 80;
+// Lizenzen und App
+const MAX_LIZENZEN = 500;
+const MAX_APPS = 5;
+const KOPPELN_MS = 10 * 60_000;
+const LIZENZ_ZEICHEN_TAGE = 400;
+const LIZENZ_HOECHST_TAGE = 3660;       // Ablauf einer Lizenz höchstens rund 10 Jahre voraus
+const FEHL_GRENZE = 8;                  // falsche Passwörter je Anmeldename …
+const FEHL_FENSTER_MS = 15 * 60_000;    // … in 15 Minuten → 15 Minuten gesperrt
+const FEHL_SPERRE_MS = 15 * 60_000;
+const FEHL_MAX_EINTRAEGE = 20_000;
+const APP_ZULETZT_MS = 60_000;          // `zuletzt` eines App-Schlüssels höchstens einmal je Minute schreiben
+const LIZENZ_ARTEN = new Set(['lehrer', 'schueler']);
+const MAX_ANTRAEGE = 50;                // offene Anträge („Zugang beantragen“)
+const ANTRAG_TAGE = 14;                 // offene Anträge verfallen danach samt Namen
+const LIZENZ_ZUSTAENDE = new Set(['aktiv', 'gesperrt']);
+// Für unbekannte Anmeldenamen wird trotzdem ein Hash gerechnet (gleiche Zeit, gleiche Antwort).
+const ERSATZ_SALZ = kodiere(new Uint8Array(16).fill(7));
+const ERSATZ_HASH = kodiere(new Uint8Array(32));
 
 const f = (fehler, status = 400) => ({ fehler, status });
 
@@ -37,6 +58,7 @@ export class Zugang {
     this.env = env;
     this.uhr = uhr;
     this.zaehler = new Map(); // Begrenzer: nur im Arbeitsspeicher, Fenster 1 Minute
+    this.fehlversuche = new Map(); // Anmeldename → { zeiten: [ms], gesperrtBis }: nur im Arbeitsspeicher
   }
 
   // ================================================================ Begrenzer
@@ -66,6 +88,15 @@ export class Zugang {
     const weg = [];
     for (const [k, v] of await this.ablage.list({ prefix: 'vorgang:' })) if (v.bis <= jetzt) weg.push(k);
     for (const [k, v] of await this.ablage.list({ prefix: 'sitzung:' })) if (v.bis <= jetzt) weg.push(k);
+    for (const [k, v] of await this.ablage.list({ prefix: 'koppeln:' })) if (v.bis <= jetzt) weg.push(k);
+    // Lizenzen werden nie von selbst gelöscht (auch lange nach Ablauf nicht): das entscheidet die Lehrkraft.
+    // Nur offene Anträge (nie freigegeben) verfallen nach 14 Tagen samt Namen.
+    for (const [k, l] of await this.ablage.list({ prefix: 'lizenz:' })) {
+      if (l.zustand === 'beantragt' && l.erstellt + ANTRAG_TAGE * TAG_MS <= jetzt) {
+        weg.push(k);
+        if ((await this.ablage.get(`lizenzname:${l.kennung}`)) === l.id) weg.push(`lizenzname:${l.kennung}`);
+      }
+    }
     // Einladungen 14 Tage nach Ablauf bzw. Ende samt Gästen löschen; Anfragen, die 7 Tage warten, ebenfalls.
     const alteEinladungen = new Set();
     for (const [k, e] of await this.ablage.list({ prefix: 'einladung:' })) {
@@ -119,6 +150,13 @@ export class Zugang {
       if (!konto) return { gueltig: false, grund: 'widerrufen' };
       return { gueltig: true, art: 'lehrer', name: '', ...(await this.lehrerZeichen(inhalt.k)) };
     }
+    if (inhalt.a === 'z') {
+      const l = KENNUNG.test(inhalt.k) ? await this.ablage.get(`lizenz:${inhalt.k}`) : null;
+      if (!l || l.zustand !== 'aktiv' || l.pv !== inhalt.pv) return { gueltig: false, grund: 'widerrufen' };
+      if (l.bis <= this.uhr()) return { gueltig: false, grund: 'abgelaufen' };
+      return { gueltig: true, art: l.art, name: l.name, ...(await this.lizenzZeichen(l)) };
+    }
+    if (inhalt.a !== 'g') return { gueltig: false, grund: 'form' };
     const gast = KENNUNG.test(inhalt.k) ? await this.ablage.get(`gast:${inhalt.k}`) : null;
     if (!gast || gast.einladung !== inhalt.e || gast.zustand !== 'frei') return { gueltig: false, grund: 'widerrufen' };
     const einladung = await this.ablage.get(`einladung:${gast.einladung}`);
@@ -321,6 +359,28 @@ export class Zugang {
     return { sitzung, sitzungBis, ...(await this.lehrerZeichen(konto)) };
   }
 
+  /**
+   * Bearer der Verwaltung: Web-Sitzung (Passkey) oder App-Schlüssel der iPhone-App.
+   * Liefert { konto, art: 'sitzung' | 'app', app? } oder null.
+   */
+  async verwalterPruefen(token) {
+    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+    const h = await hash(token);
+    const s = await this.ablage.get(`sitzung:${h}`);
+    if (s) {
+      if (s.bis <= this.uhr() || !(await this.ablage.get(`konto:${s.konto}`))) return null;
+      return { konto: s.konto, art: 'sitzung' };
+    }
+    const a = await this.ablage.get(`app:${h}`);
+    if (!a || !(await this.ablage.get(`konto:${a.konto}`))) return null;
+    const jetzt = this.uhr();
+    if (!a.zuletzt || jetzt - a.zuletzt >= APP_ZULETZT_MS) {
+      a.zuletzt = jetzt;
+      await this.ablage.put(`app:${h}`, a);
+    }
+    return { konto: a.konto, art: 'app', app: a.id };
+  }
+
   async sitzungPruefen(token) {
     if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
     const s = await this.ablage.get(`sitzung:${await hash(token)}`);
@@ -337,13 +397,21 @@ export class Zugang {
 
   // ================================================================ Verwaltung (nur mit Sitzung)
 
-  /** Einstieg für alle Verwaltungsaufrufe: prüft die Sitzung, dann die Aktion. */
+  /** Einstieg für alle Verwaltungsaufrufe: prüft Sitzung bzw. App-Schlüssel, dann die Aktion. */
   async verwaltung({ sitzung, aktion, daten }) {
-    if (!(await this.sitzungPruefen(sitzung))) return f('sitzung', 401);
+    const v = await this.verwalterPruefen(sitzung);
+    if (!v) return f('sitzung', 401);
     await this.wartung();
-    const d = daten && typeof daten === 'object' ? daten : {};
+    const d = daten && typeof daten === 'object' && !Array.isArray(daten) ? daten : {};
     switch (aktion) {
       case 'uebersicht': return this.uebersicht();
+      case 'einstellung': return this.einstellung(d);
+      case 'app-code': return this.appCode(v);
+      case 'app-entkoppeln': return this.appEntkoppeln(d);
+      case 'lizenz-neu': return this.lizenzNeu(d);
+      case 'lizenz-aendern': return this.lizenzAendern(d);
+      case 'lizenz-passwort': return this.lizenzPasswort(d);
+      case 'lizenz-loeschen': return this.lizenzLoeschen(d);
       case 'einladung-neu': return this.einladungNeu(d);
       case 'einladung-aendern': return this.einladungAendern(d);
       case 'einladung-loeschen': return this.einladungLoeschen(d, true);
@@ -365,9 +433,17 @@ export class Zugang {
         gaeste: gaeste.filter((g) => g.einladung === e.id).sort((a, b) => a.erstellt - b.erstellt)
           .map((g) => ({ id: g.id, name: g.name, zustand: g.zustand, erstellt: g.erstellt, geaendert: g.geaendert })),
       }));
+    const lizenzen = [...(await this.ablage.list({ prefix: 'lizenz:' })).values()]
+      .sort((a, b) => a.name.localeCompare(b.name, 'de') || a.erstellt - b.erstellt)
+      .map((l) => this.lizenzAus(l));
     const offen = einladungen.reduce((s, e) => s + (e.zustand === 'offen' || e.zustand === 'geschlossen'
-      ? e.gaeste.filter((g) => g.zustand === 'wartet').length : 0), 0);
-    return { jetzt, schuljahresende: schuljahresende(jetzt), einladungen, offen };
+      ? e.gaeste.filter((g) => g.zustand === 'wartet').length : 0), 0)
+      + lizenzen.filter((l) => l.zustand === 'beantragt').length;
+    const apps = [...(await this.ablage.list({ prefix: 'app:' })).values()]
+      .sort((a, b) => a.erstellt - b.erstellt)
+      .map((a) => ({ id: a.id, geraet: a.geraet, erstellt: a.erstellt, zuletzt: a.zuletzt || null }));
+    const antraege = await this.antraegeAn();
+    return { jetzt, schuljahresende: schuljahresende(jetzt), einladungen, offen, lizenzen, apps, antraege };
   }
 
   async einladungNeu({ bezeichnung, bis, hoechst }) {
@@ -438,5 +514,328 @@ export class Zugang {
     if (!g) return f('unbekannt', 404);
     await this.ablage.delete([`gast:${g.id}`, `geraet:${g.einladung}:${g.geraet}`]);
     return { ok: true };
+  }
+
+  // ================================================================ Zugänge mit Passwort (Lizenzen)
+
+  /** Zustand einer Lizenz für Antworten: 'beantragt' | 'aktiv' | 'gesperrt' | 'abgelaufen'. */
+  lizenzZustand(l) {
+    if (l.zustand === 'beantragt') return 'beantragt';
+    if (l.zustand === 'gesperrt') return 'gesperrt';
+    return l.bis <= this.uhr() ? 'abgelaufen' : 'aktiv';
+  }
+
+  /** Lizenz ohne Salz, Hash und Passwort-Fassung. */
+  lizenzAus(l) {
+    return {
+      id: l.id, name: l.name, art: l.art, kennung: l.kennung, bis: l.bis ?? null, zustand: this.lizenzZustand(l),
+      erstellt: l.erstellt, geaendert: l.geaendert, zuletzt: l.zuletzt || null, anmeldungen: l.anmeldungen || 0,
+      notiz: l.notiz || null,
+    };
+  }
+
+  async lizenzZeichen(l) {
+    const jetzt = this.uhr();
+    const bis = Math.min(l.bis, jetzt + LIZENZ_ZEICHEN_TAGE * TAG_MS);
+    const zeichen = await zeichenAusstellen(this.signatur, { a: 'z', k: l.id, pv: l.pv, bis, ab: jetzt });
+    return { zeichen, bis };
+  }
+
+  /** Ablaufdatum einer Lizenz: "JJJJ-MM-TT", in der Zukunft, höchstens rund 10 Jahre voraus → ms oder null. */
+  lizenzBis(text) {
+    const ende = tagesende(text);
+    const jetzt = this.uhr();
+    return ende && ende > jetzt && ende <= jetzt + LIZENZ_HOECHST_TAGE * TAG_MS ? ende : null;
+  }
+
+  /** Neues Passwort: eigenes (8–64 Zeichen) oder erzeugt. Liefert { klar, salz, hash } oder null. */
+  async passwortSetzen(passwort) {
+    let klar;
+    if (passwort === undefined || passwort === null || passwort === '') klar = passwortErzeugen();
+    else {
+      if (typeof passwort !== 'string' || passwort.length > 200) return null;
+      klar = passwort.normalize('NFC').trim();
+      const laenge = [...klar].length;
+      if (laenge < 8 || laenge > 64 || /[\u0000-\u001f\u007f]/.test(klar)) return null;
+    }
+    const salz = zufall(16);
+    return { klar, salz, hash: await passwortHash(passwortNormal(klar), salz) };
+  }
+
+  async lizenzHolen(id) {
+    if (typeof id !== 'string' || !KENNUNG.test(id)) return null;
+    return (await this.ablage.get(`lizenz:${id}`)) || null;
+  }
+
+  async lizenzNeu({ name, art, kennung, passwort, bis }) {
+    const n = pruefeName(name, 40);
+    if (!n) return f('name');
+    if (!LIZENZ_ARTEN.has(art)) return f('art');
+    const ende = this.lizenzBis(bis);
+    if (!ende) return f('bis');
+    let k = null;
+    if (kennung !== undefined && kennung !== null && kennung !== '') {
+      k = pruefeAnmeldename(kennung);
+      if (!k) return f('kennung');
+    }
+    const pw = await this.passwortSetzen(passwort);
+    if (!pw) return f('passwort');
+    // Ab hier nur noch Zugriffe auf die Ablage (keine Rechnung dazwischen): Eindeutigkeit bleibt gewahrt.
+    if ((await this.ablage.list({ prefix: 'lizenz:' })).size >= MAX_LIZENZEN) return f('voll', 409);
+    if (k) {
+      if (await this.ablage.get(`lizenzname:${k}`)) return f('kennung_vergeben', 409);
+    } else {
+      k = await this.freierAnmeldename(n);
+      if (!k) return f('kennung_vergeben', 409);
+    }
+    const jetzt = this.uhr();
+    const l = {
+      id: zufall(16), name: n, art, kennung: k, bis: ende, zustand: 'aktiv', erstellt: jetzt, geaendert: jetzt,
+      zuletzt: null, anmeldungen: 0, salz: pw.salz, hash: pw.hash, pv: 1,
+    };
+    await this.ablage.put(`lizenz:${l.id}`, l);
+    await this.ablage.put(`lizenzname:${k}`, l.id);
+    return { lizenz: this.lizenzAus(l), passwort: pw.klar };
+  }
+
+  /** Freier Anmeldename aus dem Anzeigenamen: „marc.weber“, bei Gleichheit „marc.weber2“ … (oder null). */
+  async freierAnmeldename(name) {
+    const basis = anmeldenameAusName(name, 20);
+    for (let i = 1; i < 10_000; i++) {
+      const versuch = i === 1 ? basis : `${basis}${i}`;
+      if (!(await this.ablage.get(`lizenzname:${versuch}`))) return versuch;
+    }
+    return null;
+  }
+
+  async lizenzAendern({ lizenz, name, art, bis, zustand }) {
+    let n, ende;
+    if (name !== undefined && !(n = pruefeName(name, 40))) return f('name');
+    if (art !== undefined && !LIZENZ_ARTEN.has(art)) return f('art');
+    if (bis !== undefined && !(ende = this.lizenzBis(bis))) return f('bis');
+    if (zustand !== undefined && !LIZENZ_ZUSTAENDE.has(zustand)) return f('zustand');
+    const l = await this.lizenzHolen(lizenz);
+    if (!l) return f('unbekannt', 404);
+    // Freigeben eines Antrags (beantragt → aktiv/gesperrt): Ablauf ist Pflicht.
+    if (l.zustand === 'beantragt' && zustand !== undefined && !ende) return f('bis');
+    if (n) l.name = n;
+    if (art !== undefined) l.art = art;
+    if (ende) l.bis = ende;
+    if (zustand !== undefined) l.zustand = zustand;
+    l.geaendert = this.uhr();
+    await this.ablage.put(`lizenz:${l.id}`, l);
+    return { lizenz: this.lizenzAus(l) };
+  }
+
+  async lizenzPasswort({ lizenz, passwort }) {
+    if (!(await this.lizenzHolen(lizenz))) return f('unbekannt', 404);
+    const pw = await this.passwortSetzen(passwort);
+    if (!pw) return f('passwort');
+    const l = await this.lizenzHolen(lizenz); // nach der Rechnung frisch lesen
+    if (!l) return f('unbekannt', 404);
+    Object.assign(l, { salz: pw.salz, hash: pw.hash, pv: (l.pv || 1) + 1, geaendert: this.uhr() });
+    await this.ablage.put(`lizenz:${l.id}`, l);
+    this.fehlversuche.delete(l.kennung);
+    return { lizenz: this.lizenzAus(l), passwort: pw.klar };
+  }
+
+  async lizenzLoeschen({ lizenz }) {
+    const l = await this.lizenzHolen(lizenz);
+    if (!l) return f('unbekannt', 404);
+    const weg = [`lizenz:${l.id}`];
+    if ((await this.ablage.get(`lizenzname:${l.kennung}`)) === l.id) weg.push(`lizenzname:${l.kennung}`);
+    await this.ablage.delete(weg);
+    return { ok: true };
+  }
+
+  /** Fehlversuchs-Sperre: true, wenn der Anmeldename gerade gesperrt ist. */
+  gesperrtWegenFehlern(schluessel) {
+    const e = this.fehlversuche.get(schluessel);
+    return !!e && e.gesperrtBis > this.uhr();
+  }
+
+  /** Zählt einen Fehlversuch; false, wenn kein Platz mehr ist (dann lieber ablehnen als vergessen). */
+  fehlversuch(schluessel) {
+    const jetzt = this.uhr();
+    if (this.fehlversuche.size >= FEHL_MAX_EINTRAEGE && !this.fehlversuche.has(schluessel)) {
+      for (const [k, e] of this.fehlversuche) {
+        if (e.gesperrtBis <= jetzt && e.zeiten.every((t) => t <= jetzt - FEHL_FENSTER_MS)) this.fehlversuche.delete(k);
+      }
+      if (this.fehlversuche.size >= FEHL_MAX_EINTRAEGE) return false;
+    }
+    const e = this.fehlversuche.get(schluessel) || { zeiten: [], gesperrtBis: 0 };
+    e.zeiten = e.zeiten.filter((t) => t > jetzt - FEHL_FENSTER_MS);
+    e.zeiten.push(jetzt);
+    if (e.zeiten.length >= FEHL_GRENZE) { e.gesperrtBis = jetzt + FEHL_SPERRE_MS; e.zeiten = []; }
+    this.fehlversuche.set(schluessel, e);
+    return true;
+  }
+
+  /** Anmeldung mit Anmeldename und Passwort (Werkbank). */
+  async lizenzAnmelden({ kennung, passwort }) {
+    if (!this.signaturDa) return f('nicht_eingerichtet', 503);
+    if (typeof kennung !== 'string' || typeof passwort !== 'string' || kennung.length > 100 || passwort.length > 200) {
+      return f('eingabe');
+    }
+    await this.wartung();
+    const schluessel = kennung.trim().toLowerCase();
+    if (this.gesperrtWegenFehlern(schluessel)) return f('zu_viele', 429);
+    const k = pruefeAnmeldename(kennung);
+    const id = k ? await this.ablage.get(`lizenzname:${k}`) : null;
+    const gefunden = id ? await this.lizenzHolen(id) : null;
+    // Hash immer rechnen (auch für unbekannte Namen), Vergleich in gleichbleibender Zeit.
+    const ist = await passwortHash(passwortNormal(passwort), gefunden ? gefunden.salz : ERSATZ_SALZ);
+    const passt = gleichText(ist, gefunden ? gefunden.hash : ERSATZ_HASH) && !!gefunden;
+    if (!passt) {
+      if (!this.fehlversuch(schluessel)) return f('zu_viele', 429);
+      return f('anmeldung', 401);
+    }
+    const l = await this.lizenzHolen(gefunden.id); // nach der Rechnung frisch lesen
+    if (!l || l.pv !== gefunden.pv) return f('anmeldung', 401);
+    this.fehlversuche.delete(schluessel);
+    if (l.zustand === 'beantragt') return f('wartet', 403);
+    if (l.zustand === 'gesperrt') return f('gesperrt', 403);
+    if (l.bis <= this.uhr()) return f('abgelaufen', 410);
+    l.zuletzt = this.uhr();
+    l.anmeldungen = (l.anmeldungen || 0) + 1;
+    await this.ablage.put(`lizenz:${l.id}`, l);
+    return { ...(await this.lizenzZeichen(l)), name: l.name, art: l.art };
+  }
+
+  // ================================================================ iPhone-App koppeln
+
+  /** Koppel-Code erzeugen: nur mit Web-Sitzung (ein App-Schlüssel darf keinen neuen Code holen). */
+  async appCode(v) {
+    if (v.art !== 'sitzung') return f('nur_sitzung', 403);
+    const code = zifferncode();
+    const h = await hash(code);
+    // Höchstens ein gültiger Code zur Zeit: ältere verfallen.
+    const alt = [...(await this.ablage.list({ prefix: 'koppeln:' })).keys()];
+    if (alt.length) await this.loeschen(alt);
+    const bis = this.uhr() + KOPPELN_MS;
+    await this.ablage.put(`koppeln:${h}`, { konto: v.konto, bis });
+    return { code, bis };
+  }
+
+  /** Die App löst den Code ein und bekommt ihren dauerhaften Schlüssel. */
+  async koppeln({ code, geraet }) {
+    const g = pruefeName(geraet, 40, 1);
+    if (!g) return f('eingabe');
+    const c = typeof code === 'string' && code.length <= 40 ? code.replace(/[\s-]/g, '') : '';
+    if (!/^\d{8}$/.test(c)) return f('code', 403);
+    const h = await hash(c);
+    const schluessel = zufall(32);
+    const sh = await hash(schluessel);
+    await this.wartung();
+    // Ab hier nur Zugriffe auf die Ablage: ein Code wird höchstens einmal eingelöst.
+    const k = await this.ablage.get(`koppeln:${h}`);
+    if (!k) {
+      // Raten verhindern: nach 20 falschen Codes verfällt der gerade gültige Code (die Lehrkraft holt einen neuen).
+      this.koppelFehler = (this.koppelFehler || 0) + 1;
+      if (this.koppelFehler >= 20) {
+        this.koppelFehler = 0;
+        const alle = [...(await this.ablage.list({ prefix: 'koppeln:' })).keys()];
+        if (alle.length) await this.loeschen(alle);
+      }
+      return f('code', 403);
+    }
+    this.koppelFehler = 0;
+    if (k.bis <= this.uhr() || !(await this.ablage.get(`konto:${k.konto}`))) {
+      await this.ablage.delete(`koppeln:${h}`);
+      return f('code', 403);
+    }
+    if ((await this.ablage.list({ prefix: 'app:' })).size >= MAX_APPS) return f('voll', 409);
+    await this.ablage.delete(`koppeln:${h}`);
+    const jetzt = this.uhr();
+    const id = zufall(16);
+    await this.ablage.put(`app:${sh}`, { id, konto: k.konto, geraet: g, erstellt: jetzt, zuletzt: jetzt });
+    return { schluessel, konto: k.konto, app: id }; // `app`: eigene Kennung (zum Selbst-Entkoppeln)
+  }
+
+  async appEntkoppeln({ app }) {
+    if (typeof app !== 'string' || !KENNUNG.test(app)) return f('unbekannt', 404);
+    for (const [k, a] of await this.ablage.list({ prefix: 'app:' })) {
+      if (a.id === app) { await this.ablage.delete(k); return { ok: true }; }
+    }
+    return f('unbekannt', 404);
+  }
+
+  // ================================================================ Zugang beantragen (erst Freigabe, dann Anmeldung)
+
+  /** Schalter „Anträge annehmen“; ohne Eintrag in der Ablage aus. */
+  async antraegeAn() {
+    const e = await this.ablage.get('einstellung');
+    return !!(e && e.antraege === true);
+  }
+
+  /** Für die Anmeldemaske: ob „Zugang beantragen“ angeboten wird. */
+  async lage() {
+    return { antraege: await this.antraegeAn() };
+  }
+
+  /** Verwaltung: Schalter setzen (ohne Angabe nur lesen). */
+  async einstellung({ antraege }) {
+    if (antraege !== undefined) {
+      if (typeof antraege !== 'boolean') return f('eingabe');
+      const e = (await this.ablage.get('einstellung')) || {};
+      await this.ablage.put('einstellung', { ...e, antraege });
+    }
+    return { antraege: await this.antraegeAn() };
+  }
+
+  /** Jemand ohne Zugang beantragt einen: Lizenz im Zustand „beantragt“ mit selbst gewähltem Passwort. */
+  async antragStellen({ name, passwort, notiz }) {
+    if (!(await this.antraegeAn())) return f('aus', 403);
+    await this.wartung();
+    const n = pruefeName(name, 40);
+    if (!n) return f('name');
+    if (typeof passwort !== 'string' || !passwort.trim()) return f('passwort');
+    let nz = null;
+    if (notiz !== undefined && notiz !== null && notiz !== '') {
+      nz = pruefeBezeichnung(notiz);
+      if (!nz) return f('notiz');
+    }
+    const pw = await this.passwortSetzen(passwort);
+    if (!pw) return f('passwort');
+    const schluessel = zufall(32);
+    const sh = await hash(schluessel);
+    // Ab hier nur Zugriffe auf die Ablage: Eindeutigkeit des Anmeldenamens bleibt gewahrt.
+    if (!(await this.antraegeAn())) return f('aus', 403);
+    const alle = [...(await this.ablage.list({ prefix: 'lizenz:' })).values()];
+    if (alle.length >= MAX_LIZENZEN || alle.filter((l) => l.zustand === 'beantragt').length >= MAX_ANTRAEGE) return f('voll', 409);
+    const k = await this.freierAnmeldename(n);
+    if (!k) return f('voll', 409);
+    const jetzt = this.uhr();
+    const l = {
+      id: zufall(16), name: n, art: 'schueler', kennung: k, bis: null, zustand: 'beantragt', notiz: nz,
+      erstellt: jetzt, geaendert: jetzt, zuletzt: null, anmeldungen: 0, salz: pw.salz, hash: pw.hash, pv: 1,
+      schluessel: sh,
+    };
+    await this.ablage.put(`lizenz:${l.id}`, l);
+    await this.ablage.put(`lizenzname:${k}`, l.id);
+    return { antrag: l.id, schluessel, kennung: k, name: n };
+  }
+
+  /** Das Gerät des Antragstellers fragt nach, ob freigegeben wurde. */
+  async antragStatus({ antrag, schluessel }) {
+    if (!this.signaturDa) return f('nicht_eingerichtet', 503);
+    if (typeof antrag !== 'string' || !KENNUNG.test(antrag) || typeof schluessel !== 'string' || schluessel.length > 100) {
+      return f('eingabe');
+    }
+    await this.wartung();
+    const h = await hash(schluessel);
+    const l = await this.lizenzHolen(antrag);
+    if (!l) return { zustand: 'abgelehnt' }; // gelöscht (abgelehnt) oder verfallen
+    if (typeof l.schluessel !== 'string' || !gleichText(l.schluessel, h)) return f('unbekannt', 404);
+    const zustand = this.lizenzZustand(l);
+    const aus = { zustand, kennung: l.kennung, name: l.name };
+    if (zustand !== 'aktiv') return aus;
+    l.zuletzt = this.uhr();
+    l.anmeldungen = (l.anmeldungen || 0) + 1;
+    // Der Abholschlüssel gilt genau einmal: danach zählen nur noch Anmeldename und Passwort
+    // (sonst bliebe er nach einem neuen Passwort ein zweiter Schlüssel).
+    delete l.schluessel;
+    await this.ablage.put(`lizenz:${l.id}`, l);
+    return { ...aus, ...(await this.lizenzZeichen(l)), art: l.art };
   }
 }

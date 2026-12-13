@@ -1105,6 +1105,412 @@ export function beispiele(kat) {
       ablauf: [...takte('S0', 1, 0.1), ...takte('B1', 1, 0.3), ...takte('B2', 1, 0.5)],
       soll: [{ name: 'K3', groesse: 'z.q', wert: 1 }, { name: 'K1', groesse: 'z.q', wert: 0 }, { name: 'K2', groesse: 'z.q', wert: 0 }],
     }),
+
+    // ================================================================ Ergänzungen der Bibliothek (Grundglieder bis Anwendungen)
+    // Zeitablauf aller Grundglieder: A = Takt 1 Hz, B = Takt 2 Hz → in jeder Sekunde die Zeilen 00, 01, 10, 11 der Wahrheitstabelle.
+    // t = 0,6 s: A = 1 (Bruchteil 0,6 ≥ 0,5), B = 0 (Bruchteil 1,2 → 0,2 < 0,5) → UND 0, ODER 1, NAND 1, NOR 0, XOR 1, XNOR 0
+    B({
+      id: 'grundglieder-zeitablauf', th: 'grund', st: 1, sb: 'f9.zeitablauf', sw: ['Zeitablaufdiagramm', 'Impulsdiagramm', 'Grundglieder', 'Wahrheitstabelle', 'UND', 'ODER', 'NAND', 'NOR', 'XOR', 'XNOR', 'Taktgeber'],
+      titel: { de: 'Alle Grundglieder im Zeitablaufdiagramm', fr: 'Toutes les portes de base dans le chronogramme' },
+      text: { de: 'Zwei Taktgeber mit 1 Hz und 2 Hz liefern A und B; in jeder Sekunde laufen so die vier Zeilen 00, 01, 10, 11 der Wahrheitstabelle durch. Die Messpunkte zeichnen UND, ODER, NAND, NOR, XOR und XNOR übereinander auf: Lies die Wahrheitstabelle jedes Glieds aus dem Zeitablaufdiagramm ab.', fr: 'Deux générateurs à 1 Hz et 2 Hz fournissent A et B ; chaque seconde, les quatre lignes 00, 01, 10, 11 de la table de vérité défilent. Les points de mesure tracent ET, OU, NON-ET, NON-OU, OU exclusif et NON-OU exclusif les uns sous les autres : lis la table de vérité de chaque porte dans le chronogramme.' },
+      frage: { de: 'Welche beiden Spuren sind in jedem Augenblick genau entgegengesetzt?', fr: 'Quelles traces sont exactement opposées à chaque instant ?' },
+      teile: [tl('A', 'Takt', 0, 100, { f: 1 }), tl('B', 'Takt', 0, 340, { f: 2 }), tl('X1', 'Messpunkt', 140, -100), tl('X2', 'Messpunkt', 140, 540),
+        ...['UND2', 'ODER2', 'NAND2', 'NOR2', 'XOR2', 'XNOR2'].map((typ, k) => tl('D' + (k + 1), typ, 300, -20 + 100 * k)),
+        ...[3, 4, 5, 6, 7, 8].map((k) => tl('X' + k, 'Messpunkt', 480, -20 + 100 * (k - 3)))],
+      netze: [['A.y', 'D1.a', 'D2.a', 'D3.a', 'D4.a', 'D5.a', 'D6.a', 'X1.a'], ['B.y', 'D1.b', 'D2.b', 'D3.b', 'D4.b', 'D5.b', 'D6.b', 'X2.a'],
+        ...[1, 2, 3, 4, 5, 6].map((k) => ['D' + k + '.y', 'X' + (k + 2) + '.a'])],
+      ablauf: [], dauer: 0.6,
+      soll: [{ name: 'X3', groesse: 'z.v', wert: 0 }, { name: 'X4', groesse: 'z.v', wert: 1 }, { name: 'X5', groesse: 'z.v', wert: 1 }, { name: 'X6', groesse: 'z.v', wert: 0 },
+        { name: 'X7', groesse: 'z.v', wert: 1 }, { name: 'X8', groesse: 'z.v', wert: 0 }, { name: 'X1', groesse: 'z.v', wert: 1 }],
+    }),
+    // NOR aus NAND: D1 = A̅, D2 = B̅, D3 = Überstrich(A̅ ∧ B̅) = A ∨ B, D4 = Überstrich(D3) = Überstrich(A ∨ B).
+    // B ein und wieder aus → A = B = 0: D1 = D2 = 1, D3 = 0, D4 = 1
+    B({
+      id: 'nor-aus-nand', th: 'grund', st: 2, sb: 'f9.universal', sw: ['NOR', 'NAND', 'NAND-Technik', 'Universalglied', 'De Morgan'],
+      titel: { de: 'NOR nur aus NAND-Gliedern', fr: 'Porte NON-OU avec des portes NON-ET seulement' },
+      text: { de: 'Die ODER-Schaltung aus drei NAND-Gliedern bekommt ein viertes NAND als NICHT dahinter: Zusammen ergibt das Überstrich(A ∨ B). Damit sind NICHT, UND, ODER, NAND und NOR allein aus NAND-Gliedern gebaut.', fr: 'Le montage OU à trois portes NON-ET est suivi d’une quatrième porte NON-ET montée en NON : l’ensemble donne le complément de A ∨ B. NON, ET, OU, NON-ET et NON-OU sont ainsi réalisés uniquement avec des portes NON-ET.' },
+      frage: { de: 'Wie viele NAND-Glieder braucht ein NOR mit drei Eingängen?', fr: 'Combien de portes NON-ET faut-il pour un NON-OU à trois entrées ?' },
+      teile: [sw('A', 0, 0), sw('B', 0, 160), tl('D1', 'NAND2', 200, 0), tl('D2', 'NAND2', 200, 160), tl('D3', 'NAND2', 400, 80), tl('D4', 'NAND2', 600, 80), led('P1', 760, 80)],
+      netze: [['A.y', 'D1.a', 'D1.b'], ['B.y', 'D2.a', 'D2.b'], ['D1.y', 'D3.a'], ['D2.y', 'D3.b'], ['D3.y', 'D4.a', 'D4.b'], ['D4.y', 'P1.a']], ablauf: klick(0.1, 'B', 'B'),
+      soll: [{ name: 'D3', groesse: 'pegel.y', wert: 0 }, { name: 'D4', groesse: 'pegel.y', wert: 1 }, { name: 'P1', groesse: 'z.an', wert: 1 }],
+    }),
+    // NAND aus NOR: D1 = A̅, D2 = B̅, D3 = Überstrich(A̅ ∨ B̅) = A ∧ B, D4 = Überstrich(A ∧ B). A = B = 1: D1 = D2 = 0, D3 = 1, D4 = 0
+    B({
+      id: 'nand-aus-nor', th: 'grund', st: 2, sb: 'f9.universal', sw: ['NAND', 'NOR', 'NOR-Technik', 'Universalglied', 'De Morgan'],
+      titel: { de: 'NAND nur aus NOR-Gliedern', fr: 'Porte NON-ET avec des portes NON-OU seulement' },
+      text: { de: 'Drei NOR-Glieder bilden nach De Morgan A ∧ B, das vierte NOR negiert das Ergebnis. So entsteht ein NAND allein aus NOR-Gliedern; schalte A und B in allen vier Kombinationen.', fr: 'Trois portes NON-OU forment A ∧ B d’après De Morgan, la quatrième inverse le résultat. On obtient ainsi une porte NON-ET uniquement avec des portes NON-OU ; essaie les quatre combinaisons de A et B.' },
+      frage: { de: 'Welche Zwischenleitung führt das UND-Ergebnis?', fr: 'Quelle liaison intermédiaire porte le résultat ET ?' },
+      teile: [sw('A', 0, 0), sw('B', 0, 160), tl('D1', 'NOR2', 200, 0), tl('D2', 'NOR2', 200, 160), tl('D3', 'NOR2', 400, 80), tl('D4', 'NOR2', 600, 80), led('P1', 760, 80)],
+      netze: [['A.y', 'D1.a', 'D1.b'], ['B.y', 'D2.a', 'D2.b'], ['D1.y', 'D3.a'], ['D2.y', 'D3.b'], ['D3.y', 'D4.a', 'D4.b'], ['D4.y', 'P1.a']], ablauf: klick(0.1, 'A', 'B'),
+      soll: [{ name: 'D3', groesse: 'pegel.y', wert: 1 }, { name: 'D4', groesse: 'pegel.y', wert: 0 }, { name: 'P1', groesse: 'z.an', wert: 0 }],
+    }),
+    // XNOR aus vier NOR: N1 = Überstrich(A ∨ B), N2 = Überstrich(A ∨ N1), N3 = Überstrich(B ∨ N1), Y = Überstrich(N2 ∨ N3).
+    // A = 1, B = 0: N1 = 0, N2 = 0, N3 = 1, Y = 0 (A und B verschieden → Äquivalenz 0)
+    B({
+      id: 'xnor-aus-nor', th: 'grund', st: 3, sb: 'f9.universal', sw: ['XNOR', 'Äquivalenz', 'NOR', 'NOR-Technik', 'Universalglied'],
+      titel: { de: 'XNOR aus vier NOR-Gliedern', fr: 'NON-OU exclusif avec quatre portes NON-OU' },
+      text: { de: 'Spiegelbildlich zum XOR aus vier NAND ergeben vier NOR-Glieder ein XNOR (Äquivalenz). Verfolge die Zwischenpegel für alle vier Kombinationen; ein fünftes NOR als NICHT machte daraus ein XOR.', fr: 'Symétriquement au OU exclusif à quatre portes NON-ET, quatre portes NON-OU donnent un NON-OU exclusif (équivalence). Suis les niveaux intermédiaires pour les quatre combinaisons ; une cinquième porte NON-OU montée en NON en ferait un OU exclusif.' },
+      frage: { de: 'Welchen Pegel hat D1 bei A = B = 0?', fr: 'Quel est le niveau de D1 pour A = B = 0 ?' },
+      teile: [sw('A', 0, 0), sw('B', 0, 160), tl('D1', 'NOR2', 200, 80), tl('D2', 'NOR2', 400, 0), tl('D3', 'NOR2', 400, 160), tl('D4', 'NOR2', 600, 80), led('P1', 760, 80)],
+      netze: [['A.y', 'D1.a', 'D2.a'], ['B.y', 'D1.b', 'D3.b'], ['D1.y', 'D2.b', 'D3.a'], ['D2.y', 'D4.a'], ['D3.y', 'D4.b'], ['D4.y', 'P1.a']], ablauf: klick(0.1, 'A'),
+      soll: [{ name: 'D1', groesse: 'pegel.y', wert: 0 }, { name: 'D3', groesse: 'pegel.y', wert: 1 }, { name: 'D4', groesse: 'pegel.y', wert: 0 }, { name: 'P1', groesse: 'z.an', wert: 0 }],
+    }),
+    // KV-Tafel Segment e (BCD, Gewichte A = 1, B = 2, C = 4, D = 8): e = 1 bei 0, 2, 6, 8; 10 … 15 sind Redundanzen (×).
+    // Zusammenfassung im KV-Diagramm: e = A̅ ∧ B ∨ A̅ ∧ C̅. Stand 6 (B = C = 1): A̅ ∧ B = 1 → e = 1; A̅ ∧ C̅ = 0
+    B({
+      id: 'kv-segment-e', th: 'netz', st: 3, sb: 'f9.kv', sw: ['KV-Diagramm', 'KV-Tafel', 'Karnaugh', 'Redundanz', 'don’t care', '7-Segment', 'Vereinfachung', 'Schaltnetz-Entwurf'],
+      titel: { de: 'KV-Tafel mit Redundanzen: Segment e', fr: 'Tableau de Karnaugh avec indifférences : segment e' },
+      text: { de: 'Segment e einer 7-Segment-Anzeige leuchtet bei den Ziffern 0, 2, 6 und 8. Die Pseudotetraden 10 … 15 kommen nicht vor und dürfen im KV-Diagramm beliebig gesetzt werden; so bleibt e = A̅ ∧ B ∨ A̅ ∧ C̅ übrig, ganz ohne D. Stelle alle Ziffern ein und vergleiche P2 mit Segment e der Anzeige.', fr: 'Le segment e d’un afficheur 7 segments s’allume pour les chiffres 0, 2, 6 et 8. Les pseudo-tétrades 10 … 15 n’apparaissent pas et peuvent être choisies librement dans le tableau de Karnaugh ; il reste e = A̅ ∧ B ∨ A̅ ∧ C̅, sans D. Règle tous les chiffres et compare P2 au segment e de l’afficheur.' },
+      frage: { de: 'Wie lautet e ohne Ausnutzen der Redundanzen?', fr: 'Quelle serait l’équation de e sans exploiter les indifférences ?' },
+      teile: [sw('A', 0, 0), sw('B', 0, 80), sw('C', 0, 160), sw('D', 0, 240), tl('D1', 'NICHT', 220, 0), tl('D2', 'NICHT', 220, 160), tl('D3', 'UND2', 420, 40), tl('D4', 'UND2', 420, 180),
+        tl('D5', 'ODER2', 620, 100), led('P2', 780, 100), tl('P1', 'BCD7', 520, 440)],
+      netze: [['A.y', 'D1.a', 'P1.A'], ['B.y', 'D3.b', 'P1.B'], ['C.y', 'D2.a', 'P1.C'], ['D.y', 'P1.D'], ['D1.y', 'D3.a', 'D4.a'], ['D2.y', 'D4.b'], ['D3.y', 'D5.a'], ['D4.y', 'D5.b'], ['D5.y', 'P2.a']],
+      ablauf: klick(0.1, 'B', 'C'),
+      soll: [{ name: 'P1', groesse: 'z.n', wert: 6 }, { name: 'P2', groesse: 'z.an', wert: 1 }, { name: 'D3', groesse: 'pegel.y', wert: 1 }, { name: 'D4', groesse: 'pegel.y', wert: 0 }],
+    }),
+    // 3 aus 4: Y = A∧B∧C ∨ A∧B∧D ∨ A∧C∧D ∨ B∧C∧D (vier Blöcke im KV-Diagramm). A, B, D ein → A∧B∧D = 1 → Y = 1; A∧B∧C = 0
+    B({
+      id: 'mehrheit-3-aus-4', th: 'netz', st: 2, sb: 'f9.kv', sw: ['Mehrheit', '3 aus 4', 'KV-Diagramm', 'Abstimmung', 'Majorität', 'UND', 'ODER'],
+      titel: { de: 'Mehrheitsschaltung 3 aus 4', fr: 'Circuit majoritaire 3 sur 4' },
+      text: { de: 'Die LED leuchtet, wenn mindestens drei der vier Schalter auf 1 stehen. Im KV-Diagramm liegen die fünf Einsen in vier Dreierblöcken; jeder Block ist ein UND-Glied mit drei Eingängen, das ODER fasst sie zusammen.', fr: 'La LED s’allume si au moins trois des quatre interrupteurs sont à 1. Dans le tableau de Karnaugh, les cinq 1 forment quatre groupements ; chaque groupement est une porte ET à trois entrées, la porte OU les réunit.' },
+      frage: { de: 'Warum gibt es keinen größeren Block als drei Variablen?', fr: 'Pourquoi n’y a-t-il pas de groupement plus grand ?' },
+      teile: [sw('A', 0, 0), sw('B', 0, 120), sw('C', 0, 240), sw('D', 0, 360), tl('D1', 'UND3', 280, -20), tl('D2', 'UND3', 280, 120), tl('D3', 'UND3', 280, 260), tl('D4', 'UND3', 280, 400),
+        tl('D5', 'ODER4', 500, 190), led('P1', 660, 190)],
+      netze: [['A.y', 'D1.a', 'D2.a', 'D3.a'], ['B.y', 'D1.b', 'D2.b', 'D4.a'], ['C.y', 'D1.c', 'D3.b', 'D4.b'], ['D.y', 'D2.c', 'D3.c', 'D4.c'],
+        ['D1.y', 'D5.a'], ['D2.y', 'D5.b'], ['D3.y', 'D5.c'], ['D4.y', 'D5.d'], ['D5.y', 'P1.a']],
+      ablauf: klick(0.1, 'A', 'B', 'D'),
+      soll: [{ name: 'D2', groesse: 'pegel.y', wert: 1 }, { name: 'D1', groesse: 'pegel.y', wert: 0 }, { name: 'P1', groesse: 'z.an', wert: 1 }],
+    }),
+    // Multiplexer als Funktionsgeber: S0 = A, S1 = B wählen D0 = 0, D1 = C, D2 = C, D3 = 1 → Y = Mehrheit(A, B, C).
+    // A = 1, B = 0, C = 1 → Kanal 1 → Y = C = 1
+    B({
+      id: 'mux-schaltfunktion', th: 'netz', st: 3, sb: 'f9.mux41', sw: ['Multiplexer', 'Schaltfunktion', 'Funktionsgeber', 'Mehrheit', 'Datenselektor'],
+      titel: { de: 'Schaltfunktion mit einem Multiplexer', fr: 'Fonction logique réalisée avec un multiplexeur' },
+      text: { de: 'A und B wählen einen der vier Dateneingänge, an denen 0, C, C und 1 liegen. So bildet ein einziger 4-zu-1-Multiplexer die Mehrheitsfunktion 2 aus 3 ganz ohne weitere Glieder. Vergleiche mit der Wahrheitstabelle der Mehrheitsschaltung.', fr: 'A et B choisissent une des quatre entrées de données, qui reçoivent 0, C, C et 1. Un seul multiplexeur 4 vers 1 réalise ainsi la fonction majorité 2 sur 3 sans autre porte. Compare avec la table de vérité du circuit majoritaire.' },
+      frage: { de: 'Was müsste an D0 … D3 liegen, damit Y = A ⊕ B ⊕ C wird?', fr: 'Que faudrait-il appliquer sur D0 … D3 pour obtenir Y = A ⊕ B ⊕ C ?' },
+      teile: [sw('A', 0, 0), sw('B', 0, 40), tl('G1', 'Pegel', 0, 120, { w: 0 }), sw('C', 0, 200), tl('G2', 'Pegel', 0, 280, { w: 1 }), tl('D1', 'MUX4', 260, 100), led('P1', 460, 100)],
+      netze: [['A.y', 'D1.S0'], ['B.y', 'D1.S1'], ['G1.y', 'D1.D0'], ['C.y', 'D1.D1', 'D1.D2'], ['G2.y', 'D1.D3'], ['D1.Y', 'P1.a']],
+      ablauf: klick(0.1, 'A', 'C'),
+      soll: [{ name: 'D1', groesse: 'pegel.Y', wert: 1 }, { name: 'P1', groesse: 'z.an', wert: 1 }],
+    }),
+    // Codierer 1 … 7 → Dualzahl: A0 = 1 ∨ 3 ∨ 5 ∨ 7, A1 = 2 ∨ 3 ∨ 6 ∨ 7, A2 = 4 ∨ 5 ∨ 6 ∨ 7. Taste 6 → 110₂: A0 = 0, A1 = 1, A2 = 1
+    B({
+      id: 'codierer-dezimal-dual', th: 'code', st: 1, sb: 'f9.codierer', sw: ['Codierer', 'Encoder', 'Tastatur', 'Dezimal', 'Dualzahl', 'ODER'],
+      titel: { de: 'Codierer: Taste 1 … 7 als Dualzahl', fr: 'Codeur : touche 1 … 7 en nombre binaire' },
+      text: { de: 'Jede der sieben Tasten erscheint als dreistellige Dualzahl an P3 P2 P1. Ein Ausgangsbit ist das ODER aller Tasten, in deren Dualzahl diese Stelle 1 ist. Drücke die Tasten nacheinander und lies die Dualzahl ab.', fr: 'Chacune des sept touches apparaît comme nombre binaire à trois chiffres sur P3 P2 P1. Un bit de sortie est le OU de toutes les touches dont le nombre binaire a un 1 à cette position. Appuie sur les touches l’une après l’autre et lis le nombre binaire.' },
+      frage: { de: 'Was zeigt der Codierer, wenn 3 und 4 gleichzeitig gedrückt sind?', fr: 'Qu’affiche le codeur si 3 et 4 sont appuyés en même temps ?' },
+      teile: [...[1, 2, 3, 4, 5, 6, 7].map((k) => sw('S' + k, 0, 60 * (k - 1))), tl('D1', 'ODER4', 320, 20), tl('D2', 'ODER4', 320, 180), tl('D3', 'ODER4', 320, 340),
+        led('P1', 480, 20), led('P2', 480, 180), led('P3', 480, 340)],
+      netze: [['S1.y', 'D1.a'], ['S2.y', 'D2.a'], ['S3.y', 'D1.b', 'D2.b'], ['S4.y', 'D3.a'], ['S5.y', 'D1.c', 'D3.b'], ['S6.y', 'D2.c', 'D3.c'], ['S7.y', 'D1.d', 'D2.d', 'D3.d'],
+        ['D1.y', 'P1.a'], ['D2.y', 'P2.a'], ['D3.y', 'P3.a']],
+      ablauf: klick(0.1, 'S6'),
+      soll: [{ name: 'P1', groesse: 'z.an', wert: 0 }, { name: 'P2', groesse: 'z.an', wert: 1 }, { name: 'P3', groesse: 'z.an', wert: 1 }],
+    }),
+    // Sender: P = A ⊕ B ⊕ C; A = B = 1, C = 0 → P = 0. Störung F kippt A auf der Leitung: A' = A ⊕ F = 0.
+    // Empfänger: A' ⊕ B ⊕ C ⊕ P = 0 ⊕ 1 ⊕ 0 ⊕ 0 = 1 → Fehler gemeldet
+    B({
+      id: 'paritaet-sender-empfaenger', th: 'netz', st: 3, sb: 'f9.paritaet', sw: ['Parität', 'Paritätsgenerator', 'Paritätsprüfer', 'Übertragung', 'Fehlererkennung', 'XOR', 'Störung'],
+      titel: { de: 'Paritätsbit: Sender, Leitung und Empfänger', fr: 'Bit de parité : émetteur, ligne et récepteur' },
+      text: { de: 'Der Sender bildet aus A, B und C das Paritätsbit P (gerade Parität). Auf der Leitung kann der Schalter F das Bit A verfälschen; der Empfänger prüft alle vier Bits und meldet an P2 einen Fehler. Stelle Daten ein und schalte dann F ein.', fr: 'L’émetteur forme le bit de parité P (parité paire) à partir de A, B et C. Sur la ligne, l’interrupteur F peut fausser le bit A ; le récepteur contrôle les quatre bits et signale une erreur sur P2. Règle des données puis active F.' },
+      frage: { de: 'Was meldet der Empfänger, wenn zusätzlich auch B verfälscht würde?', fr: 'Que signale le récepteur si B était faussé en plus ?' },
+      teile: [sw('A', 0, 0), sw('B', 0, 80), sw('C', 0, 160), sw('F', 0, 300), tl('D1', 'XOR2', 200, 40), tl('D2', 'XOR2', 400, 100), led('P1', 600, 20),
+        tl('D3', 'XOR2', 200, 280), tl('D4', 'XOR2', 400, 260), tl('D5', 'XOR2', 600, 240), tl('D6', 'XOR2', 800, 200), led('P2', 960, 200)],
+      netze: [['A.y', 'D1.a', 'D3.a'], ['B.y', 'D1.b', 'D4.b'], ['C.y', 'D2.b', 'D5.b'], ['F.y', 'D3.b'], ['D1.y', 'D2.a'], ['D2.y', 'P1.a', 'D6.b'],
+        ['D3.y', 'D4.a'], ['D4.y', 'D5.a'], ['D5.y', 'D6.a'], ['D6.y', 'P2.a']],
+      ablauf: klick(0.1, 'A', 'B', 'F'),
+      soll: [{ name: 'D2', groesse: 'pegel.y', wert: 0 }, { name: 'D3', groesse: 'pegel.y', wert: 0 }, { name: 'P2', groesse: 'z.an', wert: 1 }],
+    }),
+
+    // ---------------------------------------------------------------- Kippglieder
+    // Prellender Taster direkt am Zähler: je Drücken n = 3 Schließungen des Kontakts 14 (Prellzeit 20 ms), beim Loslassen keine.
+    // Zwei Tastendrücke → 2 · 3 = 6 Flanken → Zählerstand 6
+    B({
+      id: 'prellen-zaehler', th: 'ff', st: 2, sb: 'f9.entprellen', sw: ['Prellen', 'Kontaktprellen', 'Taster', 'Zähler', 'Fehlzählung', 'Entprellen'],
+      titel: { de: 'Prellender Taster zählt falsch', fr: 'Un bouton à rebonds fausse le comptage' },
+      text: { de: 'Der Kontakt eines echten Tasters federt beim Schließen zurück und schließt mehrmals kurz hintereinander (hier dreimal in 20 ms). Hängt er direkt am Takteingang, zählt der Zähler jede dieser Flanken. Drücke S1 zweimal und vergleiche die Anzeige mit der Zahl der Tastendrücke; im Zeitablaufdiagramm siehst du die Prellimpulse.', fr: 'Le contact d’un vrai bouton rebondit à la fermeture et se ferme plusieurs fois de suite (ici trois fois en 20 ms). Relié directement à l’entrée d’horloge, le compteur compte chacun de ces fronts. Appuie deux fois sur S1 et compare l’affichage au nombre d’appuis ; le chronogramme montre les rebonds.' },
+      frage: { de: 'Wie lange muss eine Entprellung den Kontakt mindestens „überhören“?', fr: 'Pendant combien de temps au moins un antirebond doit-il ignorer le contact ?' },
+      teile: [{ n: 'S1', typ: 'f9.TasterPrell', x: 0, y: 60, p: { n: 3, tp: 20 } }, tl('G1', 'Pegel', 0, 180, { w: 0 }), tl('A1', 'ZaehlerV', 240, 80), tl('P1', 'Hex', 500, 80)],
+      netze: [['S1.NO', 'A1.C'], ['G1.y', 'A1.R'], ['A1.Q0', 'P1.A'], ['A1.Q1', 'P1.B'], ['A1.Q2', 'P1.C'], ['A1.Q3', 'P1.D']],
+      ablauf: [druck(0.1, 'S1'), los(0.3, 'S1'), druck(0.5, 'S1'), los(0.7, 'S1')], dauer: 0.9,
+      soll: [{ name: 'A1', groesse: 'z.n', wert: 6 }, { name: 'P1', groesse: 'z.n', wert: 6 }],
+    }),
+    // Entprellen mit RS-Flipflop: Kontakt 14 an S, Kontakt 12 an R. Beim Drücken öffnet 12 sofort (R = 0); die erste Schließung von 14 setzt Q,
+    // weitere Prellimpulse setzen nur nochmals. Beim Loslassen prellt 12 und setzt mehrfach zurück. Zwei Drücke: roh 2 · 3 = 6, entprellt 2
+    B({
+      id: 'entprellen-wechseltaster', th: 'ff', st: 3, sb: 'f9.entprellen', sw: ['Entprellen', 'Prellen', 'RS-Flipflop', 'Wechseltaster', 'Wechselkontakt', 'Zähler'],
+      titel: { de: 'Wechseltaster mit RS-Flipflop entprellen', fr: 'Antirebond d’un bouton inverseur avec une bascule RS' },
+      text: { de: 'Der Schließer 14 des prellenden Wechseltasters setzt das RS-Flipflop, der Öffner 12 setzt es zurück. Während der Schließer prellt, ist der Öffner schon offen; die Prellimpulse setzen das Flipflop nur erneut. A1 zählt den rohen Kontakt, A2 den entprellten Ausgang Q.', fr: 'Le contact à fermeture 14 du bouton inverseur à rebonds met la bascule RS à 1, le contact à ouverture 12 la remet à 0. Pendant que le contact à fermeture rebondit, celui à ouverture est déjà ouvert ; les rebonds ne font que remettre la bascule à 1. A1 compte le contact brut, A2 la sortie Q sans rebonds.' },
+      frage: { de: 'Warum braucht diese Entprellung einen Wechsler und keinen einfachen Schließer?', fr: 'Pourquoi cet antirebond nécessite-t-il un inverseur et non un simple contact à fermeture ?' },
+      teile: [{ n: 'S1', typ: 'f9.TasterPrell', x: 0, y: 60, p: { n: 3, tp: 20 } }, tl('K1', 'RS', 220, 60), tl('G1', 'Pegel', 0, 240, { w: 0 }), tl('A2', 'ZaehlerV', 480, 100), tl('P2', 'Hex', 740, 100),
+        tl('A1', 'ZaehlerV', 480, 380), tl('P1', 'Hex', 740, 380)],
+      netze: [['S1.NO', 'K1.S', 'A1.C'], ['S1.NC', 'K1.R'], ['K1.Q', 'A2.C'], ['G1.y', 'A2.R', 'A1.R'],
+        ['A2.Q0', 'P2.A'], ['A2.Q1', 'P2.B'], ['A2.Q2', 'P2.C'], ['A2.Q3', 'P2.D'], ['A1.Q0', 'P1.A'], ['A1.Q1', 'P1.B'], ['A1.Q2', 'P1.C'], ['A1.Q3', 'P1.D']],
+      ablauf: [druck(0.1, 'S1'), los(0.3, 'S1'), druck(0.5, 'S1'), los(0.7, 'S1')], dauer: 0.9,
+      soll: [{ name: 'A2', groesse: 'z.n', wert: 2 }, { name: 'A1', groesse: 'z.n', wert: 6 }, { name: 'K1', groesse: 'z.q', wert: 0 }],
+    }),
+    // Entprellen mit Monoflop (T = 50 ms > Prellzeit 20 ms, nicht nachtriggerbar): die erste Flanke startet den Impuls, die folgenden
+    // Prellflanken fallen in den laufenden Impuls → ein Zählimpuls je Drücken. Zwei Drücke → 2
+    B({
+      id: 'entprellen-monoflop', th: 'ff', st: 3, sb: 'f9.entprellen', sw: ['Entprellen', 'Prellen', 'Monoflop', 'Schließer', 'Zähler', 'Impulsdauer'],
+      titel: { de: 'Schließer mit Monoflop entprellen', fr: 'Antirebond d’un contact à fermeture avec un monostable' },
+      text: { de: 'Hat der Taster nur einen Schließer, hilft ein Monoflop: Die erste Flanke startet einen Impuls von 50 ms, die weiteren Prellflanken fallen in diesen Impuls und werden überhört. Die Impulsdauer muss länger als die Prellzeit sein.', fr: 'Si le bouton n’a qu’un contact à fermeture, un monostable aide : le premier front lance une impulsion de 50 ms, les rebonds suivants tombent dans cette impulsion et sont ignorés. La durée de l’impulsion doit dépasser la durée des rebonds.' },
+      frage: { de: 'Was passiert, wenn T kürzer als die Prellzeit eingestellt wird?', fr: 'Que se passe-t-il si T est réglé plus court que la durée des rebonds ?' },
+      teile: [{ n: 'S1', typ: 'f9.TasterPrell', x: 0, y: 60, p: { n: 3, tp: 20 } }, tl('M1', 'Monoflop', 220, 40, { T: 0.05, nach: false }), tl('G1', 'Pegel', 0, 200, { w: 0 }),
+        tl('A1', 'ZaehlerV', 460, 80), tl('P1', 'Hex', 720, 80)],
+      netze: [['S1.NO', 'M1.A'], ['M1.Q', 'A1.C'], ['G1.y', 'A1.R'], ['A1.Q0', 'P1.A'], ['A1.Q1', 'P1.B'], ['A1.Q2', 'P1.C'], ['A1.Q3', 'P1.D']],
+      ablauf: [druck(0.1, 'S1'), los(0.3, 'S1'), druck(0.5, 'S1'), los(0.7, 'S1')], dauer: 0.9,
+      soll: [{ name: 'A1', groesse: 'z.n', wert: 2 }, { name: 'P1', groesse: 'z.n', wert: 2 }, { name: 'M1', groesse: 'z.q', wert: 0 }],
+    }),
+    // T aus D: D = T ⊕ Q. T = 1: 3 Takte → Q 0→1→0→1; T = 0: 2 Takte → Q bleibt 1; D = 0 ⊕ 1 = 1
+    B({
+      id: 't-aus-d', th: 'ff', st: 2, sb: 'f9.ffumbau', sw: ['T-Flipflop', 'D-Flipflop', 'XOR', 'Umbau', 'Toggle'],
+      titel: { de: 'T-Flipflop aus D-Flipflop und XOR', fr: 'Bascule T réalisée avec une bascule D et un OU exclusif' },
+      text: { de: 'Das XOR-Glied legt D = T ⊕ Q an: Bei T = 0 wird Q wieder eingelesen (Speichern), bei T = 1 der negierte Wert (Kippen). Gib Takte mit T = 1 und mit T = 0.', fr: 'La porte OU exclusif applique D = T ⊕ Q : avec T = 0, Q est relu (mémorisation), avec T = 1 c’est la valeur inversée (basculement). Donne des impulsions avec T = 1 puis avec T = 0.' },
+      frage: { de: 'Womit könnte man das XOR ersetzen, wenn T immer 1 ist?', fr: 'Par quoi pourrait-on remplacer le OU exclusif si T vaut toujours 1 ?' },
+      teile: [sw('T', 0, 0), ts('C', 0, 120), tl('D1', 'XOR2', 200, 20), tl('K1', 'DFF', 420, 40), led('P1', 620, 20)],
+      netze: [['T.y', 'D1.a'], ['C.y', 'K1.C'], ['D1.y', 'K1.D'], ['K1.Q', 'P1.a', 'D1.b']],
+      ablauf: [...klick(0.05, 'T'), ...takte('C', 3, 0.1), ...klick(0.45, 'T'), ...takte('C', 2, 0.5)],
+      soll: [{ name: 'K1', groesse: 'z.q', wert: 1 }, { name: 'D1', groesse: 'pegel.y', wert: 1 }, { name: 'P1', groesse: 'z.an', wert: 1 }],
+    }),
+    // D aus JK: J = D, K = D̅. D = 1, Takt → Q = 1; D = 0, Takt → Q = 0; D = 1, Takt → Q = 1, Q̅ = 0
+    B({
+      id: 'd-aus-jk', th: 'ff', st: 2, sb: 'f9.ffumbau', sw: ['D-Flipflop', 'JK-Flipflop', 'Umbau', 'NICHT', 'Datenspeicher'],
+      titel: { de: 'D-Flipflop aus JK-Flipflop', fr: 'Bascule D réalisée avec une bascule JK' },
+      text: { de: 'Mit J = D und K = D̅ kann das JK-Flipflop nur noch setzen oder rücksetzen: Bei der Taktflanke übernimmt Q den Wert von D. Wechsle D und gib nach jedem Wechsel einen Takt.', fr: 'Avec J = D et K = D̅, la bascule JK ne peut plus que mettre à 1 ou à 0 : au front d’horloge, Q prend la valeur de D. Change D et donne une impulsion après chaque changement.' },
+      frage: { de: 'Welche Betriebsarten des JK-Flipflops kommen hier nie vor?', fr: 'Quels modes de la bascule JK n’apparaissent jamais ici ?' },
+      teile: [sw('D', 0, -20), ts('C', 0, 60), tl('G1', 'Pegel', 0, 200, { w: 0 }), tl('D1', 'NICHT', 140, 80), tl('K1', 'JKFF', 340, 60), led('P1', 520, 40), led('P2', 520, 80)],
+      netze: [['D.y', 'K1.J', 'D1.a'], ['C.y', 'K1.C'], ['D1.y', 'K1.K'], ['G1.y', 'K1.S', 'K1.R'], ['K1.Q', 'P1.a'], ['K1.QN', 'P2.a']],
+      ablauf: [...klick(0.05, 'D'), ...takte('C', 1, 0.1), ...klick(0.25, 'D'), ...takte('C', 1, 0.3), ...klick(0.45, 'D'), ...takte('C', 1, 0.5)],
+      soll: [{ name: 'K1', groesse: 'pegel.Q', wert: 1 }, { name: 'K1', groesse: 'pegel.QN', wert: 0 }],
+    }),
+    // Monoflops (T = 0,5 s), Taster bei 0,1 s und 0,4 s: nicht nachtriggerbar 0,1 … 0,6 s; nachtriggerbar 0,1 … 0,9 s.
+    // t = 0,75 s: M1 = 0, M2 = 1
+    B({
+      id: 'monoflop-nachtriggern', th: 'ff', st: 2, sb: 'f9.monoflop', sw: ['Monoflop', 'monostabil', 'nachtriggerbar', 'Impuls', 'Zeitglied', 'Impulsdauer'],
+      titel: { de: 'Monoflop: nachtriggerbar und nicht nachtriggerbar', fr: 'Monostable : redéclenchable et non redéclenchable' },
+      text: { de: 'Beide Monoflops geben bei der steigenden Flanke von S1 einen Impuls von 0,5 s. Ein zweiter Druck während des Impulses wird von M1 überhört, M2 beginnt die Zeit neu. Vergleiche im Zeitablaufdiagramm die Impulslängen.', fr: 'Les deux monostables donnent une impulsion de 0,5 s au front montant de S1. Un second appui pendant l’impulsion est ignoré par M1, M2 redémarre la temporisation. Compare la durée des impulsions dans le chronogramme.' },
+      frage: { de: 'Welche Sorte braucht ein Treppenhauslicht?', fr: 'Quel type faut-il pour une minuterie d’escalier ?' },
+      teile: [ts('S1', 0, 100), tl('M1', 'Monoflop', 220, 20, { T: 0.5, nach: false }), tl('M2', 'Monoflop', 220, 180, { T: 0.5, nach: true }), led('P1', 420, 0), led('P2', 420, 160)],
+      netze: [['S1.y', 'M1.A', 'M2.A'], ['M1.Q', 'P1.a'], ['M2.Q', 'P2.a']],
+      ablauf: [...takte('S1', 1, 0.1), ...takte('S1', 1, 0.4)], dauer: 0.75,
+      soll: [{ name: 'M1', groesse: 'z.q', wert: 0 }, { name: 'M2', groesse: 'z.q', wert: 1 }, { name: 'P2', groesse: 'z.an', wert: 1 }],
+    }),
+
+    // ---------------------------------------------------------------- Zähler
+    // EN = 0: 3 Takte ohne Wirkung → 0; EN = 1: 5 Takte → 5; R̅ = 0 (Taster über NICHT) → 0; 2 Takte → 2. TC = EN ∧ (n = 15) = 0
+    B({
+      id: 'zaehler-freigabe-ruecksetzen', th: 'zaehler', st: 1, sb: 'f9.zaehlerEN', sw: ['Freigabe', 'Enable', 'EN', 'Rücksetzen', 'Reset', 'R̅', 'aktiv 0', 'Synchronzähler', 'Zählerbaustein'],
+      titel: { de: 'Zähler mit Freigabe (EN) und Rücksetzen (R̅)', fr: 'Compteur avec validation (EN) et remise à zéro (R̅)' },
+      text: { de: 'Der Zähler zählt nur, solange die Freigabe EN = 1 ist. Der Rücksetzeingang R̅ ist aktiv 0: Er muss im Betrieb an 1 liegen, hier über ein NICHT-Glied am Taster R. Gib Takte bei gesperrtem und bei freigegebenem Zähler und setze dann zurück.', fr: 'Le compteur ne compte que tant que la validation EN = 1. L’entrée de remise à zéro R̅ est active à 0 : elle doit être à 1 en fonctionnement, ici par une porte NON derrière le bouton R. Donne des impulsions avec le compteur bloqué puis validé, puis remets à zéro.' },
+      frage: { de: 'Was passiert, wenn R̅ offen bleibt?', fr: 'Que se passe-t-il si R̅ reste en l’air ?' },
+      teile: [sw('E', 0, 0), ts('T', 0, 40), tl('G1', 'Pegel', 0, 80, { w: 1 }), ts('R', 0, 200), tl('D1', 'NICHT', 140, 200), tl('A1', 'ZaehlerEN', 300, 60), tl('P1', 'Hex', 560, 60), led('P2', 520, 240)],
+      netze: [['E.y', 'A1.E'], ['T.y', 'A1.C'], ['G1.y', 'A1.U'], ['R.y', 'D1.a'], ['D1.y', 'A1.RN'], ['A1.Q0', 'P1.A'], ['A1.Q1', 'P1.B'], ['A1.Q2', 'P1.C'], ['A1.Q3', 'P1.D'], ['A1.TC', 'P2.a']],
+      ablauf: [...takte('T', 3, 0.1), ...klick(0.45, 'E'), ...takte('T', 5, 0.5), ...takte('R', 1, 1.0), ...takte('T', 2, 1.2)],
+      soll: [{ name: 'A1', groesse: 'z.n', wert: 2 }, { name: 'P1', groesse: 'z.n', wert: 2 }, { name: 'A1', groesse: 'pegel.TC', wert: 0 }],
+    }),
+    // Modulo 5 mit R̅: NAND erkennt 5 = 0101₂ (Q0 ∧ Q2) und zieht R̅ auf 0 → Folge 0 … 4. 7 Takte → 7 mod 5 = 2
+    B({
+      id: 'modulo-5-ruecksetzen', th: 'zaehler', st: 2, sb: 'f9.modulo', sw: ['Modulo 5', 'Rücksetzlogik', 'NAND', 'R̅', 'aktiv 0', 'Synchronzähler', 'Teiler durch 5'],
+      titel: { de: 'Modulo-5-Zähler mit NAND an R̅', fr: 'Compteur modulo 5 avec porte NON-ET sur R̅' },
+      text: { de: 'Beim Zählerbaustein mit Rücksetzeingang R̅ (aktiv 0) erkennt ein NAND-Glied den Stand 5 = 0101 und setzt sofort zurück; der Zähler läuft 0 … 4. Der Stand 5 besteht dabei nur für einen Augenblick.', fr: 'Avec un compteur à remise à zéro R̅ (active à 0), une porte NON-ET détecte l’état 5 = 0101 et remet aussitôt à zéro ; le compteur va de 0 à 4. L’état 5 n’existe qu’un instant.' },
+      frage: { de: 'Warum nimmt man hier ein NAND und kein UND?', fr: 'Pourquoi utilise-t-on ici une porte NON-ET et non une porte ET ?' },
+      teile: [tl('G1', 'Pegel', 0, 40, { w: 1 }), ts('T', 0, 100), tl('A1', 'ZaehlerEN', 260, 100), tl('D1', 'NAND2', 480, 340), tl('P1', 'BCD7', 600, 100)],
+      netze: [['G1.y', 'A1.E', 'A1.U'], ['T.y', 'A1.C'], ['A1.Q0', 'P1.A', 'D1.a'], ['A1.Q1', 'P1.B'], ['A1.Q2', 'P1.C', 'D1.b'], ['A1.Q3', 'P1.D'], ['D1.y', 'A1.RN']],
+      ablauf: takte('T', 7),
+      soll: [{ name: 'A1', groesse: 'z.n', wert: 2 }, { name: 'P1', groesse: 'z.n', wert: 2 }, { name: 'D1', groesse: 'pegel.y', wert: 1 }],
+    }),
+    // Rückwärts Modulo 6: Nach 0 folgt kurz 15 = 1111₂, das UND4 lädt D = 0101₂ = 5. Folge 5, 4, 3, 2, 1, 0, 5, … ; 8 Takte ab 0 → 4
+    B({
+      id: 'modulo-6-rueckwaerts', th: 'zaehler', st: 3, sb: 'f9.modulo', sw: ['Modulo 6', 'Rückwärtszähler', 'Abwärtszähler', 'Laden', 'Vorwahl', 'Rücksetzlogik', 'Countdown'],
+      titel: { de: 'Rückwärtszähler Modulo 6 durch Laden', fr: 'Décompteur modulo 6 par chargement' },
+      text: { de: 'Ein Rückwärtszähler lässt sich nicht einfach zurücksetzen. Stattdessen erkennt das UND-Glied den Stand 15, der nach 0 kurz auftritt, und lädt sofort den Startwert 5: Der Zähler läuft 5, 4, 3, 2, 1, 0 und beginnt von vorn.', fr: 'Un décompteur ne peut pas simplement être remis à zéro. La porte ET détecte plutôt l’état 15, qui apparaît brièvement après 0, et charge aussitôt la valeur initiale 5 : le compteur parcourt 5, 4, 3, 2, 1, 0 et recommence.' },
+      frage: { de: 'Welchen Wert müsste man laden, damit ein Rückwärtszähler Modulo 10 entsteht?', fr: 'Quelle valeur faudrait-il charger pour obtenir un décompteur modulo 10 ?' },
+      teile: [ts('T', 0, -100), tl('G1', 'Pegel', 0, 0, { w: 0 }), tl('G2', 'Pegel', 0, 120, { w: 1 }), tl('A1', 'ZaehlerVR', 260, 40), tl('D1', 'UND4', 500, 300), tl('P1', 'Hex', 540, 40)],
+      netze: [['T.y', 'A1.C'], ['G1.y', 'A1.U', 'A1.R', 'A1.D1', 'A1.D3'], ['G2.y', 'A1.D0', 'A1.D2'], ['D1.y', 'A1.L'],
+        ['A1.Q0', 'P1.A', 'D1.a'], ['A1.Q1', 'P1.B', 'D1.b'], ['A1.Q2', 'P1.C', 'D1.c'], ['A1.Q3', 'P1.D', 'D1.d']],
+      ablauf: takte('T', 8),
+      soll: [{ name: 'A1', groesse: 'z.n', wert: 4 }, { name: 'P1', groesse: 'z.n', wert: 4 }, { name: 'D1', groesse: 'pegel.y', wert: 0 }],
+    }),
+    // Asynchrone Dekade aus JK-Flipflops (J = K = 1, Takt der nächsten Stufe aus Q̅): bei 10 = 1010₂ setzt UND(Q1, Q3) alle Stufen zurück.
+    // 13 Takte → 13 mod 10 = 3 = 0011₂
+    B({
+      id: 'dekade-asynchron-jk', th: 'zaehler', st: 2, sb: 'f9.asynchron', sw: ['Dekadenzähler', 'asynchron', 'JK-Flipflop', 'Modulo 10', 'Rücksetzlogik', 'BCD', 'Vorwärts'],
+      titel: { de: 'Asynchroner Dekadenzähler aus JK-Flipflops', fr: 'Compteur décimal asynchrone à bascules JK' },
+      text: { de: 'Vier JK-Flipflops im Kippbetrieb zählen asynchron vorwärts. Erreicht die Kette den Stand 10 = 1010, setzt das UND-Glied über die R-Eingänge alle Stufen zurück: Es entsteht ein BCD-Zähler 0 … 9.', fr: 'Quatre bascules JK en mode basculement comptent de façon asynchrone. Quand la chaîne atteint l’état 10 = 1010, la porte ET remet tous les étages à zéro par les entrées R : on obtient un compteur DCB 0 … 9.' },
+      frage: { de: 'Warum kann bei einem asynchronen Zähler kurz ein falscher Stand auftreten?', fr: 'Pourquoi un compteur asynchrone peut-il afficher brièvement un état faux ?' },
+      teile: [tl('G1', 'Pegel', 0, -100, { w: 1 }), ts('T', 0, 60), tl('G2', 'Pegel', 0, 240, { w: 0 }), tl('K1', 'JKFF', 220, 60), tl('K2', 'JKFF', 480, 60), tl('K3', 'JKFF', 740, 60), tl('K4', 'JKFF', 1000, 60),
+        tl('D1', 'UND2', 1200, 340), tl('P1', 'BCD7', 1260, 60)],
+      netze: [['G1.y', 'K1.J', 'K1.K', 'K2.J', 'K2.K', 'K3.J', 'K3.K', 'K4.J', 'K4.K'], ['T.y', 'K1.C'], ['G2.y', 'K1.S', 'K2.S', 'K3.S', 'K4.S'],
+        ['K1.QN', 'K2.C'], ['K2.QN', 'K3.C'], ['K3.QN', 'K4.C'], ['D1.y', 'K1.R', 'K2.R', 'K3.R', 'K4.R'],
+        ['K1.Q', 'P1.A'], ['K2.Q', 'P1.B', 'D1.a'], ['K3.Q', 'P1.C'], ['K4.Q', 'P1.D', 'D1.b']],
+      ablauf: takte('T', 13),
+      soll: [{ name: 'P1', groesse: 'z.n', wert: 3 }, { name: 'K1', groesse: 'pegel.Q', wert: 1 }, { name: 'K2', groesse: 'pegel.Q', wert: 1 }, { name: 'K4', groesse: 'pegel.Q', wert: 0 }],
+    }),
+    // Asynchron rückwärts Modulo 6 (Takt der nächsten Stufe aus Q): 000 → 111 → UND3 setzt Q0, Q2 und setzt Q1 zurück → 101 = 5.
+    // Folge 5, 4, 3, 2, 1, 0, 5, …; 8 Takte → 4 = 100₂
+    B({
+      id: 'asynchron-rueckwaerts-modulo-6', th: 'zaehler', st: 3, sb: 'f9.asynchron', sw: ['asynchron', 'Rückwärtszähler', 'Abwärtszähler', 'Modulo 6', 'JK-Flipflop', 'Setzen', 'Rücksetzen'],
+      titel: { de: 'Asynchroner Rückwärtszähler Modulo 6', fr: 'Décompteur asynchrone modulo 6' },
+      text: { de: 'Jede Stufe wird vom Q der vorigen getaktet, die Kette zählt also rückwärts. Nach 0 erscheint kurz 7 = 111; das UND-Glied setzt daraufhin Q1 zurück und lässt Q0 und Q2 gesetzt: Der Stand springt auf 5.', fr: 'Chaque étage est piloté par Q du précédent, la chaîne décompte donc. Après 0 apparaît brièvement 7 = 111 ; la porte ET remet alors Q1 à 0 et laisse Q0 et Q2 à 1 : l’état passe à 5.' },
+      frage: { de: 'Welche S- und R-Eingänge müsste das UND-Glied für Modulo 5 ansteuern?', fr: 'Quelles entrées S et R la porte ET devrait-elle commander pour un modulo 5 ?' },
+      teile: [tl('G1', 'Pegel', 0, -100, { w: 1 }), ts('T', 0, 60), tl('G2', 'Pegel', 0, 240, { w: 0 }), tl('K1', 'JKFF', 220, 60), tl('K2', 'JKFF', 480, 60), tl('K3', 'JKFF', 740, 60),
+        tl('D1', 'UND3', 940, 320), led('P1', 360, -100), led('P2', 620, -100), led('P3', 880, -100)],
+      netze: [['G1.y', 'K1.J', 'K1.K', 'K2.J', 'K2.K', 'K3.J', 'K3.K'], ['T.y', 'K1.C'], ['G2.y', 'K1.R', 'K2.S', 'K3.R'], ['D1.y', 'K1.S', 'K2.R', 'K3.S'],
+        ['K1.Q', 'K2.C', 'P1.a', 'D1.a'], ['K2.Q', 'K3.C', 'P2.a', 'D1.b'], ['K3.Q', 'P3.a', 'D1.c']],
+      ablauf: takte('T', 8),
+      soll: [{ name: 'P1', groesse: 'z.an', wert: 0 }, { name: 'P2', groesse: 'z.an', wert: 0 }, { name: 'P3', groesse: 'z.an', wert: 1 }, { name: 'D1', groesse: 'pegel.y', wert: 0 }],
+    }),
+    // Synchron rückwärts 3 Bit: J1 = K1 = 1, J2 = K2 = Q̅1, J3 = K3 = Q̅1 ∧ Q̅2 = Überstrich(Q1 ∨ Q2). 000 → 111 → 110 → 101 (3 Takte)
+    B({
+      id: 'synchron-rueckwaerts-jk3', th: 'zaehler', st: 2, sb: 'f9.synchron', sw: ['Synchronzähler', 'synchron', 'Rückwärtszähler', 'Abwärtszähler', 'JK-Flipflop', '3 Bit', 'NOR'],
+      titel: { de: 'Synchroner 3-Bit-Rückwärtszähler aus JK-Flipflops', fr: 'Décompteur synchrone 3 bits à bascules JK' },
+      text: { de: 'Alle Flipflops hängen am selben Takt. Beim Rückwärtszählen kippt eine Stufe, wenn alle niedrigeren Stufen 0 sind: Stufe 2 bei Q̅1, Stufe 3 bei Q̅1 ∧ Q̅2, gebildet mit einem NOR-Glied.', fr: 'Toutes les bascules reçoivent la même horloge. En décomptage, un étage bascule si tous les étages inférieurs valent 0 : l’étage 2 pour Q̅1, l’étage 3 pour Q̅1 ∧ Q̅2, formé par une porte NON-OU.' },
+      frage: { de: 'Was ändert sich gegenüber dem synchronen Vorwärtszähler?', fr: 'Qu’est-ce qui change par rapport au compteur synchrone ?' },
+      teile: [tl('G1', 'Pegel', 0, -40, { w: 1 }), ts('T', 0, 40), tl('G2', 'Pegel', 0, 200, { w: 0 }), tl('K1', 'JKFF', 220, 40), tl('K2', 'JKFF', 480, 40), tl('D1', 'NOR2', 680, -40),
+        tl('K3', 'JKFF', 880, 40), led('P1', 400, -120), led('P2', 660, -140), led('P3', 1060, -80)],
+      netze: [['G1.y', 'K1.J', 'K1.K'], ['T.y', 'K1.C', 'K2.C', 'K3.C'], ['G2.y', 'K1.S', 'K1.R', 'K2.S', 'K2.R', 'K3.S', 'K3.R'], ['K1.QN', 'K2.J', 'K2.K'],
+        ['K1.Q', 'D1.a', 'P1.a'], ['K2.Q', 'D1.b', 'P2.a'], ['D1.y', 'K3.J', 'K3.K'], ['K3.Q', 'P3.a']],
+      ablauf: takte('T', 3),
+      soll: [{ name: 'K1', groesse: 'pegel.Q', wert: 1 }, { name: 'K2', groesse: 'pegel.Q', wert: 0 }, { name: 'K3', groesse: 'pegel.Q', wert: 1 }],
+    }),
+    // Synchron vor/rück 2 Bit: J2 = K2 = Überstrich(Q1 ⊕ U) (U = 1 → Q1, U = 0 → Q̅1). U = 1: 3 Takte → 11; U = 0: 1 Takt → 10
+    B({
+      id: 'synchron-vorrueck-jk2', th: 'zaehler', st: 3, sb: 'f9.synchron', sw: ['Synchronzähler', 'Vorwärts', 'Rückwärts', 'Vor-Rückwärtszähler', 'JK-Flipflop', 'XNOR', 'Zählrichtung'],
+      titel: { de: 'Synchroner 2-Bit-Vor-/Rückwärtszähler', fr: 'Compteur-décompteur synchrone 2 bits' },
+      text: { de: 'Das XNOR-Glied wählt die Kippbedingung der zweiten Stufe: Bei U = 1 kippt sie mit Q1 (vorwärts), bei U = 0 mit Q̅1 (rückwärts). Zähle hoch, stelle U auf 0 und zähle wieder herunter.', fr: 'La porte NON-OU exclusif choisit la condition de basculement du second étage : pour U = 1, il bascule avec Q1 (comptage), pour U = 0 avec Q̅1 (décomptage). Compte, mets U à 0 puis décompte.' },
+      frage: { de: 'Was zeigt der Zähler, wenn bei 00 rückwärts gezählt wird?', fr: 'Qu’affiche le compteur si l’on décompte à partir de 00 ?' },
+      teile: [sw('U', 0, -120), tl('G1', 'Pegel', 0, -40, { w: 1 }), ts('T', 0, 40), tl('G2', 'Pegel', 0, 200, { w: 0 }), tl('K1', 'JKFF', 220, 40), tl('D1', 'XNOR2', 440, -60),
+        tl('K2', 'JKFF', 640, 40), led('P1', 420, 160), led('P2', 820, -60)],
+      netze: [['U.y', 'D1.b'], ['G1.y', 'K1.J', 'K1.K'], ['T.y', 'K1.C', 'K2.C'], ['G2.y', 'K1.S', 'K1.R', 'K2.S', 'K2.R'], ['K1.Q', 'D1.a', 'P1.a'], ['D1.y', 'K2.J', 'K2.K'], ['K2.Q', 'P2.a']],
+      ablauf: [...klick(0.05, 'U'), ...takte('T', 3, 0.1), ...klick(0.45, 'U'), ...takte('T', 1, 0.5)],
+      soll: [{ name: 'K1', groesse: 'pegel.Q', wert: 0 }, { name: 'K2', groesse: 'pegel.Q', wert: 1 }, { name: 'D1', groesse: 'pegel.y', wert: 1 }],
+    }),
+    // Synchron Modulo 3: J1 = Q̅2, K1 = 1; J2 = Q1, K2 = 1. Folge 00 → 01 → 10 → 00; 4 Takte → 01 (Q1 = 1, Q2 = 0)
+    B({
+      id: 'synchron-modulo-3', th: 'zaehler', st: 2, sb: 'f9.synchron', sw: ['Synchronzähler', 'Modulo 3', 'Teiler durch 3', 'JK-Flipflop', 'Frequenzteiler', 'Zustandsfolge'],
+      titel: { de: 'Synchroner Modulo-3-Zähler (Teiler durch 3)', fr: 'Compteur synchrone modulo 3 (diviseur par 3)' },
+      text: { de: 'Zwei JK-Flipflops am gemeinsamen Takt durchlaufen nur die Zustände 00, 01 und 10. Der Zustand 11 wird durch J1 = Q̅2 ausgeschlossen; jeder Ausgang hat ein Drittel der Taktfrequenz.', fr: 'Deux bascules JK sur la même horloge ne parcourent que les états 00, 01 et 10. L’état 11 est exclu par J1 = Q̅2 ; chaque sortie a un tiers de la fréquence d’horloge.' },
+      frage: { de: 'Wie stellt man die Ansteuerung in einer Zustandstabelle auf?', fr: 'Comment établit-on les commandes dans une table des états ?' },
+      teile: [tl('G1', 'Pegel', 0, 120, { w: 1 }), ts('T', 0, 40), tl('G2', 'Pegel', 0, 200, { w: 0 }), tl('K1', 'JKFF', 260, 40), tl('K2', 'JKFF', 560, 40), led('P1', 460, -120), led('P2', 760, -120)],
+      netze: [['G1.y', 'K1.K', 'K2.K'], ['T.y', 'K1.C', 'K2.C'], ['G2.y', 'K1.S', 'K1.R', 'K2.S', 'K2.R'], ['K2.QN', 'K1.J'], ['K1.Q', 'K2.J', 'P1.a'], ['K2.Q', 'P2.a']],
+      ablauf: takte('T', 4),
+      soll: [{ name: 'K1', groesse: 'pegel.Q', wert: 1 }, { name: 'K2', groesse: 'pegel.Q', wert: 0 }],
+    }),
+    // BCD rückwärts (V/R̅ = 0): 0 → 9 → 8 → 7 nach 3 Takten; TC = EN ∧ (n = 0) = 0
+    B({
+      id: 'dekade-rueckwaerts', th: 'zaehler', st: 2, sb: 'f9.zaehlerEN', sw: ['Dekadenzähler', 'BCD', 'Rückwärtszähler', 'Abwärtszähler', 'Countdown', '9 bis 0', 'Endwert'],
+      titel: { de: 'BCD-Rückwärtszähler 9 … 0', fr: 'Décompteur DCB 9 … 0' },
+      text: { de: 'Mit V/R̅ = 0 zählt der BCD-Zähler rückwärts: Nach 0 folgt 9. Der Ausgang TC meldet den Endwert 0 und kann die nächste Stelle freigeben. Schalte U ein, um wieder vorwärts zu zählen.', fr: 'Avec V/R̅ = 0, le compteur DCB décompte : après 0 vient 9. La sortie TC signale la valeur finale 0 et peut valider l’étage suivant. Active U pour compter à nouveau.' },
+      frage: { de: 'Bei welchem Stand ist TC beim Vorwärtszählen 1?', fr: 'Pour quel état TC vaut-il 1 en comptage ?' },
+      teile: [tl('G1', 'Pegel', 0, 0, { w: 1 }), ts('T', 0, 40), sw('U', 0, 120), tl('A1', 'DekadeEN', 260, 60), tl('P1', 'BCD7', 520, 60), led('P2', 480, 240)],
+      netze: [['G1.y', 'A1.E', 'A1.RN'], ['T.y', 'A1.C'], ['U.y', 'A1.U'], ['A1.Q0', 'P1.A'], ['A1.Q1', 'P1.B'], ['A1.Q2', 'P1.C'], ['A1.Q3', 'P1.D'], ['A1.TC', 'P2.a']],
+      ablauf: takte('T', 3),
+      soll: [{ name: 'A1', groesse: 'z.n', wert: 7 }, { name: 'P1', groesse: 'z.n', wert: 7 }, { name: 'A1', groesse: 'pegel.TC', wert: 0 }],
+    }),
+    // Zwei BCD-Stufen, TC der Einer an EN der Zehner. Vorwärts 12 Takte → 12; rückwärts: 11, 10, dann TC = 1 (Einer 0) → Zehner 1 → 0, Einer 9 → 09
+    B({
+      id: 'dekade-vorrueck-00-99', th: 'zaehler', st: 3, sb: 'f9.zaehlerEN', sw: ['Dekadenzähler', 'Vor-Rückwärtszähler', '00 bis 99', 'BCD', 'Kaskade', 'Übertrag', 'synchron'],
+      titel: { de: 'Vor-/Rückwärts-Dekadenzähler 00 … 99', fr: 'Compteur-décompteur décimal 00 … 99' },
+      text: { de: 'Zwei BCD-Zähler am gleichen Takt; TC der Einerstelle gibt die Zehnerstelle frei, beim Vorwärtszählen bei 9, beim Rückwärtszählen bei 0. Zähle bis 12, schalte U aus und zähle über 10 hinweg auf 09 zurück.', fr: 'Deux compteurs DCB sur la même horloge ; TC des unités valide les dizaines, à 9 en comptage, à 0 en décomptage. Compte jusqu’à 12, désactive U et décompte au-delà de 10 jusqu’à 09.' },
+      frage: { de: 'Was folgt beim Rückwärtszählen auf 00?', fr: 'Que vient-il après 00 en décomptage ?' },
+      teile: [tl('G1', 'Pegel', 0, -20, { w: 1 }), ts('T', 0, 20), sw('U', 0, 60), tl('A1', 'DekadeEN', 300, 40), tl('A2', 'DekadeEN', 300, 340), tl('P1', 'BCD7', 560, 40), tl('P2', 'BCD7', 560, 340)],
+      netze: [['G1.y', 'A1.E', 'A1.RN', 'A2.RN'], ['T.y', 'A1.C', 'A2.C'], ['U.y', 'A1.U', 'A2.U'], ['A1.TC', 'A2.E'],
+        ['A1.Q0', 'P1.A'], ['A1.Q1', 'P1.B'], ['A1.Q2', 'P1.C'], ['A1.Q3', 'P1.D'], ['A2.Q0', 'P2.A'], ['A2.Q1', 'P2.B'], ['A2.Q2', 'P2.C'], ['A2.Q3', 'P2.D']],
+      ablauf: [...klick(0.05, 'U'), ...takte('T', 12, 0.1), ...klick(1.35, 'U'), ...takte('T', 3, 1.4)],
+      soll: [{ name: 'P1', groesse: 'z.n', wert: 9 }, { name: 'P2', groesse: 'z.n', wert: 0 }, { name: 'A1', groesse: 'pegel.TC', wert: 0 }],
+    }),
+    // 8 Bit aus zwei 4-Bit-Stufen: Takt 200 Hz, steigende Flanken bei (k + ½)/200 s; bis 0,3 s: k + ½ ≤ 60 → k = 0 … 59 → 60 Flanken.
+    // 60 = 0011 1100₂ → untere Stelle C (12), obere Stelle 3
+    B({
+      id: 'zaehler-8bit-kaskade', th: 'zaehler', st: 3, sb: 'f9.zaehlerEN', sw: ['8 Bit', 'Kaskade', 'Synchronzähler', 'Übertrag', 'TC', 'Freigabe', 'Hex', '0 bis 255'],
+      titel: { de: '8-Bit-Synchronzähler aus zwei Stufen', fr: 'Compteur synchrone 8 bits à deux étages' },
+      text: { de: 'Der Endwert-Ausgang TC der unteren Stufe (Stand 15) gibt die obere Stufe frei; beide hängen am gleichen Takt von 200 Hz. Nach 0,3 s zeigen die beiden Hex-Anzeigen 3C = 60.', fr: 'La sortie de fin de comptage TC de l’étage inférieur (état 15) valide l’étage supérieur ; les deux reçoivent la même horloge de 200 Hz. Après 0,3 s, les deux afficheurs hexadécimaux indiquent 3C = 60.' },
+      frage: { de: 'Wie lange dauert ein voller Durchlauf 0 … 255 bei 200 Hz?', fr: 'Combien de temps dure un cycle complet 0 … 255 à 200 Hz ?' },
+      teile: [tl('G1', 'Pegel', 0, -20, { w: 1 }), tl('G2', 'Takt', 0, 20, { f: 200 }), tl('A1', 'ZaehlerEN', 300, 40), tl('A2', 'ZaehlerEN', 300, 340), tl('P1', 'Hex', 560, 40), tl('P2', 'Hex', 560, 340)],
+      netze: [['G1.y', 'A1.E', 'A1.U', 'A1.RN', 'A2.U', 'A2.RN'], ['G2.y', 'A1.C', 'A2.C'], ['A1.TC', 'A2.E'],
+        ['A1.Q0', 'P1.A'], ['A1.Q1', 'P1.B'], ['A1.Q2', 'P1.C'], ['A1.Q3', 'P1.D'], ['A2.Q0', 'P2.A'], ['A2.Q1', 'P2.B'], ['A2.Q2', 'P2.C'], ['A2.Q3', 'P2.D']],
+      ablauf: [], dauer: 0.3,
+      soll: [{ name: 'P1', groesse: 'z.n', wert: 12 }, { name: 'P2', groesse: 'z.n', wert: 3 }, { name: 'A1', groesse: 'pegel.TC', wert: 0 }],
+    }),
+
+    // ---------------------------------------------------------------- Register
+    // Johnson aus drei D-Flipflops: D1 = Q̅3, D2 = Q1, D3 = Q2. 000 → 100 → 110 → 111 → 011 (4 Takte): Q1 = 0, Q2 = 1, Q3 = 1
+    B({
+      id: 'johnson-d-flipflops', th: 'register', st: 2, sb: 'f9.ringzaehler', sw: ['Johnson-Zähler', 'D-Flipflop', 'Modulo 6', 'Schieberegister', 'Teiler durch 6', 'Rückführung'],
+      titel: { de: 'Johnson-Zähler aus drei D-Flipflops', fr: 'Compteur Johnson à trois bascules D' },
+      text: { de: 'Drei D-Flipflops bilden ein Schieberegister, Q̅ der letzten Stufe geht auf den Eingang zurück. Es entstehen 2 · 3 = 6 Zustände, bei jedem Takt ändert sich nur ein Bit.', fr: 'Trois bascules D forment un registre à décalage, Q̅ du dernier étage est ramené sur l’entrée. On obtient 2 · 3 = 6 états, un seul bit change à chaque impulsion.' },
+      frage: { de: 'Wie viele Zustände hat ein Johnson-Zähler mit fünf Flipflops?', fr: 'Combien d’états a un compteur Johnson à cinq bascules ?' },
+      teile: [ts('T', 0, 40), tl('K1', 'DFF', 200, 20), tl('K2', 'DFF', 400, 20), tl('K3', 'DFF', 600, 20), led('P1', 320, -80), led('P2', 520, -80), led('P3', 720, -80)],
+      netze: [['T.y', 'K1.C', 'K2.C', 'K3.C'], ['K3.QN', 'K1.D'], ['K1.Q', 'K2.D', 'P1.a'], ['K2.Q', 'K3.D', 'P2.a'], ['K3.Q', 'P3.a']],
+      ablauf: takte('T', 4),
+      soll: [{ name: 'P1', groesse: 'z.an', wert: 0 }, { name: 'P2', groesse: 'z.an', wert: 1 }, { name: 'P3', groesse: 'z.an', wert: 1 }],
+    }),
+    // PISO: S1 S0 = 11 lädt D = 1011₂ (D0 = 1, D1 = 1, D2 = 0, D3 = 1) → n = 11. S1 S0 = 01 (rechts, DR = 0): 2 Takte →
+    // ((11·2) mod 16 = 6), (6·2 = 12) → n = 12 = 1100₂; serieller Ausgang Q3 = 1
+    B({
+      id: 'piso-schieberegister', th: 'register', st: 2, sb: 'f9.schiebeU', sw: ['Schieberegister', 'PISO', 'Parallel-Seriell-Wandler', 'parallel laden', 'seriell', 'Datenübertragung'],
+      titel: { de: 'Schieberegister: parallel ein, seriell aus', fr: 'Registre à décalage : entrée parallèle, sortie série' },
+      text: { de: 'Mit S1 = S0 = 1 lädt der Takt das Wort an D3 … D0 auf einmal (parallel), mit S1 = 0, S0 = 1 schiebt jeder Takt eine Stelle nach rechts. Am letzten Ausgang Q3 erscheinen die Bits nacheinander: So wird ein paralleles Wort über eine einzige Leitung gesendet.', fr: 'Avec S1 = S0 = 1, l’impulsion charge le mot présent sur D3 … D0 d’un coup (en parallèle) ; avec S1 = 0, S0 = 1, chaque impulsion décale d’une position vers la droite. Les bits apparaissent l’un après l’autre sur la dernière sortie Q3 : un mot parallèle est ainsi envoyé sur une seule ligne.' },
+      frage: { de: 'In welcher Reihenfolge erscheinen D0 … D3 an Q3?', fr: 'Dans quel ordre D0 … D3 apparaissent-ils sur Q3 ?' },
+      teile: [tl('G1', 'Pegel', 0, 20, { w: 0 }), sw('S0', 0, 60), sw('S1', 0, 100), ts('T', 0, 140), tl('G3', 'Pegel', 0, 200, { w: 0 }), tl('G2', 'Pegel', 0, 280, { w: 1 }),
+        tl('G4', 'Pegel', 0, 340, { w: 0 }), tl('G5', 'Pegel', 0, 380, { w: 1 }), tl('A1', 'SchiebeU', 300, 200), tl('P1', 'Hex', 600, 200), tl('X1', 'Messpunkt', 600, 340)],
+      netze: [['G1.y', 'A1.R'], ['S0.y', 'A1.S0'], ['S1.y', 'A1.S1'], ['T.y', 'A1.C'], ['G3.y', 'A1.DR', 'A1.DL'], ['G2.y', 'A1.D0', 'A1.D1'], ['G4.y', 'A1.D2'], ['G5.y', 'A1.D3'],
+        ['A1.Q0', 'P1.A'], ['A1.Q1', 'P1.B'], ['A1.Q2', 'P1.C'], ['A1.Q3', 'P1.D', 'X1.a']],
+      ablauf: [...klick(0.05, 'S0', 'S1'), ...takte('T', 1, 0.3), ...klick(0.45, 'S1'), ...takte('T', 2, 0.5)],
+      soll: [{ name: 'A1', groesse: 'z.n', wert: 12 }, { name: 'P1', groesse: 'z.n', wert: 12 }, { name: 'X1', groesse: 'z.v', wert: 1 }],
+    }),
+    // Links/rechts im Ring: DR = Q3, DL = Q0. Laden 0001 → n = 1; rechts (S1 S0 = 01), 2 Takte → 4; links (10), 3 Takte: 4 → 2 → 1 → 8
+    B({
+      id: 'schieberegister-links-rechts', th: 'register', st: 3, sb: 'f9.schiebeU', sw: ['Schieberegister', 'links', 'rechts', 'Lauflicht', 'Ringschieben', 'Rotieren', 'Richtung'],
+      titel: { de: 'Lauflicht links und rechts im Ring', fr: 'Chenillard à gauche et à droite en anneau' },
+      text: { de: 'Das Universal-Schieberegister schiebt mit S1 S0 = 01 nach rechts und mit 10 nach links; Q3 ist auf DR und Q0 auf DL zurückgeführt, der Lichtpunkt läuft also im Kreis. Lade zuerst 0001 (S1 = S0 = 1) und wechsle dann die Richtung.', fr: 'Le registre à décalage universel décale vers la droite avec S1 S0 = 01 et vers la gauche avec 10 ; Q3 est ramené sur DR et Q0 sur DL, le point lumineux tourne donc en anneau. Charge d’abord 0001 (S1 = S0 = 1), puis change de sens.' },
+      frage: { de: 'Was geschieht bei S1 = S0 = 0?', fr: 'Que se passe-t-il pour S1 = S0 = 0 ?' },
+      teile: [tl('G1', 'Pegel', 0, 20, { w: 0 }), sw('S0', 0, 60), sw('S1', 0, 100), ts('T', 0, 140), tl('G2', 'Pegel', 0, 260, { w: 1 }), tl('A1', 'SchiebeU', 300, 200),
+        led('P1', 520, 140), led('P2', 520, 180), led('P3', 520, 220), led('P4', 520, 260)],
+      netze: [['G1.y', 'A1.R', 'A1.D1', 'A1.D2', 'A1.D3'], ['S0.y', 'A1.S0'], ['S1.y', 'A1.S1'], ['T.y', 'A1.C'], ['G2.y', 'A1.D0'],
+        ['A1.Q0', 'P1.a', 'A1.DL'], ['A1.Q1', 'P2.a'], ['A1.Q2', 'P3.a'], ['A1.Q3', 'P4.a', 'A1.DR']],
+      ablauf: [...klick(0.05, 'S0', 'S1'), ...takte('T', 1, 0.3), ...klick(0.45, 'S1'), ...takte('T', 2, 0.5), ...klick(0.75, 'S0', 'S1'), ...takte('T', 3, 1.0)],
+      soll: [{ name: 'A1', groesse: 'z.n', wert: 8 }, { name: 'P4', groesse: 'z.an', wert: 1 }, { name: 'P1', groesse: 'z.an', wert: 0 }],
+    }),
+
+    // ---------------------------------------------------------------- Anwendungen
+    // Zweihand: Fenster M1 (T = 0,5 s) ab der ersten Taste. S1 ab 0,1 s, S2 erst bei 0,8 s → Fenster vorbei → kein Hub.
+    // Beide los, dann S1 bei 1,2 s, S2 bei 1,4 s (im Fenster 1,2 … 1,7 s): UND3 = 1 setzt K1; R = Überstrich(S1 ∧ S2) = 0 → K1 = 1
+    B({
+      id: 'zweihandsteuerung', th: 'anw', st: 3, sb: 'f9.zweihand', sw: ['Zweihandsteuerung', 'Zweihandbedienung', 'Presse', 'Sicherheit', 'Monoflop', 'Zeitfenster', 'RS-Flipflop', 'Arbeitsschutz'],
+      titel: { de: 'Zweihandsteuerung mit Zeitfenster', fr: 'Commande bimanuelle avec fenêtre de temps' },
+      text: { de: 'Die Presse P1 läuft nur, wenn beide Taster innerhalb von 0,5 s gedrückt werden; das Monoflop öffnet das Zeitfenster mit der ersten Taste. Lässt man eine Taste los, setzt das NAND-Glied sofort zurück. Im Ablauf wird zuerst zu spät, dann richtig gedrückt.', fr: 'La presse P1 ne fonctionne que si les deux boutons sont appuyés en moins de 0,5 s ; le monostable ouvre la fenêtre de temps au premier bouton. Si l’on relâche un bouton, la porte NON-ET remet aussitôt à zéro. Dans la séquence, on appuie d’abord trop tard, puis correctement.' },
+      frage: { de: 'Warum genügt ein einfaches UND aus S1 und S2 nicht?', fr: 'Pourquoi une simple porte ET entre S1 et S2 ne suffit-elle pas ?' },
+      teile: [ts('S1', 0, 0), ts('S2', 0, 200), tl('D1', 'ODER2', 200, 100), tl('M1', 'Monoflop', 400, 100, { T: 0.5, nach: false }), tl('D2', 'UND3', 620, 20),
+        tl('D3', 'NAND2', 620, 240), tl('K1', 'RS', 820, 60), led('P1', 1000, 40)],
+      netze: [['S1.y', 'D1.a', 'D2.a', 'D3.a'], ['S2.y', 'D1.b', 'D2.c', 'D3.b'], ['D1.y', 'M1.A'], ['M1.Q', 'D2.b'], ['D2.y', 'K1.S'], ['D3.y', 'K1.R'], ['K1.Q', 'P1.a']],
+      ablauf: [druck(0.1, 'S1'), druck(0.8, 'S2'), los(0.9, 'S1'), los(1.0, 'S2'), druck(1.2, 'S1'), druck(1.4, 'S2')], dauer: 1.6,
+      soll: [{ name: 'K1', groesse: 'z.q', wert: 1 }, { name: 'P1', groesse: 'z.an', wert: 1 }, { name: 'M1', groesse: 'z.q', wert: 1 }],
+    }),
+    // Treppenhaus: Monoflop nachtriggerbar, T = 1 s (statt einiger Minuten). S1 bei 0,1 s, S3 bei 0,8 s → Licht bis 1,8 s; bei t = 1,5 s an
+    B({
+      id: 'treppenhausautomat', th: 'anw', st: 1, sb: 'f9.monoflop', sw: ['Treppenhausautomat', 'Treppenlicht', 'Zeitschalter', 'Monoflop', 'nachtriggerbar', 'Flurlicht'],
+      titel: { de: 'Treppenhausautomat mit Monoflop', fr: 'Minuterie d’escalier avec monostable' },
+      text: { de: 'Jeder der drei Taster startet über das ODER-Glied das Monoflop, das Licht P1 brennt eine feste Zeit (hier 1 s statt einiger Minuten). Weil das Monoflop nachtriggerbar ist, beginnt die Zeit bei jedem Tastendruck neu.', fr: 'Chacun des trois boutons lance le monostable par la porte OU, la lumière P1 reste allumée un temps fixe (ici 1 s au lieu de quelques minutes). Comme le monostable est redéclenchable, la temporisation recommence à chaque appui.' },
+      frage: { de: 'Wann geht das Licht aus, wenn bei 0,8 s nochmals gedrückt wird?', fr: 'Quand la lumière s’éteint-elle si l’on appuie de nouveau à 0,8 s ?' },
+      teile: [ts('S1', 0, 0), ts('S2', 0, 80), ts('S3', 0, 160), tl('D1', 'ODER3', 200, 80), tl('M1', 'Monoflop', 400, 80, { T: 1, nach: true }), led('P1', 600, 60)],
+      netze: [['S1.y', 'D1.a'], ['S2.y', 'D1.b'], ['S3.y', 'D1.c'], ['D1.y', 'M1.A'], ['M1.Q', 'P1.a']],
+      ablauf: [...takte('S1', 1, 0.1), ...takte('S3', 1, 0.8)], dauer: 1.5,
+      soll: [{ name: 'M1', groesse: 'z.q', wert: 1 }, { name: 'P1', groesse: 'z.an', wert: 1 }],
+    }),
+    // Moore-Automat „zweimal 1“: Zustände S0 = 00, S1 = 01, S2 = 10 (Q1 Q0). D0 = X ∧ Überstrich(Q0 ∨ Q1), D1 = X ∧ (Q0 ∨ Q1), Y = Q1.
+    // X = 1, Takt → S1; X = 0, Takt → S0; X = 1, Takt → S1; Takt → S2 → Y = 1
+    B({
+      id: 'moore-automat', th: 'anw', st: 3, sb: 'f9.automat', sw: ['Automat', 'Moore', 'Schaltwerk', 'Zustandsdiagramm', 'Folgeerkennung', 'D-Flipflop', 'Zustandsfolge'],
+      titel: { de: 'Moore-Automat: zweimal 1 erkennen', fr: 'Automate de Moore : reconnaître deux 1 successifs' },
+      text: { de: 'Der Automat hat drei Zustände: S0 (noch keine 1), S1 (eine 1) und S2 (mindestens zwei 1 nacheinander). Zwei D-Flipflops speichern den Zustand, die Glieder davor bilden die Übergänge, der Ausgang Y = Q1 hängt nur vom Zustand ab (Moore). Gib X bei jedem Takt vor und verfolge das Zustandsdiagramm.', fr: 'L’automate a trois états : S0 (pas encore de 1), S1 (un 1) et S2 (au moins deux 1 de suite). Deux bascules D mémorisent l’état, les portes placées devant forment les transitions, la sortie Y = Q1 ne dépend que de l’état (Moore). Règle X à chaque impulsion et suis le diagramme d’états.' },
+      frage: { de: 'Warum kann der Zustand 11 nie erreicht werden?', fr: 'Pourquoi l’état 11 ne peut-il jamais être atteint ?' },
+      teile: [sw('X', 0, 0), ts('T', 0, 400), tl('D1', 'NOR2', 240, 120), tl('D2', 'UND2', 420, 20), tl('D3', 'ODER2', 240, 320), tl('D4', 'UND2', 420, 220),
+        tl('K1', 'DFF', 620, 40), tl('K2', 'DFF', 620, 240), led('P2', 820, 0), led('P1', 820, 200)],
+      netze: [['X.y', 'D2.a', 'D4.a'], ['T.y', 'K1.C', 'K2.C'], ['K1.Q', 'D1.a', 'D3.a', 'P2.a'], ['K2.Q', 'D1.b', 'D3.b', 'P1.a'], ['D1.y', 'D2.b'], ['D3.y', 'D4.b'], ['D2.y', 'K1.D'], ['D4.y', 'K2.D']],
+      ablauf: [...klick(0.05, 'X'), ...takte('T', 1, 0.1), ...klick(0.25, 'X'), ...takte('T', 1, 0.3), ...klick(0.45, 'X'), ...takte('T', 2, 0.5)],
+      soll: [{ name: 'K2', groesse: 'pegel.Q', wert: 1 }, { name: 'K1', groesse: 'pegel.Q', wert: 0 }, { name: 'P1', groesse: 'z.an', wert: 1 }],
+    }),
   ];
   // stabil sortieren: Thema, dann Stufe
   return liste.map((b, k) => [b, k]).sort((x, y) => REIHE.indexOf(Object.keys(TH).find((t) => TH[t] === x[0].thema)) - REIHE.indexOf(Object.keys(TH).find((t) => TH[t] === y[0].thema))

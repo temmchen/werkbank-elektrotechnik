@@ -352,6 +352,37 @@ function NEU() {
   ];
 }
 
+// ------------------------------------------------------------------ Erweiterung 0.11: Wirkungsgrad-Maximum, Dy5 mit einphasiger Last
+// Größter Wirkungsgrad, wenn Kupfer- und Eisenverluste gleich sind (Kleintransformator wie oben, Querzweig für den Laststrom vernachlässigt)
+// P_Fe = U_1²/R_Fe = 230²/13 225 = 4,00 W; R_k = R1 + ü² · R2 = 21 + 83,59 · 0,2512 = 42 Ω; X_k = 2 · 2π · 50 · 0,03183 = 20 Ω
+// P_Cu = P_Fe → I_1′ = √(4,00 W/42 Ω) = 0,3086 A; |Z| = 230/0,3086 = 745,3 Ω → 42 + R′ = √(745,3² − 20²) = 745,0 Ω → R′ = 703,0 Ω
+// R = R′/ü² = 703,0/83,59 = 8,41 Ω; U_2 = I_1′ · R′/ü = 0,3086 · 703,0/9,143 = 23,73 V; P_2 = 23,73²/8,41 = 66,95 W
+// P_1 = 66,95 + 4,00 + 4,00 = 74,95 W; η = 89,3 % (Bemessungslast 88 %, halbe Last 89,0 %)
+beispiele.push({ id: 'wirkungsgrad-maximum', titel: N('Größter Wirkungsgrad: Kupferverluste gleich Eisenverluste', 'Rendement maximal : pertes cuivre égales aux pertes fer'),
+  text: N('Die Last ist so gewählt, dass die Kupferverluste in den Wicklungen genau so groß sind wie die Eisenverluste im Kern (je 4 W). Bei dieser Belastung von etwa 70 % der Bemessungsleistung arbeitet der Transformator mit dem besten Wirkungsgrad.',
+    'La charge est choisie de sorte que les pertes cuivre dans les enroulements soient exactement égales aux pertes fer dans le noyau (4 W chacune). Avec cette charge d’environ 70 % de la puissance nominale, le transformateur fonctionne avec le meilleur rendement.'),
+  frage: N('Warum legt man Verteiltransformatoren auf ihr Wirkungsgrad-Maximum bei Teillast aus?', 'Pourquoi dimensionne-t-on les transformateurs de distribution pour un rendement maximal à charge partielle ?'),
+  schaltung: standard('Wirkungsgrad-Maximum', G(), B('t1', 'f6.TrafoReal', 240, 200, 'T1'), B('r1', 'R', 440, 200, 'R1', { R: 8.41 }, 90)),
+  zeiger: [{ name: 'G1', groesse: 'u' }, { name: 'P1', groesse: 'i' }, { name: 'R1', groesse: 'u' }, { name: 'P2', groesse: 'i' }],
+  soll: [{ name: 'R1', groesse: 'u', wert: 23.73, tol: 0.015 }, { name: 'R1', groesse: 'p', wert: 66.95, tol: 0.02 }, { name: 'T1', groesse: 'p', wert: 74.95, tol: 0.015 }] });
+
+// Dy5 (N1/N2 = 1732/1000) mit einer einzigen Last R1 = 23 Ω zwischen 2U und 2N; 2V und 2W nur mit Spannungsmessern
+// U_2U,N = U_1U1V/ü = 398,4 V/1,732 = 230 V → I_2U = 10 A. Der Schenkel U liegt primär an 1U–1V: I_Wicklung = 10 A/1,732 = 5,774 A
+// Außenleiterströme: I_1U = I_1V = 5,774 A (gegenphasig), I_1W = 0 – die einphasige Last belastet nur zwei Außenleiter, aber gleichmäßiger als bei Yy0
+// Die unbelasteten Stränge behalten 230 V (idealer Transformator)
+beispiele.push({ id: 'dy5-einphasig', titel: N('Dy5 mit einphasiger Last', 'Dy5 avec charge monophasée'),
+  text: N('Nur der Strang 2U ist belastet. Weil die Primärwicklung des Schenkels U zwischen den Außenleitern L1 und L2 liegt, führen genau diese beiden Leiter den Strom, L3 bleibt stromlos. Deshalb verträgt der Dy5-Transformator einphasige Lasten im Ortsnetz gut.',
+    'Seule la phase 2U est chargée. Comme l’enroulement primaire de la colonne U est branché entre les phases L1 et L2, ce sont exactement ces deux conducteurs qui portent le courant ; L3 reste sans courant. C’est pourquoi le transformateur Dy5 supporte bien les charges monophasées du réseau de distribution.'),
+  frage: N('Welche Außenleiter führen Strom, wenn nur 2V belastet wird?', 'Quelles phases portent du courant si seule 2V est chargée ?'),
+  schaltung: sch('Dy5 einphasig', [B('g1', 'f5.Quelle', 60, 200, 'G1'), B('p1', 'AM', 200, 140, 'P1'), B('p2', 'AM', 200, 180, 'P2'), B('p3', 'AM', 200, 220, 'P3'),
+    B('t1', 'f6.DrehtrafoDy5', 360, 180, 'T1', { N1: 1732, N2: 1000 }), B('p5', 'VM', 480, 240, 'P5', {}, 90), B('p4', 'VM', 540, 240, 'P4', {}, 90), B('r1', 'R', 600, 220, 'R1', { R: 23 }, 90)],
+  [[[100, 140], [160, 140]], [[240, 140], [300, 140]], [[100, 180], [160, 180]], [[240, 180], [300, 180]], [[100, 220], [160, 220]], [[240, 220], [300, 220]],
+    [[420, 120], [600, 120], [600, 180]], [[420, 160], [540, 160], [540, 200]], [[420, 200], [480, 200]], [[420, 240], [440, 240], [440, 320]],
+    [[100, 260], [120, 260], [120, 320], [600, 320], [600, 260]], [[480, 280], [480, 320]], [[540, 280], [540, 320]]]),
+  zeiger: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }, { name: 'P1', groesse: 'i' }, { name: 'P2', groesse: 'i' }],
+  soll: [{ name: 'R1', groesse: 'u', wert: 230 }, { name: 'R1', groesse: 'i', wert: 10 }, { name: 'P1', groesse: 'i', wert: 10 / 1.732 }, { name: 'P2', groesse: 'i', wert: 10 / 1.732 },
+    { name: 'P3', groesse: 'i', wert: 0, abs: 1e-3 }, { name: 'P4', groesse: 'u', wert: 230 }, { name: 'P5', groesse: 'u', wert: 230 }] });
+
 // ------------------------------------------------------------------ Steckbriefe (de)
 const steckbriefe = {
   'f6.trafo': { de: { titel: 'Idealer Transformator', was: 'Zwei Wicklungen auf einem verlustlosen Eisenkern; Spannungen im Verhältnis der Windungszahlen, Ströme umgekehrt.',
@@ -402,7 +433,7 @@ const steckbriefe = {
 const THEMA = { 'ideal-ohmsch': 'f6.uebersetzung', widerstandstransformation: 'f6.uebersetzung', leerlauf: 'f6.leerlauf', kurzschluss: 'f6.kurzschluss',
   'real-last': 'f6.trafoReal', trenntransformator: 'f6.trafo', lautsprecher: 'f6.uebersetzung', klingeltrafo: 'f6.trafoReal' };
 Object.assign(THEMA, { 'ideal-aufwaerts': 'f6.uebersetzung', 'uebersetzung-messen': 'f6.uebersetzung', 'ideal-mehrere-lasten': 'f6.trafo', halogentrafo: 'f6.trafo',
-  'wirkungsgrad-teillast': 'f6.wirkungsgrad', 'real-induktiv': 'f6.spannungsaenderung', 'real-kapazitiv': 'f6.spannungsaenderung', kurzschlussstrom: 'f6.kurzschluss',
+  'wirkungsgrad-teillast': 'f6.wirkungsgrad', 'wirkungsgrad-maximum': 'f6.wirkungsgrad', 'dy5-einphasig': 'f6.drehstromtrafo', 'real-induktiv': 'f6.spannungsaenderung', 'real-kapazitiv': 'f6.spannungsaenderung', kurzschlussstrom: 'f6.kurzschluss',
   parallelbetrieb: 'f6.parallelbetrieb', mittelanzapfung: 'f6.trafoMitte', spartrafo: 'f6.spartrafo', energieuebertragung: 'f6.energieuebertragung',
   stromwandler: 'f6.messwandler', spannungswandler: 'f6.messwandler', 'drehtrafo-yy0': 'f6.drehstromtrafo', 'drehtrafo-dy5': 'f6.drehstromtrafo', trenntransformator: 'f6.trenntrafo', klingeltrafo: 'f6.trafo' });
 for (const b of beispiele) b.steckbrief = THEMA[b.id] ?? b.steckbrief;
@@ -422,6 +453,7 @@ const BIB = [
   ['kurzschluss', 'real', 2, ['Kurzschlussversuch', 'Kurzschlussspannung', 'u_k', 'Kupferverluste', 'Nennstrom']],
   ['real-last', 'real', 2, ['realer Transformator', 'Belastung', 'Spannungsfall', 'Wirkungsgrad', 'Ersatzschaltbild']],
   ['wirkungsgrad-teillast', 'real', 2, ['Wirkungsgrad', 'Teillast', 'halbe Last', 'Kupferverluste', 'Eisenverluste']],
+  ['wirkungsgrad-maximum', 'real', 3, ['Wirkungsgrad', 'Maximum', 'Kupferverluste gleich Eisenverluste', 'optimale Last', 'Teillast']],
   ['real-induktiv', 'real', 2, ['Spannungsänderung', 'induktive Last', 'Streuung', 'Spannungsfall', 'cos phi']],
   ['real-kapazitiv', 'real', 3, ['Spannungserhöhung', 'kapazitive Last', 'Spannung steigt', 'Streuinduktivität', 'Ferranti']],
   ['kurzschlussstrom', 'real', 3, ['Kurzschlussstrom', 'Dauerkurzschlussstrom', 'u_k', 'Kurzschluss bei Nennspannung']],
@@ -436,6 +468,7 @@ const BIB = [
   ['spannungswandler', 'uebertragung', 2, ['Spannungswandler', 'Messwandler', 'Mittelspannung', 'Spannungsmessung', '10 kV']],
   ['drehtrafo-yy0', 'drehstrom', 3, ['Drehstromtransformator', 'Stern-Stern', 'Yy0', 'Schaltgruppe', 'Kennzahl']],
   ['drehtrafo-dy5', 'drehstrom', 3, ['Drehstromtransformator', 'Dreieck-Stern', 'Dy5', 'Schaltgruppe', 'Phasenverschiebung 150°', 'Ortsnetztrafo']],
+  ['dy5-einphasig', 'drehstrom', 3, ['Dy5', 'einphasige Last', 'Schieflast', 'Außenleiterströme', 'Ortsnetztrafo']],
 ];
 { const nach = new Map(beispiele.map((b) => [b.id, b])), neu = BIB.map(([id, th, stufe, stichworte]) => Object.assign(nach.get(id), { thema: TH[th], stufe, stichworte }));
   if (neu.length !== beispiele.length) throw new Error('f6: Bibliotheksliste unvollständig');

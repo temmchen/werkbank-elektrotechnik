@@ -1,6 +1,6 @@
 // Router des Zugangs-Servers: CORS, Eingabegrößen, Begrenzer, Weitergabe an die Zugangs-Logik.
 // Ohne Cloudflare-Abhängigkeit, damit die Tests ihn unter Node mit einer nachgebildeten Ablage aufrufen können.
-// Vertrag der Pfade: docs/ZUGANG.md.
+// Vertrag der Pfade: docs/ZUGANG.md und docs/LIZENZEN.md.
 import { VERSION, ursprungErlaubt, zahl } from './hilfe.js';
 
 const MAX_KOERPER = 16 * 1024;
@@ -8,8 +8,14 @@ const MAX_KOERPER = 16 * 1024;
 /** Namen, die der Router an die Logik weiterreicht (alles andere wird verweigert). */
 export const AUFRUFE = new Set([
   'begrenzen', 'anfrage', 'status', 'zeichenPruefen', 'registrierenOptionen', 'registrieren',
-  'anmeldenOptionen', 'anmelden', 'abmelden', 'verwaltung',
+  'anmeldenOptionen', 'anmelden', 'abmelden', 'verwaltung', 'lizenzAnmelden', 'koppeln', 'lage', 'antragStellen',
+  'antragStatus',
 ]);
+
+/** Pfade, die auch ohne Origin-Kopf gehen (iPhone-App): durch Koppel-Code bzw. Bearer geschützt. */
+function ohneUrsprungErlaubt(pfad) {
+  return pfad === '/api/app/koppeln' || /^\/api\/verwaltung\/[a-z-]{3,30}$/.test(pfad);
+}
 
 class Abbruch extends Error {
   constructor(status, fehler) { super(fehler); this.status = status; this.fehler = fehler; }
@@ -94,8 +100,11 @@ async function verarbeite(request, env, zugang, ursprung, cors) {
 
   // Gesundheitsprüfung darf ohne Ursprung abgefragt werden (z. B. vom Terminal).
   if (request.method === 'GET' && pfad === '/api/status') return antwort(200, { ok: true, version: VERSION }, cors);
-  if (!cors) return antwort(403, { fehler: 'ursprung' }, null); // absichtlich ohne CORS-Köpfe
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsKoepfe(ursprung) });
+  // Ohne Origin-Kopf (kein Browser, z. B. die iPhone-App) nur Koppeln und Verwaltung; kommt ein Origin mit,
+  // gilt die Ursprungsliste wie bisher.
+  const ohneUrsprung = ursprung === null && ohneUrsprungErlaubt(pfad);
+  if (!cors && !ohneUrsprung) return antwort(403, { fehler: 'ursprung' }, null); // absichtlich ohne CORS-Köpfe
+  if (request.method === 'OPTIONS' && cors) return new Response(null, { status: 204, headers: corsKoepfe(ursprung) });
   if (request.method !== 'POST') throw new Abbruch(405, 'eingabe');
 
   // Die IP dient nur dem Begrenzer (Arbeitsspeicher, 1 Minute) und wird nie gespeichert.
@@ -130,6 +139,21 @@ async function verarbeite(request, env, zugang, ursprung, cors) {
     case '/api/passkey/anmelden':
       await begrenzen('passkey', 30, 'LIMIT_PASSKEY');
       return rufe('anmelden', { vorgang: k.vorgang, antwort: k.antwort, ursprung: webUrsprung(ursprung) });
+    case '/api/lizenz/anmelden':
+      await begrenzen('lizenz', 30, 'LIMIT_LIZENZ');
+      return rufe('lizenzAnmelden', { kennung: k.kennung, passwort: k.passwort });
+    case '/api/lage':
+      await begrenzen('pruefen', 1200, 'LIMIT_PRUEFEN');
+      return rufe('lage', {});
+    case '/api/antrag/stellen':
+      await begrenzen('antrag', 10, 'LIMIT_ANTRAG');
+      return rufe('antragStellen', { name: k.name, passwort: k.passwort, notiz: k.notiz });
+    case '/api/antrag/status':
+      await begrenzen('status', 1200, 'LIMIT_STATUS');
+      return rufe('antragStatus', { antrag: k.antrag, schluessel: k.schluessel });
+    case '/api/app/koppeln':
+      await begrenzen('koppeln', 10, 'LIMIT_KOPPELN');
+      return rufe('koppeln', { code: k.code, geraet: k.geraet });
     case '/api/abmelden':
       await begrenzen('verwaltung', 300, 'LIMIT_VERWALTUNG');
       return rufe('abmelden', { sitzung: bearer(request) });

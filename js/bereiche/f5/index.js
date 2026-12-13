@@ -21,6 +21,20 @@ const strang = (b, k, a, z, nr) => {
 // Strangzeichen: Rechteck senkrecht (R) bzw. gefüllt mit Zusatzbuchstabe
 const kasten = (x, y1, y2, art) => R(x - 7, y1, 14, y2 - y1, art === 'RL' ? 'fl' : '') + (art === 'RC' ? L(x - 7, y2 + 3, x + 7, y2 + 3) : '');
 const beschr = (x, y, t) => T(x, y, t, { gr: 10 });
+// Drehsinn aus drei Strangströmen (Zeiger) über die symmetrischen Komponenten, a = 1∠120°:
+// Mitsystem I_1 = (I_a + a·I_b + a²·I_c)/3, Gegensystem I_2 = (I_a + a²·I_b + a·I_c)/3.
+// Überwiegt I_1 → Rechtsdrehfeld (+1), überwiegt I_2 → Linksdrehfeld (−1), gleich groß (Wechselfeld) → 0.
+// drehsinn.verhaeltnis = I_2/I_1 (0 = kreisförmiges Drehfeld, 1 = reines Wechselfeld)
+function drehsinn(ia, ib, ic, grenze) {
+  drehsinn.verhaeltnis = 0;
+  if (!ia || !ib || !ic) return 0;
+  const c = -0.5, s = W3 / 2, rot = (z, k) => (k === 1 ? { re: c * z.re - s * z.im, im: s * z.re + c * z.im } : { re: c * z.re + s * z.im, im: -s * z.re + c * z.im });
+  const sum = (x, y, z) => Math.hypot(x.re + y.re + z.re, x.im + y.im + z.im) / 3;
+  const i1 = sum(ia, rot(ib, 1), rot(ic, 2)), i2 = sum(ia, rot(ib, 2), rot(ic, 1));
+  if (Math.max(i1, i2) < grenze) return 0;
+  drehsinn.verhaeltnis = Math.min(i1, i2) / Math.max(i1, i2);
+  return i1 > 1.2 * i2 ? 1 : i2 > 1.2 * i1 ? -1 : 0;
+}
 
 const bauteile = [
   { typ: 'f5.Quelle', kb: 'G', name: N('Drehstromquelle (Netz 230/400 V)', 'Source triphasée (réseau 230/400 V)'), gruppe: 'f5.quellen', quelle: true, bezugPin: 'N', steckbrief: 'f5.quelle',
@@ -66,10 +80,21 @@ const bauteile = [
       zu.forEach(([a, z], n) => { const m = k.intern(); el.push({ id: 'r' + (n + 1), art: 'R', a: k(a), b: m, R: e.R }, { id: 'x' + (n + 1), art: 'L', a: m, b: D ? k(z) : s, L: e.L }); });
       return el;
     },
-    takt(b, w, sim) { const r = sim.wert(b.id + '.r1'); return r && Math.abs(r.i) > 0.05 * this.ersatz(b.p).In ? 1 : 0; },
-    zeichne: (b) => L(-40, -60, -40, -40) + L(-40, -40, -21, -21) + L(0, -60, 0, -30) + L(40, -60, 40, -40) + L(40, -40, 21, -21)
-      + K(0, 0, 30) + T(0, -2, 'M', { gr: 16 }) + T(0, 16, '3~', { gr: 12 }) + beschr(-32, -46, 'U') + beschr(8, -46, 'V') + beschr(48, -46, 'W')
-      + T(0, 44, b.p?.schaltung === 'Y' ? 'Y' : 'Δ', { gr: 11 }) },
+    // Anzeige im Lauf: Klemmenspannung U–V und Strom im Strang 1 (Dreieck: Strang U–V; Stern: Strang U)
+    klemmen: { a: 'U', b: 'V', i: 'r1' },
+    // Taktspur: läuft (1) / steht (0); dazu b.z.richtung aus den symmetrischen Komponenten der Strangströme
+    takt(b, w, sim) {
+      const grenze = 0.05 * this.ersatz(b.p).In / W3, z = (n) => sim.zeiger(b.id + '.r' + n)?.i ?? null;
+      b.z.richtung = drehsinn(z(1), z(2), z(3), grenze); b.z.unsym = drehsinn.verhaeltnis;
+      return b.z.richtung ? 1 : 0;
+    },
+    anzeige: (b, sim, sp) => { const r = b.z?.richtung ?? 0, fr = sp === 'fr';
+      return r === 1 ? (fr ? 'tourne à droite' : 'läuft rechts') : r === -1 ? (fr ? 'tourne à gauche' : 'läuft links') : (fr ? 'pas de champ tournant' : 'kein Drehfeld'); },
+    zeichne: (b) => { const r = b.z?.richtung ?? 0, kl = r ? 'aktiv' : '';
+      const dreh = r === 1 ? P('M36 -14 A38 38 0 0 1 36 14', kl) + P('M36 14 l-5 -6 l7 -1 Z', 'fl ' + kl) : r === -1 ? P('M36 14 A38 38 0 0 0 36 -14', kl) + P('M36 -14 l-5 6 l7 1 Z', 'fl ' + kl) : '';
+      return L(-40, -60, -40, -40) + L(-40, -40, -21, -21) + L(0, -60, 0, -30) + L(40, -60, 40, -40) + L(40, -40, 21, -21)
+        + K(0, 0, 30) + T(0, -2, 'M', { gr: 16 }) + T(0, 16, '3~', { gr: 12 }) + beschr(-32, -46, 'U') + beschr(8, -46, 'V') + beschr(48, -46, 'W')
+        + T(0, 44, b.p?.schaltung === 'Y' ? 'Y' : 'Δ', { gr: 11 }) + dreh; } },
   { typ: 'f5.Schalter3', kb: 'Q', name: N('Dreipoliger Schalter', 'Interrupteur tripolaire'), gruppe: 'f5.schalter', steckbrief: 'f5.schalter3', bedien: 'schalter',
     pins: [{ id: 'e1', x: -40, y: -40 }, { id: 'a1', x: 40, y: -40 }, { id: 'e2', x: -40, y: 0 }, { id: 'a2', x: 40, y: 0 }, { id: 'e3', x: -40, y: 40 }, { id: 'a3', x: 40, y: 40 }],
     box: [-40, -56, 40, 50],
@@ -372,6 +397,83 @@ function NEU() {
   ];
 }
 
+// ------------------------------------------------------------------ Motoren am Einphasennetz
+// Steinmetzschaltung: Drehstrommotor 230/400 V an 230 V einphasig. Netz G1 (230 V, 50 Hz) links: L oben über P1 zur Klemme U,
+// N von unten um die Quelle herum zur Klemme V; Kondensator C1 unter dem Motor zwischen W und U (rechts) bzw. W und V (links).
+function steinmetz(titel, schaltung, an) {
+  const t = [B('g1', 'UW', 60, 300, 'G1', { U: 230, f: 50 }), B('p1', 'AM', 200, 200, 'P1'),
+    B('m1', 'f5.Motor', 400, 420, 'M1', { Pn: 1000, cos: 0.75, eta: 0.75, Un: 230, schaltung }), B('c1', 'C', 400, 540, 'C1', { C: 70e-6 })];
+  const d = [[[60, 260], [60, 200], [160, 200]], [[240, 200], [360, 200], [360, 360]],                  // L → P1 → U
+    [[60, 340], [60, 380], [20, 380], [20, 160], [400, 160], [400, 360]],                                // N → V
+    [[440, 360], [440, 320], [480, 320], [480, 540], [440, 540]]];                                       // W → C1 rechts
+  if (an === 'U') d.push([[360, 300], [320, 300], [320, 540], [360, 540]]);                              // C1 links an U
+  else d.push([[400, 300], [520, 300], [520, 580], [320, 580], [320, 540], [360, 540]]);                 // C1 links an V
+  return sch(titel, t, d);
+}
+// Kondensatormotor: Hauptwicklung R1 + L1, Hilfswicklung R2 + L2 mit Betriebskondensator C1, beide an 230 V
+function kondensatormotor() {
+  const t = [B('g1', 'UW', 60, 340, 'G1', { U: 230, f: 50 }), B('p1', 'AM', 200, 200, 'P1'),
+    V('r1', 'R', 280, 280, 'R1', { R: 20 }), V('l1', 'L', 280, 360, 'L1', { L: 0.095493 }),
+    V('r2', 'R', 440, 280, 'R2', { R: 40 }), V('l2', 'L', 440, 360, 'L2', { L: 0.127324 }), V('c1', 'C', 440, 440, 'C1', { C: 47.746e-6 })];
+  return sch('Kondensatormotor', t, [[[60, 300], [60, 200], [160, 200]], [[240, 200], [440, 200], [440, 240]], [[280, 200], [280, 240]],
+    [[60, 380], [60, 520], [440, 520], [440, 480]], [[280, 400], [280, 520]]]);
+}
+function EINPHASEN() {
+  const STZ = [{ name: 'G1', groesse: 'u' }, { name: 'C1', groesse: 'u' }, { name: 'C1', groesse: 'i' }, { name: 'P1', groesse: 'i' }];
+  return [
+  // Motor P_n = 1 kW, η = 0,75, cos φ = 0,75, Bemessung Δ 230 V: I_n = 1000/(0,75 · √3 · 230 · 0,75) = 4,463 A;
+  // Z_Str = 230 V/(4,463 A/√3) = 89,27 Ω, R = 66,95 Ω, X_L = 59,05 Ω. Faustformel C ≈ 70 µF/kW · 1 kW = 70 µF → X_C = 45,47 Ω.
+  // Knoten W (Y = 1/Z, U = 230 V an U–V): φ_W = U · (Y + jωC)/(2Y + jωC) = 169,3 + j127,3 V → 211,9 V
+  // I_UV = 230/89,27 = 2,576 A; I_VW = φ_W/Z = 2,373 A; I_WU = (230 − φ_W)/Z = 1,580 A; U_C = |230 − φ_W| = 141,0 V
+  // I_C = U_C/X_C = 3,101 A; Netzstrom I = |I_UV + I_C − I_WU| = 4,695 A.
+  // Symmetrische Komponenten der Strangströme: I_1 = 2,141 A, I_2 = 0,583 A → Rechtsdrehfeld (elliptisch)
+  { id: 'steinmetz-dreieck', titel: N('Steinmetzschaltung in Dreieck (Rechtslauf)', 'Montage Steinmetz en triangle (marche à droite)'),
+    text: N('Ein Drehstrommotor 230/400 V läuft am Einphasennetz 230 V: U an L, V an N, der Betriebskondensator C1 (Faustformel 70 µF je kW) verbindet W mit U. C1 verschiebt die Spannung an W so, dass ein – elliptisches – Drehfeld entsteht.',
+      'Un moteur triphasé 230/400 V fonctionne sur le réseau monophasé 230 V : U sur L, V sur N, le condensateur permanent C1 (règle pratique 70 µF par kW) relie W à U. C1 déphase la tension de W de sorte qu’un champ tournant – elliptique – apparaît.'),
+    frage: N('Wie kehrst du die Drehrichtung um, ohne L und N zu tauschen?', 'Comment inverser le sens de rotation sans permuter L et N ?'),
+    schaltung: steinmetz('Steinmetzschaltung Dreieck', 'D', 'U'),
+    oszi: [{ name: 'G1', groesse: 'u' }, { name: 'C1', groesse: 'u' }], zeiger: STZ,
+    soll: [{ name: 'P1', groesse: 'i', wert: 4.695 }, { name: 'C1', groesse: 'i', wert: 3.101 }, { name: 'C1', groesse: 'u', wert: 141.0 },
+      { name: 'M1', groesse: 'i', wert: 2.576 }, { name: 'M1', groesse: 'i', el: 'r2', wert: 2.373 }, { name: 'M1', groesse: 'z.richtung', wert: 1 }] },
+
+  // C1 jetzt zwischen W und V (N): φ_W = U · Y/(2Y + jωC) = 141,0 V; I_VW = 1,580 A, I_WU = 2,373 A (Stränge V–W und W–U getauscht)
+  // I_C = 141,0 V/45,47 Ω = 3,101 A; Netzstrom wieder 4,695 A; I_1 = 0,583 A, I_2 = 2,141 A → Linksdrehfeld
+  { id: 'steinmetz-linkslauf', titel: N('Steinmetzschaltung: Linkslauf durch Umklemmen des Kondensators', 'Montage Steinmetz : marche à gauche en déplaçant le condensateur'),
+    text: N('Derselbe Motor, aber C1 liegt jetzt zwischen W und V. Die Ströme in den Strängen V–W und W–U tauschen ihre Rollen, das Drehfeld läuft andersherum.',
+      'Le même moteur, mais C1 est maintenant raccordé entre W et V. Les courants des enroulements V–W et W–U échangent leurs rôles, le champ tourne en sens inverse.'),
+    frage: N('Warum ändert sich der Netzstrom beim Umklemmen nicht?', 'Pourquoi le courant de ligne ne change-t-il pas lorsqu’on déplace le condensateur ?'),
+    schaltung: steinmetz('Steinmetzschaltung Linkslauf', 'D', 'V'),
+    oszi: [{ name: 'G1', groesse: 'u' }, { name: 'C1', groesse: 'u' }], zeiger: STZ,
+    soll: [{ name: 'P1', groesse: 'i', wert: 4.695 }, { name: 'C1', groesse: 'u', wert: 141.0 }, { name: 'M1', groesse: 'i', el: 'r2', wert: 1.580 },
+      { name: 'M1', groesse: 'i', el: 'r3', wert: 2.373 }, { name: 'M1', groesse: 'z.richtung', wert: -1 }] },
+
+  // Stern (Motor 230/400 V in Y an 230 V): Knoten Sternpunkt s und W; C1 (W–U) liegt in Reihe mit Strang W.
+  // Lösung: I_U = 0,8053 A, I_V = 1,796 A (= Netzstrom, Rückweg nur über V), I_W = I_C = 1,052 A, U_C = 1,052 · 45,47 = 47,85 V
+  // P = (0,8053² + 1,796² + 1,052²) · 66,95 = 333,4 W statt 988,6 W in Dreieck (etwa ein Drittel); I_1 = 1,036 A, I_2 = 0,765 A
+  { id: 'steinmetz-stern', titel: N('Steinmetzschaltung in Stern', 'Montage Steinmetz en étoile'),
+    text: N('Hier ist derselbe Motor in Stern geschaltet. Jeder Strang bekommt viel weniger Spannung, der Kondensator liegt in Reihe mit dem Strang W; das Drehfeld ist schwach und stark elliptisch, die Leistung sinkt auf rund ein Drittel.',
+      'Le même moteur est ici couplé en étoile. Chaque enroulement reçoit beaucoup moins de tension, le condensateur est en série avec l’enroulement W ; le champ tournant est faible et très elliptique, la puissance tombe à environ un tiers.'),
+    frage: N('Warum ist für einen Motor 230/400 V am Einphasennetz die Dreieckschaltung die bessere Wahl?', 'Pourquoi le couplage triangle est-il le meilleur choix pour un moteur 230/400 V sur le réseau monophasé ?'),
+    schaltung: steinmetz('Steinmetzschaltung Stern', 'Y', 'U'),
+    oszi: [{ name: 'G1', groesse: 'u' }, { name: 'C1', groesse: 'u' }], zeiger: STZ,
+    soll: [{ name: 'P1', groesse: 'i', wert: 1.796 }, { name: 'C1', groesse: 'i', wert: 1.052 }, { name: 'C1', groesse: 'u', wert: 47.85 },
+      { name: 'M1', groesse: 'i', wert: 0.8053 }, { name: 'M1', groesse: 'z.richtung', wert: 1 }] },
+
+  // Hauptwicklung R1 = 20 Ω, X_L1 = 30 Ω (L1 = 95,49 mH): Z_H = 36,06 Ω∠56,31° → I_H = 230/36,06 = 6,379 A∠−56,31°
+  // Hilfswicklung R2 = 40 Ω, X_L2 = 40 Ω, C1 so, dass I_A um 90° vor I_H liegt: Winkel von Z_A = 56,31° − 90° = −33,69°
+  // → X_L2 − X_C = −40 · tan 33,69° = −26,67 Ω → X_C = 66,67 Ω → C1 = 1/(2·π·50·66,67) = 47,75 µF
+  // Z_A = √(40² + 26,67²) = 48,07 Ω → I_A = 4,784 A∠33,69°; U_C = 4,784 · 66,67 = 319,0 V (mehr als die Netzspannung)
+  // I = I_H + I_A = (3,539 − j5,308) + (3,981 + j2,654) = 7,519 − j2,654 A → 7,974 A, cos φ = 0,943
+  { id: 'kondensatormotor', titel: N('Kondensatormotor: Haupt- und Hilfswicklung', 'Moteur à condensateur : enroulement principal et auxiliaire'),
+    text: N('Ein Einphasen-Asynchronmotor hat eine Hauptwicklung (R1, L1) und eine räumlich versetzte Hilfswicklung (R2, L2) mit Betriebskondensator C1. C1 ist so gewählt, dass der Strom der Hilfswicklung dem der Hauptwicklung um 90° vorauseilt: Zusammen entsteht ein Drehfeld.',
+      'Un moteur asynchrone monophasé possède un enroulement principal (R1, L1) et un enroulement auxiliaire décalé dans l’espace (R2, L2) avec un condensateur permanent C1. C1 est choisi pour que le courant auxiliaire soit en avance de 90° sur le courant principal : ensemble, ils créent un champ tournant.'),
+    frage: N('Warum liegt am Kondensator eine höhere Spannung als die Netzspannung?', 'Pourquoi la tension aux bornes du condensateur est-elle supérieure à celle du réseau ?'),
+    schaltung: kondensatormotor(),
+    oszi: [{ name: 'R1', groesse: 'i' }, { name: 'R2', groesse: 'i' }], zeiger: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'i' }, { name: 'R2', groesse: 'i' }, { name: 'P1', groesse: 'i' }],
+    soll: [{ name: 'R1', groesse: 'i', wert: 6.379 }, { name: 'R2', groesse: 'i', wert: 4.784 }, { name: 'P1', groesse: 'i', wert: 7.974 }, { name: 'C1', groesse: 'u', wert: 319.0 }] },
+  ];
+}
+
 const beispiele = [
   // U_Str = 230 V, R = 100 Ω: I_Str = I_L = 230/100 = 2,30 A; U_31 = √3·230 = 398,4 V;
   // P = 3·U_Str·I_Str = 3·230·2,30 = 1587 W (je Strang 529 W); I_N = I_1 + I_2 + I_3 = 0 (symmetrisch)
@@ -517,6 +619,7 @@ const beispiele = [
       [[320, 380], [320, 420]], [[440, 380], [440, 420]], [[560, 380], [560, 420]], [[320, 500], [640, 500], [640, 260]]]),
     soll: [{ name: 'R1', groesse: 'p', wert: 529 }, { name: 'R2', groesse: 'p', wert: 1058 }, { name: 'R3', groesse: 'p', wert: 264.5 }] },
   ...NEU(),
+  ...EINPHASEN(),
 ];
 
 // ------------------------------------------------------------------ Steckbriefe (de)
@@ -563,6 +666,18 @@ const steckbriefe = {
   'f5.leistungsmessung': { de: { titel: 'Leistungsmessung im Drehstromnetz', was: 'Wattmeter mit Strompfad im Außenleiter und Spannungspfad gegen N oder gegen einen anderen Außenleiter.',
     formel: 'Drei Wattmeter: P = P1 + P2 + P3; symmetrisch: P = 3 · P1; Aron: P = P1 + P2', verhalten: 'In der Aron-Schaltung zeigt ein Wattmeter bei cos φ < 0,5 einen negativen Wert an.',
     einsatz: 'Drei Wattmeter bei Netzen mit N, Aron-Schaltung bei Netzen ohne N.', fehler: 'Die Aron-Schaltung in einem Netz mit belastetem Neutralleiter verwenden.' } },
+  'f5.steinmetz': { de: { titel: 'Steinmetzschaltung', was: 'Drehstrommotor am Einphasennetz: zwei Klemmen an L und N, die dritte über einen Betriebskondensator an eine der beiden.',
+    formel: 'Faustformel bei 230 V: C ≈ 70 µF je kW Motorleistung; Leistung in Dreieck etwa 70 … 80 % von P_n', verhalten: 'Der Kondensator verschiebt die Spannung der dritten Klemme, es entsteht ein elliptisches Drehfeld; Umklemmen des Kondensators auf die andere Netzklemme kehrt die Drehrichtung um.',
+    einsatz: 'Kleine Drehstrommotoren bis etwa 2 kW an Hausanschlüssen ohne Drehstrom: Pumpen, Werkstattmaschinen.', fehler: 'Einen Motor 400/690 V in Dreieck an 230 V betreiben oder den Kondensator zu groß wählen: Der Strang mit dem Kondensator wird überlastet.' },
+    fr: { titel: 'Montage Steinmetz', was: 'Moteur triphasé sur le réseau monophasé : deux bornes sur L et N, la troisième reliée à l’une d’elles par un condensateur permanent.',
+    formel: 'Règle pratique sous 230 V : C ≈ 70 µF par kW de puissance du moteur ; puissance en triangle environ 70 … 80 % de P_n', verhalten: 'Le condensateur déphase la tension de la troisième borne, un champ tournant elliptique apparaît ; déplacer le condensateur sur l’autre borne du réseau inverse le sens de rotation.',
+    einsatz: 'Petits moteurs triphasés jusqu’à environ 2 kW sur des raccordements sans triphasé : pompes, machines d’atelier.', fehler: 'Utiliser un moteur 400/690 V en triangle sous 230 V ou choisir un condensateur trop grand : l’enroulement associé au condensateur est surchargé.' } },
+  'f5.kondensatormotor': { de: { titel: 'Kondensatormotor', was: 'Einphasen-Asynchronmotor mit Haupt- und Hilfswicklung; ein Kondensator in Reihe mit der Hilfswicklung verschiebt deren Strom.',
+    formel: 'Drehfeld, wenn φ_A − φ_H ≈ 90°: tan φ_Z,A = −1/tan φ_Z,H; X_C = X_{L,A} + R_A/tan φ_Z,H', verhalten: 'Die beiden räumlich um 90° versetzten Wicklungen mit um 90° verschobenen Strömen erzeugen ein Drehfeld; am Kondensator liegt oft mehr als die Netzspannung.',
+    einsatz: 'Waschmaschinen, Pumpen, Lüfter, Kompressoren im Haushalt.', fehler: 'Einen Kondensator mit zu kleiner Spannungsfestigkeit einsetzen; ohne Kondensator läuft der Motor nicht von selbst an.' },
+    fr: { titel: 'Moteur à condensateur', was: 'Moteur asynchrone monophasé à enroulement principal et auxiliaire ; un condensateur en série avec l’enroulement auxiliaire déphase son courant.',
+    formel: 'Champ tournant si φ_A − φ_H ≈ 90° : tan φ_Z,A = −1/tan φ_Z,H ; X_C = X_{L,A} + R_A/tan φ_Z,H', verhalten: 'Les deux enroulements décalés de 90° dans l’espace, parcourus par des courants déphasés de 90°, créent un champ tournant ; la tension du condensateur dépasse souvent celle du réseau.',
+    einsatz: 'Lave-linge, pompes, ventilateurs, compresseurs domestiques.', fehler: 'Utiliser un condensateur à tension assignée trop faible ; sans condensateur, le moteur ne démarre pas seul.' } },
   'f5.spannungsfall': { de: { titel: 'Spannungsfall auf Drehstromleitungen', was: 'Der Widerstand der Zuleitung verringert die Spannung an der Last und verursacht Verluste.',
     formel: 'symmetrisch: ΔU_Str = I · R_L; P_V = 3 · I² · R_L', verhalten: 'Doppelter Strom bedeutet vierfache Leitungsverluste.',
     einsatz: 'Bemessen von Leitungsquerschnitten, Begründung für hohe Übertragungsspannungen.', fehler: 'Den Spannungsfall des N-Leiters bei symmetrischer Last mitrechnen: Er führt keinen Strom.' } },
@@ -577,11 +692,13 @@ Object.assign(THEMA, { 'netz-strangspannungen': 'f5.quelle', 'netz-leiterspannun
   'dreieck-gemischt': 'f5.dreieckschaltung', 'zwei-lasten-parallel': 'f5.dreieckschaltung', 'strangbruch-stern-n': 'f5.strangbruch', 'strangbruch-dreieck': 'f5.strangbruch',
   'n-bruch-einphasen': 'f5.neutralleiter', 'einphasen-ln-ll': 'f5.einphasen', 'heizung-stufen': 'f5.einphasen', 'motor-kompensation-dreieck': 'f5.kompensation',
   'motor-kompensation-stern': 'f5.kompensation', 'leistung-1wm': 'f5.leistungsmessung', 'leistung-3wm': 'f5.leistungsmessung', 'leistung-aron': 'f5.leistungsmessung', leitungswiderstand: 'f5.spannungsfall' });
+Object.assign(THEMA, { 'steinmetz-dreieck': 'f5.steinmetz', 'steinmetz-linkslauf': 'f5.steinmetz', 'steinmetz-stern': 'f5.steinmetz', kondensatormotor: 'f5.kondensatormotor' });
 for (const b of beispiele) b.steckbrief = THEMA[b.id] ?? b.steckbrief;
 
 // ------------------------------------------------------------------ Bibliothek: Thema, Stufe, Stichworte; Reihenfolge
 const TH = { netz: N('Drehstromnetz und Drehfeld', 'Réseau triphasé et champ tournant'), stern: N('Sternschaltung', 'Couplage étoile'), dreieck: N('Dreieckschaltung', 'Couplage triangle'),
-  fehler: N('Fehler im Drehstromnetz', 'Défauts dans le réseau triphasé'), verbraucher: N('Verbraucher und Motoren', 'Récepteurs et moteurs'), leistung: N('Leistung und Messung', 'Puissance et mesure') };
+  fehler: N('Fehler im Drehstromnetz', 'Défauts dans le réseau triphasé'), verbraucher: N('Verbraucher und Motoren', 'Récepteurs et moteurs'),
+  einphasen: N('Motoren am Einphasennetz', 'Moteurs sur réseau monophasé'), leistung: N('Leistung und Messung', 'Puissance et mesure') };
 const BIB = [
   ['netz-strangspannungen', 'netz', 1, ['Strangspannung', 'Außenleiter', 'Phase', 'Neutralleiter', '230 V', 'drei Sinuskurven', 'Oszilloskop', 'Drehstromnetz']],
   ['netz-leiterspannungen', 'netz', 1, ['Leiterspannung', 'verkettete Spannung', 'Wurzel 3', '√3', '400 V', 'Zeigerbild', 'Phase gegen Phase']],
@@ -612,6 +729,10 @@ const BIB = [
   ['motor-stern', 'verbraucher', 2, ['Drehstrommotor', 'Stern', 'Stern-Dreieck-Anlauf', 'Anlaufstrom', 'Verhältnis 1:3']],
   ['motor-kompensation-dreieck', 'verbraucher', 3, ['Kompensation', 'Blindstromkompensation', 'Kondensatorbatterie', 'cos phi verbessern', 'Leistungsfaktor', 'Dreieck']],
   ['motor-kompensation-stern', 'verbraucher', 3, ['Kompensation', 'Kondensatoren in Stern', 'dreifache Kapazität', 'Leistungsfaktor', 'Blindleistung']],
+  ['steinmetz-dreieck', 'einphasen', 2, ['Steinmetzschaltung', 'Steinmetz', 'Drehstrommotor an 230 V', 'Einphasennetz', 'Betriebskondensator', '70 µF je kW', 'Faustformel', 'Dreieck', 'Rechtslauf']],
+  ['steinmetz-linkslauf', 'einphasen', 2, ['Steinmetzschaltung', 'Linkslauf', 'Drehrichtungsumkehr', 'Kondensator umklemmen', 'Rechts-Links-Lauf', 'Einphasennetz']],
+  ['steinmetz-stern', 'einphasen', 3, ['Steinmetzschaltung', 'Stern', 'Einphasennetz', 'Betriebskondensator', 'elliptisches Drehfeld', 'geringe Leistung']],
+  ['kondensatormotor', 'einphasen', 2, ['Kondensatormotor', 'Einphasenmotor', 'Hauptwicklung', 'Hilfswicklung', 'Betriebskondensator', '90 Grad', 'Drehfeld', 'Waschmaschine']],
   ['leistung-1wm', 'leistung', 2, ['Wattmeter', 'Leistungsmessung', 'symmetrische Last', 'mal drei', 'Wirkleistung']],
   ['leistung-3wm', 'leistung', 2, ['Wattmeter', 'Drei-Wattmeter-Methode', 'Leistungsmessung', 'unsymmetrisch', 'Wirkleistung']],
   ['leitungswiderstand', 'leistung', 2, ['Spannungsfall', 'Leitungswiderstand', 'Leitungsverluste', 'Querschnitt', 'Zuleitung']],

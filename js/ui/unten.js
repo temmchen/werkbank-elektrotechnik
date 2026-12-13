@@ -1,4 +1,4 @@
-// Untere Leiste (einklappbar, Höhe ziehbar): Oszilloskop | Zeigerdiagramm | Taktplan | Sprungantwort.
+// Untere Leiste (einklappbar, Höhe ziehbar): Oszilloskop | Zeigerdiagramm | Taktplan | Sprungantwort | Bode-Diagramm | Ortskurve.
 // Mehrere Ansichten zugleich möglich (Oszilloskop und Zeiger nebeneinander).
 import { Z, an, setzeEinst, melde } from './zustand.js';
 import { t } from './texte.js';
@@ -7,8 +7,10 @@ import { baueOszi } from './oszi.js';
 import { baueZeiger } from './zeigerbild.js';
 import { baueTaktplan } from './taktplan.js';
 import { baueSprung } from './sprung.js';
+import { baueBode } from './bode.js';
+import { baueOrtskurve } from './ortskurve.js';
 
-const ANSICHTEN = [['oszi', 'oszi'], ['zeiger', 'zeigerdiagramm'], ['takt', 'taktplan'], ['sprung', 'sprung']];
+export const ANSICHTEN = [['oszi', 'oszi'], ['zeiger', 'zeigerdiagramm'], ['takt', 'taktplan'], ['sprung', 'sprung'], ['bode', 'bode'], ['ortskurve', 'ortskurve']];
 
 export function baueUnten(wurzel) {
   wurzel.innerHTML = `<div class="griff" role="separator" aria-orientation="horizontal" tabindex="0"></div>
@@ -19,6 +21,8 @@ export function baueUnten(wurzel) {
   baueZeiger(wurzel.querySelector('[data-flaeche="zeiger"]'));
   baueTaktplan(wurzel.querySelector('[data-flaeche="takt"]'));
   baueSprung(wurzel.querySelector('[data-flaeche="sprung"]'));
+  baueBode(wurzel.querySelector('[data-flaeche="bode"]'));
+  baueOrtskurve(wurzel.querySelector('[data-flaeche="ortskurve"]'));
   wurzel.querySelectorAll('[data-ansicht]').forEach((k) => k.addEventListener('click', () => {
     const id = k.dataset.ansicht, a = new Set(Z.einst.ansichten);
     if (a.has(id) && a.size > 1) a.delete(id); else a.add(id);

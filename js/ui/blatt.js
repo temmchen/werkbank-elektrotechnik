@@ -12,16 +12,17 @@ import { plane, PT, EINHEIT_MM, seitenGroesse } from './seite.js';
 import { schuetze } from './formel.js';
 import { t, nam, aktuelleSprache } from './texte.js';
 
-export const DIAGRAMME = ['oszi', 'zeiger', 'takt', 'sprung'];
-const DIAGRAMM_TITEL = { oszi: 'oszi', zeiger: 'zeigerdiagramm', takt: 'taktplan', sprung: 'sprung' };
+export const DIAGRAMME = ['oszi', 'zeiger', 'takt', 'sprung', 'bode', 'ortskurve'];
+const DIAGRAMM_TITEL = { oszi: 'oszi', zeiger: 'zeigerdiagramm', takt: 'taktplan', sprung: 'sprung', bode: 'bode', ortskurve: 'ortskurve' };
 // mm je Diagramm-Pixel: höchstens 0,25 (12 px Schrift ≈ 8,5 pt); schmale Felder bekommen mehr Pixel, damit Achsen
 // und Beschriftungen der Diagramme Platz haben (Zeigerdiagramm braucht wegen der Beschriftungen am meisten)
-export const diagrammPxMm = (id, b) => Math.min(0.25, b / (id === 'zeiger' ? 600 : 500));
+// Bode-Diagramm und Ortskurve tragen im Export rechts die Kennwerte und brauchen darum ebenfalls mehr Pixel
+export const diagrammPxMm = (id, b) => Math.min(0.25, b / (id === 'zeiger' || id === 'bode' || id === 'ortskurve' ? 600 : 500));
 const GR_KLEIN = 8 / PT, GR_TAB = 7.5 / PT;  // Schriftgrößen in mm
 
 export const EXPORT_VORGABE = {
   format: 'pdf', papier: 'A4', lage: 'hoch', titel: true, schriftfeld: true, tabelle: true, oszi: true, zeiger: true, takt: true,
-  sprung: true, steckbrief: false, sw: false, kraeftig: false, raster: false, werte: true, lauf: true, zugeschnitten: false,
+  sprung: true, bode: true, ortskurve: true, steckbrief: false, sw: false, kraeftig: false, raster: false, werte: true, lauf: true, zugeschnitten: false,
   sfName: '', sfKlasse: '', sfDatum: '', sfTitel: '',
 };
 
@@ -57,7 +58,9 @@ export function zusaetze(quelle, opt) {
     const spalten = tab.spalten.flat();
     ex.push({ id: 'tabelle', breit: spalten.length > 4, hoehe: () => 5 + (tab.zeilen.length + 1) * 4.2 + (tab.hinweis ? 4.5 : 0) });
   }
-  for (const d of DIAGRAMME) if (opt[d] && quelle.diagramme?.includes(d)) ex.push({ id: d, hoehe: (b) => Math.max(38, Math.min(80, b * 0.56)) });
+  // Bode-Diagramm (zwei Felder übereinander) etwas höher, Ortskurve fast quadratisch
+  const hoch = { bode: [55, 105, 0.7], ortskurve: [50, 100, 0.66] };
+  for (const d of DIAGRAMME) if (opt[d] && quelle.diagramme?.includes(d)) { const [lo, hi, k] = hoch[d] ?? [38, 80, 0.56]; ex.push({ id: d, hoehe: (b) => Math.max(lo, Math.min(hi, b * k)) }); }
   const sb = quelle.steckbrief && steckbriefe[quelle.steckbrief];
   if (opt.steckbrief && sb) ex.push({ id: 'steckbrief', hoehe: (b) => steckbriefSatz(quelle.steckbrief, b).h });
   return ex;

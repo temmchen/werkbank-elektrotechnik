@@ -7,6 +7,10 @@
 //     bestätigtes Zeichen bis zu seinem Ablauf weiter.
 //   - Sonst: Mit ?einladung=<code> fragt die Maske nur einen Anzeigenamen, sendet die Anfrage und wartet auf die
 //     Freigabe (regelmäßiges Nachfragen). Lehrkraft: Anmeldung mit Passkey.
+//   - Zugang mit Passwort (docs/LIZENZEN.md): Anmeldename + Passwort → Zeichen wie bei Gästen. ?zugang=<name> füllt
+//     den Anmeldenamen vor; das Passwort steht nie in der Adresse.
+//   - Zugang beantragen (nur wenn /api/lage es meldet): Name + Passwort → wartet auf Freigabe (Nachfragen alle 4 s),
+//     danach frei; der Antrag steht wie die Gastanfrage im Speicher des Browsers.
 import { NetzFehler, ladeKonfig, rufe } from './api.js';
 import { entfernen, geraeteKennung, lesen, schreiben } from './ablage.js';
 import { passkeyAnmelden, passkeysMoeglich } from './passkey.js';
@@ -14,13 +18,25 @@ import { spracheWechseln, t } from './texte.js';
 
 const ZEICHEN = 'zeichen';
 const ANFRAGE = 'anfrage';
+const ANTRAG = 'antrag';
 const CODE_FORM = /^[A-Za-z0-9_-]{22,64}$/;
+const ANMELDENAME_FORM = /^[A-Za-z0-9.-]{3,24}$/;
 const NACHFRAGEN_MS = 4000;
 
 // ------------------------------------------------------------------ Entscheidung ohne Oberfläche (getestet)
 
 function zeichenSpeichern(umg, d) {
-  schreiben(ZEICHEN, { server: umg.server, zeichen: d.zeichen, bis: d.bis, name: d.name || '', art: d.art || 'gast', bestaetigt: umg.uhr() });
+  const z = { server: umg.server, zeichen: d.zeichen, bis: d.bis, name: d.name || '', art: d.art || 'gast', bestaetigt: umg.uhr() };
+  if (d.quelle === 'zugang') { z.quelle = 'zugang'; z.kennung = d.kennung || ''; } // Anmeldename ist kein Geheimnis
+  schreiben(ZEICHEN, z);
+}
+
+/** Anmeldename aus ?zugang=… (klein geschrieben) oder null. */
+export function zugangAusUrl(url) {
+  try {
+    const k = new URL(url).searchParams.get('zugang');
+    return k && ANMELDENAME_FORM.test(k) ? k.toLowerCase() : null;
+  } catch { return null; }
 }
 
 /** Code aus ?einladung=… (oder null). */
@@ -39,6 +55,7 @@ export async function entscheide(umg) {
   const jetzt = umg.uhr();
   const z = lesen(ZEICHEN);
   let grund = null;
+  let zugangVorher = null; // Anmeldename eines eben ungültig gewordenen Zugangs
   if (z && z.server === umg.server && typeof z.zeichen === 'string') {
     const offlineFrei = () => (z.bestaetigt && z.bis > jetzt
       ? { frei: true, name: z.name || '', art: z.art, offline: true } : { maske: { zustand: 'offline' } });
@@ -50,18 +67,33 @@ export async function entscheide(umg) {
       throw e;
     }
     if (r.status === 200 && r.daten.gueltig === true) {
-      zeichenSpeichern(umg, r.daten);
+      zeichenSpeichern(umg, { ...r.daten, quelle: z.quelle, kennung: z.kennung });
       return { frei: true, name: r.daten.name || '', art: r.daten.art };
     }
     if (r.status === 200 && r.daten.gueltig === false) {
       entfernen(ZEICHEN);
       grund = r.daten.grund === 'abgelaufen' ? 'abgelaufen' : 'widerrufen';
+      if (z.quelle === 'zugang') {
+        grund = `zugang_${grund}`;
+        zugangVorher = typeof z.kennung === 'string' ? z.kennung : '';
+      }
     } else {
       return offlineFrei(); // Server gestört (5xx, 429): wie ohne Netz
     }
   }
 
   const code = einladungAusUrl(umg.url);
+  const antrag = lesen(ANTRAG);
+  if (antrag && antrag.server === umg.server && !code) {
+    let n;
+    try { n = await antragNachfragen(umg); } catch { return { maske: { zustand: 'offline' } }; }
+    if (n.zustand === 'frei') return { frei: true, name: n.name || '', art: n.art };
+    if (n.zustand === 'beantragt') return { maske: { zustand: 'antrag_wartet', kennung: n.kennung, name: n.name, grund: null } };
+    if (n.zustand === 'gesperrt' || n.zustand === 'abgelaufen') {
+      return { maske: { zustand: 'zugang', kennung: n.kennung || '', grund: `zugang_${n.zustand}` } };
+    }
+    if (n.zustand === 'abgelehnt') grund = 'antrag_abgelehnt';
+  }
   const offen = lesen(ANFRAGE);
   const passendeAnfrage = offen && offen.server === umg.server && (!code || offen.code === code);
   if (passendeAnfrage) {
@@ -73,7 +105,93 @@ export async function entscheide(umg) {
     grund = n.fehler || grund;
   }
   if (code) return { maske: { zustand: 'name', code, grund } };
+  const kennung = zugangAusUrl(umg.url) ?? zugangVorher;
+  if (kennung !== null) return { maske: { zustand: 'zugang', kennung, grund } };
   return { maske: { zustand: 'start', grund } };
+}
+
+/** Fehlerkennungen des Dienstes → Texte der Zugangs-Anmeldung. */
+const ZUGANG_FEHLER = {
+  anmeldung: 'zugang_anmeldung', gesperrt: 'zugang_gesperrt', abgelaufen: 'zugang_abgelaufen',
+  zu_viele: 'zugang_zu_viele', eingabe: 'zugang_eingabe', wartet: 'zugang_wartet',
+};
+
+// ------------------------------------------------------------------ Zugang beantragen (getestet)
+
+/** Ob der Dienst Anträge annimmt (/api/lage). Bei Fehlern oder ohne Netz: nein. */
+export async function lageLaden(umg) {
+  try {
+    const r = await rufe(umg.holen, umg.server, '/api/lage', {}, { zeitMs: 5000 });
+    return r.status === 200 && r.daten.antraege === true;
+  } catch { return false; }
+}
+
+const ANTRAG_FEHLER = {
+  aus: 'antrag_aus', voll: 'antrag_voll', name: 'antrag_name', passwort: 'antrag_passwort', notiz: 'antrag_notiz',
+  zu_viele: 'zu_viele', nicht_eingerichtet: 'nicht_eingerichtet',
+};
+
+/**
+ * Stellt einen Antrag. Liefert { zustand: 'beantragt', kennung, name } oder { fehler } (Textschlüssel).
+ * Wirft NetzFehler ohne Netz. Gespeichert werden nur Antrag, Abholschlüssel, Anmeldename und Name, nie das Passwort.
+ */
+export async function antragStellen(umg, name, passwort, notiz = '') {
+  const body = { name, passwort };
+  if (typeof notiz === 'string' && notiz.trim()) body.notiz = notiz.trim();
+  const r = await rufe(umg.holen, umg.server, '/api/antrag/stellen', body);
+  const d = r.daten;
+  if (r.status !== 200 || typeof d.antrag !== 'string' || typeof d.schluessel !== 'string') {
+    return { fehler: ANTRAG_FEHLER[d.fehler] || 'fehler' };
+  }
+  schreiben(ANTRAG, { server: umg.server, antrag: d.antrag, schluessel: d.schluessel, kennung: d.kennung, name: d.name });
+  return { zustand: 'beantragt', kennung: d.kennung, name: d.name };
+}
+
+/**
+ * Fragt einmal nach, ob der Antrag freigegeben ist. Liefert { zustand: 'frei', name, art } |
+ * { zustand: 'beantragt', kennung, name, fehler? } | { zustand: 'abgelehnt' | 'gesperrt' | 'abgelaufen', kennung? }.
+ * Wirft NetzFehler ohne Netz.
+ */
+export async function antragNachfragen(umg) {
+  const a = lesen(ANTRAG);
+  if (!a || a.server !== umg.server) return { zustand: 'abgelehnt' };
+  const r = await rufe(umg.holen, umg.server, '/api/antrag/status', { antrag: a.antrag, schluessel: a.schluessel });
+  const d = r.daten;
+  if (r.status === 200) {
+    if (d.zustand === 'aktiv' && typeof d.zeichen === 'string') {
+      zeichenSpeichern(umg, { ...d, quelle: 'zugang', kennung: d.kennung || a.kennung });
+      entfernen(ANTRAG);
+      return { zustand: 'frei', name: d.name || '', art: d.art };
+    }
+    if (d.zustand === 'beantragt') return { zustand: 'beantragt', kennung: d.kennung || a.kennung, name: d.name || a.name };
+    entfernen(ANTRAG);
+    if (d.zustand === 'gesperrt' || d.zustand === 'abgelaufen') return { zustand: d.zustand, kennung: d.kennung || a.kennung };
+    return { zustand: 'abgelehnt' };
+  }
+  if (r.status === 404 || r.status === 400) { entfernen(ANTRAG); return { zustand: 'abgelehnt' }; }
+  return { zustand: 'beantragt', kennung: a.kennung, name: a.name, fehler: d.fehler }; // vorübergehend (z. B. 429)
+}
+
+/** Antrag auf diesem Gerät vergessen (beim Dienst bleibt er, bis die Lehrkraft entscheidet oder er verfällt). */
+export function antragVerwerfen() { entfernen(ANTRAG); }
+
+/**
+ * Anmeldung mit Anmeldename und Passwort. Liefert { ok: true, name } oder { fehler } (Textschlüssel aus texte.js).
+ * Wirft NetzFehler ohne Netz. Das Passwort wird nirgends gespeichert.
+ */
+export async function zugangAnmelden(umg, kennung, passwort) {
+  const k = typeof kennung === 'string' ? kennung.trim() : '';
+  if (!k || typeof passwort !== 'string' || !passwort.trim() || k.length > 100 || passwort.length > 200) {
+    return { fehler: 'zugang_eingabe' };
+  }
+  const r = await rufe(umg.holen, umg.server, '/api/lizenz/anmelden', { kennung: k, passwort });
+  if (r.status === 200 && typeof r.daten.zeichen === 'string') {
+    zeichenSpeichern(umg, { ...r.daten, quelle: 'zugang', kennung: k.toLowerCase() });
+    entfernen(ANFRAGE);
+    return { ok: true, name: r.daten.name || '' };
+  }
+  const f = r.daten.fehler;
+  return { fehler: ZUGANG_FEHLER[f] || (f === 'nicht_eingerichtet' ? f : 'fehler') };
 }
 
 /** Sendet die Anfrage eines Gasts. Liefert { zustand, fehler?, name? }. Wirft NetzFehler ohne Netz. */
@@ -152,8 +270,9 @@ export async function pruefeZugang(opt = {}) {
 function einladungAusAdresseEntfernen() {
   try {
     const u = new URL(globalThis.location.href);
-    if (!u.searchParams.has('einladung')) return;
+    if (!u.searchParams.has('einladung') && !u.searchParams.has('zugang')) return;
     u.searchParams.delete('einladung');
+    u.searchParams.delete('zugang');
     globalThis.history.replaceState(globalThis.history.state, '', u.pathname + u.search + u.hash);
   } catch { /* ohne Browser nichts zu tun */ }
 }
@@ -178,8 +297,9 @@ input:focus { outline: none; border-color: #1f6feb; }
 button { font: inherit; font-weight: 600; border-radius: 10px; padding: 12px 16px; border: 0; cursor: pointer; }
 .haupt { background: #1f6feb; color: #fff; width: 100%; margin-top: 12px; font-size: 17px; }
 .haupt:disabled { background: #8fb1ea; }
-.neben { background: none; color: #1f6feb; padding: 10px 0; margin-top: 10px; text-decoration: underline; }
+.neben { display: block; background: none; color: #1f6feb; padding: 8px 0; margin-top: 6px; text-decoration: underline; text-align: left; }
 .sprache { position: absolute; top: 16px; right: 16px; background: #eef2f6; color: #0f2236; padding: 6px 10px; font-size: 14px; }
+.kennung { font-weight: 700; font-size: 18px; color: #0f2236; overflow-wrap: anywhere; }
 .kreisel { width: 36px; height: 36px; border: 4px solid #d6e2f0; border-top-color: #1f6feb; border-radius: 50%;
   animation: drehen 1s linear infinite; margin: 8px auto 16px; }
 @keyframes drehen { to { transform: rotate(360deg); } }
@@ -204,6 +324,11 @@ function zeigeMaske(umg, start) {
     let zustand = { ...start };
     let uhr = null;
     let beschaeftigt = false;
+    let antraegeAn = false; // „Zugang beantragen“ nur, wenn der Dienst es meldet
+    lageLaden(umg).then((an) => {
+      antraegeAn = an;
+      if (an && ['start', 'abgelehnt', 'gesperrt'].includes(zustand.zustand)) zeichne();
+    });
 
     const el = (tag, eig = {}, ...kinder) => {
       const e = document.createElement(tag);
@@ -240,7 +365,27 @@ function zeigeMaske(umg, start) {
       }
       uhr = setTimeout(nachfragenSchleife, NACHFRAGEN_MS);
     }
-    function sichtbar() { if (document.visibilityState === 'visible' && zustand.zustand === 'wartet') nachfragenSchleife(); }
+    async function antragSchleife() {
+      stopp();
+      if (zustand.zustand !== 'antrag_wartet') return;
+      try {
+        const n = await antragNachfragen(umg);
+        if (n.zustand === 'frei') return frei(n.name);
+        if (n.zustand === 'beantragt') {
+          if (zustand.netz === false || zustand.grund !== (n.fehler || null)) setze({ ...zustand, netz: true, grund: n.fehler || null });
+        } else if (n.zustand === 'gesperrt' || n.zustand === 'abgelaufen') {
+          return setze({ zustand: 'zugang', kennung: n.kennung || '', grund: `zugang_${n.zustand}` });
+        } else return setze({ zustand: 'start', grund: 'antrag_abgelehnt' });
+      } catch {
+        if (zustand.netz !== false) setze({ ...zustand, netz: false });
+      }
+      uhr = setTimeout(antragSchleife, NACHFRAGEN_MS);
+    }
+    function sichtbar() {
+      if (document.visibilityState !== 'visible') return;
+      if (zustand.zustand === 'wartet') nachfragenSchleife();
+      if (zustand.zustand === 'antrag_wartet') antragSchleife();
+    }
     document.addEventListener('visibilitychange', sichtbar);
 
     async function lehrer(knopf, fehlerZeile) {
@@ -261,6 +406,7 @@ function zeigeMaske(umg, start) {
 
     function zeichne() {
       flaeche.replaceChildren();
+      for (const kind of [...wirt.children]) kind.remove(); // Anmeldeformular (Licht-DOM, siehe zugangFormular)
       const karte = el('div', { class: 'karte' });
       karte.append(
         el('button', { class: 'sprache', type: 'button', text: t('sprache'), onclick: () => { spracheWechseln(); zeichne(); } }),
@@ -273,6 +419,51 @@ function zeigeMaske(umg, start) {
         k.addEventListener('click', () => lehrer(k, fehlerZeile));
         return [k];
       };
+      const zugangKnopf = () => [el('button', {
+        class: 'neben', type: 'button', text: t('zugangKnopf'),
+        onclick: () => setze({ zustand: 'zugang', kennung: '', zurueck: { ...zustand, grund: null } }),
+      })];
+      const antragKnopf = () => (antraegeAn ? [el('button', {
+        class: 'neben', type: 'button', text: t('antragKnopf'),
+        onclick: () => setze({ zustand: 'antrag', zurueck: { ...zustand, grund: null } }),
+      })] : []);
+
+      if (zustand.zustand === 'antrag') {
+        karte.append(el('p', { class: 'hinweis', text: t('antragHinweis') }), el('slot', { name: 'zugang' }), fehlerZeile);
+        if (zustand.zurueck) {
+          karte.append(el('button', { class: 'neben', type: 'button', text: t('zurueck'), onclick: () => setze(zustand.zurueck) }));
+        }
+        flaeche.append(karte);
+        antragFormular(fehlerZeile);
+        return;
+      }
+
+      if (zustand.zustand === 'antrag_wartet') {
+        karte.append(
+          el('div', { class: 'kreisel', 'aria-hidden': 'true' }),
+          el('p', { text: t('wartet'), 'aria-live': 'polite' }),
+          el('p', { class: 'kennung', text: t('antragKennung', zustand.kennung || '') }),
+          el('p', { class: 'hinweis', text: t('antragWartetHinweis') }),
+          el('p', { class: 'fehler', text: zustand.netz === false ? t('keinNetz') : zustand.grund ? t(zustand.grund) : '' }),
+          el('button', {
+            class: 'neben', type: 'button', text: t('abbrechen'),
+            onclick: () => { stopp(); antragVerwerfen(); setze({ zustand: 'start' }); },
+          }),
+        );
+        flaeche.append(karte);
+        return;
+      }
+
+      if (zustand.zustand === 'zugang') {
+        karte.append(el('p', { class: 'hinweis', text: t('zugangHinweis') }), el('slot', { name: 'zugang' }), fehlerZeile);
+        if (zustand.zurueck) {
+          karte.append(el('button', { class: 'neben', type: 'button', text: t('zurueck'), onclick: () => setze(zustand.zurueck) }));
+        }
+        karte.append(...antragKnopf(), ...lehrerKnopf());
+        flaeche.append(karte);
+        zugangFormular(fehlerZeile);
+        return;
+      }
 
       if (zustand.zustand === 'name') {
         const eingabe = el('input', {
@@ -304,7 +495,7 @@ function zeigeMaske(umg, start) {
           }
           senden.disabled = false;
         });
-        karte.append(formular, ...lehrerKnopf());
+        karte.append(formular, ...zugangKnopf(), ...lehrerKnopf());
         flaeche.append(karte);
         setTimeout(() => eingabe.focus(), 50);
         return;
@@ -334,20 +525,134 @@ function zeigeMaske(umg, start) {
             if (e.frei) return frei(e.name);
             setze(e.maske);
             if (e.maske.zustand === 'wartet') nachfragenSchleife();
+            if (e.maske.zustand === 'antrag_wartet') antragSchleife();
           } catch { erneut.disabled = false; }
         });
-        karte.append(el('p', { text: t('keinNetz') }), erneut, ...lehrerKnopf());
+        karte.append(el('p', { text: t('keinNetz') }), erneut, ...zugangKnopf(), ...lehrerKnopf());
         flaeche.append(karte);
         return;
       }
 
       // start, abgelehnt, gesperrt
       const text = zustand.zustand === 'abgelehnt' ? t('abgelehnt') : zustand.zustand === 'gesperrt' ? t('gesperrt') : t('nurMitEinladung');
-      karte.append(el('p', { text }), fehlerZeile, ...lehrerKnopf());
+      karte.append(el('p', { text }), fehlerZeile, ...zugangKnopf(), ...antragKnopf(), ...lehrerKnopf());
       flaeche.append(karte);
+    }
+
+    /**
+     * Formular „Mit Zugang anmelden“. Es liegt bewusst im normalen DOM (in die Karte eingeblendet über <slot>), damit
+     * der Schlüsselbund des Browsers Anmeldename und Passwort erkennt und sich merkt. Darum Stil direkt am Element
+     * (die Regeln im Schatten gelten hier nicht). Kein GET: Das Passwort kann nie in die Adresse geraten.
+     */
+    const FELD = 'display:block;width:100%;box-sizing:border-box;font:inherit;font-size:18px;line-height:1.3;'
+      + 'padding:12px;margin:0 0 8px;border:2px solid #9aa7b4;border-radius:10px;background:#fff;color:#1b1b1b;'
+      + 'min-height:0;user-select:text;-webkit-user-select:text;';
+    const MARKE = 'display:block;font-weight:600;margin:4px 0 6px;color:#1b1b1b;font-size:16px;';
+    const KNOPF = 'display:block;width:100%;margin:12px 0 0;padding:12px 16px;border:0;border-radius:10px;background:#1f6feb;'
+      + 'color:#fff;font:inherit;font-weight:600;font-size:17px;cursor:pointer;min-height:0;';
+    const neu = (tag, eig, stil) => {
+      const e = el(tag, eig);
+      if (stil) e.style.cssText = stil;
+      return e;
+    };
+
+    function zugangFormular(fehlerZeile) {
+      const feld = FELD;
+      const marke = MARKE;
+      const name = neu('input', {
+        id: 'werkbank-tor-kennung', name: 'username', type: 'text', autocomplete: 'username', autocapitalize: 'none',
+        autocorrect: 'off', spellcheck: 'false', maxlength: '24', enterkeyhint: 'next', required: '',
+      }, feld);
+      name.value = zustand.kennung || '';
+      name.addEventListener('input', () => { zustand.kennung = name.value; }); // bleibt beim Sprachwechsel
+      const passwort = neu('input', {
+        id: 'werkbank-tor-passwort', name: 'password', type: 'password', autocomplete: 'current-password',
+        autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: '64', enterkeyhint: 'go', required: '',
+      }, feld);
+      const senden = neu('button', { type: 'submit', text: t('anmeldenKnopf') }, KNOPF);
+      const formular = neu('form', { method: 'post', action: '#', slot: 'zugang', novalidate: '' }, 'display:block;margin:0;');
+      formular.append(
+        neu('label', { for: 'werkbank-tor-kennung', text: t('anmeldename') }, marke), name,
+        neu('label', { for: 'werkbank-tor-passwort', text: t('passwort') }, marke), passwort, senden);
+      formular.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        if (beschaeftigt) return;
+        if (!name.value.trim() || !passwort.value.trim()) { fehlerZeile.textContent = t('zugang_eingabe'); return; }
+        beschaeftigt = true;
+        senden.disabled = true;
+        fehlerZeile.textContent = '';
+        try {
+          const r = await zugangAnmelden(umg, name.value, passwort.value);
+          if (r.ok) { beschaeftigt = false; return frei(r.name); }
+          fehlerZeile.textContent = t(r.fehler);
+          passwort.value = '';
+          passwort.focus();
+        } catch {
+          fehlerZeile.textContent = t('keinNetz');
+        }
+        beschaeftigt = false;
+        senden.disabled = false;
+      });
+      wirt.append(formular);
+      setTimeout(() => (name.value ? passwort : name).focus(), 50);
+    }
+
+    /** Formular „Zugang beantragen“ (wie oben im normalen DOM; neues Passwort für den Schlüsselbund). */
+    function antragFormular(fehlerZeile) {
+      const feld = (id, typ, extra = {}) => neu('input', {
+        id, type: typ, autocapitalize: typ === 'password' ? 'none' : 'words', autocorrect: 'off', spellcheck: 'false', ...extra,
+      }, FELD);
+      const name = feld('werkbank-tor-antrag-name', 'text', { name: 'name', autocomplete: 'name', maxlength: '40', enterkeyhint: 'next' });
+      const pw1 = feld('werkbank-tor-antrag-pw1', 'password', { name: 'new-password', autocomplete: 'new-password', maxlength: '64', enterkeyhint: 'next' });
+      const pw2 = feld('werkbank-tor-antrag-pw2', 'password', { name: 'new-password-2', autocomplete: 'new-password', maxlength: '64', enterkeyhint: 'next' });
+      const notiz = feld('werkbank-tor-antrag-notiz', 'text', { name: 'notiz', autocomplete: 'off', maxlength: '40', enterkeyhint: 'send' });
+      name.value = zustand.name || '';
+      notiz.value = zustand.notiz || '';
+      name.addEventListener('input', () => { zustand.name = name.value; });
+      notiz.addEventListener('input', () => { zustand.notiz = notiz.value; });
+      const senden = neu('button', { type: 'submit', text: t('antragSenden') }, KNOPF);
+      const formular = neu('form', { method: 'post', action: '#', slot: 'zugang', novalidate: '' }, 'display:block;margin:0;');
+      const marke = (fuer, text) => neu('label', { for: fuer, text }, MARKE);
+      formular.append(
+        marke(name.id, t('antragName')), name,
+        marke(pw1.id, t('passwort')), pw1,
+        marke(pw2.id, t('antragPasswort2')), pw2,
+        marke(notiz.id, t('antragNotiz')), notiz, senden);
+      formular.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        if (beschaeftigt) return;
+        const n = name.value.replace(/\s+/g, ' ').trim();
+        const laenge = [...pw1.value.trim()].length;
+        let fehler = null;
+        if ([...n].length < 2 || [...n].length > 40) fehler = 'antrag_name';
+        else if (laenge < 8 || laenge > 64) fehler = 'antrag_passwort';
+        else if (pw1.value !== pw2.value) fehler = 'antrag_ungleich';
+        else if ([...notiz.value.trim()].length > 40) fehler = 'antrag_notiz';
+        if (fehler) { fehlerZeile.textContent = t(fehler); return; }
+        beschaeftigt = true;
+        senden.disabled = true;
+        fehlerZeile.textContent = '';
+        try {
+          const r = await antragStellen(umg, n, pw1.value, notiz.value);
+          beschaeftigt = false;
+          if (r.zustand === 'beantragt') {
+            setze({ zustand: 'antrag_wartet', kennung: r.kennung, name: r.name, grund: null });
+            antragSchleife();
+            return;
+          }
+          fehlerZeile.textContent = t(r.fehler);
+        } catch {
+          beschaeftigt = false;
+          fehlerZeile.textContent = t('keinNetz');
+        }
+        senden.disabled = false;
+      });
+      wirt.append(formular);
+      setTimeout(() => name.focus(), 50);
     }
 
     zeichne();
     if (zustand.zustand === 'wartet') nachfragenSchleife();
+    if (zustand.zustand === 'antrag_wartet') antragSchleife();
   });
 }

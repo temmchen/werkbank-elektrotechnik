@@ -785,6 +785,70 @@ neu({ id: 'wirkungsgrad', steckbrief: 'f2.wirkungsgrad', titel: tx('Wirkungsgrad
     soll: [{ name: 'E1', groesse: 'i', wert: 0.5 }, { name: 'E1', groesse: 'p', wert: 6 }] });
 }
 
+// ================================================================ Erweiterung 0.11: Ersatzstromquelle, Querstromfaktor, R_i messen, Temperatur
+// ---------------------------------------------------------------- Ersatzstromquelle (Norton)
+// Gleicher Zweipol wie bei der Ersatzspannungsquelle: U_0 = 6 V, R_i = 500 Ω → I_K = U_0/R_i = 12 mA, Stromquelle mit R_i parallel
+// Last R3 = 1,5 kΩ: U = I_K · (R_i ∥ R_L) = 12 mA · 375 Ω = 4,5 V; I_L = 3 mA; durch R_i fließen 9 mA (wie bei der Ersatzspannungsquelle: 4,5 V, 3 mA)
+{
+  const a = aufbau('Ersatzstromquelle');
+  const g = a.b('IQ', 'G1', 80, 220, { I: 0.012 }), r2 = a.b('R', 'R2', 220, 220, { R: 500 }, 90), r3 = a.b('R', 'R3', 340, 220, { R: 1500 }, 90), p1 = a.b('VM', 'P1', 460, 220, {}, 90);
+  a.d([g, 'a'], [80, 100], [460, 100], [p1, 'a']); a.d([220, 100], [r2, 'a']); a.d([340, 100], [r3, 'a']); a.d([p1, 'b'], [460, 340], [80, 340], [g, 'b']);
+  a.d([r2, 'b'], [220, 340]); a.d([r3, 'b'], [340, 340]);
+  neu({ id: 'ersatzstromquelle', steckbrief: 'f2.ersatzstromquelle', titel: tx('Ersatzstromquelle', 'Générateur de Norton équivalent'),
+    text: tx('Eine Stromquelle mit 12 mA und parallelem Innenwiderstand 500 Ω verhält sich an den Klemmen genau wie die Ersatzspannungsquelle mit 6 V und 500 Ω: die Last R3 erhält 4,5 V und 3 mA. Der Rest des Quellenstroms fließt durch R2.',
+      'Une source de courant de 12 mA avec résistance interne de 500 Ω en parallèle se comporte aux bornes exactement comme le générateur de Thévenin de 6 V et 500 Ω : la charge R3 reçoit 4,5 V et 3 mA. Le reste du courant de la source traverse R2.'),
+    frage: tx('Wie rechnet man eine Ersatzstromquelle in eine Ersatzspannungsquelle um?', 'Comment transforme-t-on un générateur de Norton en générateur de Thévenin ?'),
+    schaltung: a.fertig(),
+    soll: [{ name: 'R3', groesse: 'u', wert: 4.5 }, { name: 'R3', groesse: 'i', wert: 0.003 }, { name: 'R2', groesse: 'i', wert: 0.009 }, { name: 'P1', groesse: 'u', wert: 4.5 }] });
+}
+
+// ---------------------------------------------------------------- Spannungsteiler mit Querstromfaktor 10
+// Ziel: 6 V an R_L = 1 kΩ (I_L = 6 mA) aus 12 V; Querstrom I_q = 10 · I_L = 60 mA → R2 = 6 V/60 mA = 100 Ω; R1 = 6 V/66 mA = 90,91 Ω
+// Kontrolle: R2 ∥ R_L = 90,91 Ω → U_L = 12 V · 90,91/(90,91 + 90,91) = 6,00 V; ohne Last stiege U auf 12 · 100/190,91 = 6,29 V (nur +4,8 %)
+{
+  const a = aufbau('Querstromfaktor');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 12 }), r1 = a.b('R', 'R1', 220, 100, { R: 90.91 }), r2 = a.b('R', 'R2', 340, 220, { R: 100 }, 90), r3 = a.b('R', 'R3', 460, 220, { R: 1000 }, 90);
+  a.d([g, 'a'], [80, 100], [r1, 'a']); a.d([r1, 'b'], [460, 100], [r3, 'a']); a.d([340, 100], [r2, 'a']); a.d([r3, 'b'], [460, 340], [80, 340], [g, 'b']); a.d([r2, 'b'], [340, 340]);
+  neu({ id: 'teiler-querstrom', steckbrief: 'f2.spannungsteiler', titel: tx('Spannungsteiler mit Querstromfaktor 10', 'Diviseur de tension avec facteur de courant transversal 10'),
+    text: tx('Der Querstrom durch R2 ist zehnmal so groß wie der Laststrom. Dadurch hängt die Teilspannung kaum von der Last ab: ohne R3 stiege sie nur von 6,00 V auf 6,29 V. Der Preis ist ein hoher Strom und Verlust im Teiler.',
+      'Le courant transversal dans R2 vaut dix fois le courant de charge. La tension partielle dépend donc peu de la charge : sans R3, elle ne passerait que de 6,00 V à 6,29 V. Le prix à payer est un courant et des pertes élevés dans le diviseur.'),
+    frage: tx('Wie groß werden R1 und R2 bei einem Querstromfaktor von 2?', 'Que valent R1 et R2 pour un facteur de courant transversal de 2 ?'),
+    schaltung: a.fertig(),
+    soll: [{ name: 'R3', groesse: 'u', wert: 6.0 }, { name: 'R2', groesse: 'i', wert: 0.06 }, { name: 'R1', groesse: 'i', wert: 0.066 }, { name: 'R1', groesse: 'p', wert: 6 * 0.066 }] });
+}
+
+// ---------------------------------------------------------------- Innenwiderstand aus zwei Messungen
+// Batterie U_0 = 4,5 V, R_i = 0,5 Ω. S1 offen: P2 zeigt U_0 = 4,5 V. S1 geschlossen (Last 4 Ω): I = 4,5/4,5 = 1 A, U = 4,0 V
+// R_i = (U_0 − U)/I = 0,5 V/1 A = 0,5 Ω
+{
+  const a = aufbau('Innenwiderstand messen');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 4.5, Ri: 0.5 }), p1 = a.b('AM', 'P1', 180, 100), s1 = a.b('Schalter', 'S1', 320, 160, {}, 90), r1 = a.b('R', 'R1', 320, 280, { R: 4 }, 90), p2 = a.b('VM', 'P2', 460, 220, {}, 90);
+  a.d([g, 'a'], [80, 100], [p1, 'a']); a.d([p1, 'b'], [460, 100], [p2, 'a']); a.d([320, 100], [s1, 'a']); a.d([s1, 'b'], [r1, 'a']);
+  a.d([p2, 'b'], [460, 340], [80, 340], [g, 'b']); a.d([r1, 'b'], [320, 340]);
+  neu({ id: 'innenwiderstand-messen', steckbrief: 'f2.innenwiderstand', titel: tx('Innenwiderstand aus Leerlauf- und Lastmessung', 'Résistance interne par mesure à vide et en charge'),
+    text: tx('Zuerst zeigt P2 bei offenem S1 die Leerlaufspannung 4,5 V. Nach dem Schließen fließt 1 A und die Klemmenspannung sinkt auf 4,0 V. Die fehlenden 0,5 V fallen am Innenwiderstand ab: R_i = 0,5 V/1 A = 0,5 Ω.',
+      'D’abord, S1 ouvert, P2 indique la tension à vide de 4,5 V. Après fermeture, 1 A circule et la tension aux bornes tombe à 4,0 V. Les 0,5 V manquants chutent dans la résistance interne : R_i = 0,5 V/1 A = 0,5 Ω.'),
+    frage: tx('Warum misst man R_i nicht einfach mit dem Ohmmeter?', 'Pourquoi ne mesure-t-on pas simplement R_i à l’ohmmètre ?'),
+    schaltung: a.fertig(), ablauf: [{ t: 0.05, name: 'S1', aktion: 'klick' }], dauer: 0.1,
+    soll: [{ name: 'P1', groesse: 'i', wert: 1 }, { name: 'P2', groesse: 'u', wert: 4 }, { name: 'R1', groesse: 'p', wert: 4 }] });
+}
+
+// ---------------------------------------------------------------- Widerstand und Temperatur (Kupferwicklung)
+// Kupfer α_20 = 0,0039 1/K; Wicklung R_20 = 10 Ω kalt (20 °C), betriebswarm bei 80 °C: R_80 = R_20 · (1 + α · Δϑ) = 10 Ω · (1 + 0,0039 · 60) = 12,34 Ω
+// An 12 V: kalt I = 1,2 A (P = 14,4 W), warm I = 12/12,34 = 0,9724 A (P = 11,67 W) – links die kalte, rechts die warme Wicklung
+{
+  const a = aufbau('Temperatur und Widerstand');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 12 }), p1 = a.b('AM', 'P1', 220, 100), r1 = a.b('R', 'R1', 340, 220, { R: 10 }, 90), p2 = a.b('AM', 'P2', 460, 100), r2 = a.b('R', 'R2', 580, 220, { R: 12.34 }, 90);
+  a.d([g, 'a'], [80, 100], [p1, 'a']); a.d([p1, 'b'], [340, 100], [r1, 'a']); a.d([140, 100], [140, 40], [400, 40], [400, 100], [p2, 'a']); a.d([p2, 'b'], [580, 100], [r2, 'a']);
+  a.d([r2, 'b'], [580, 340], [80, 340], [g, 'b']); a.d([r1, 'b'], [340, 340]);
+  neu({ id: 'temperatur-widerstand', steckbrief: 'f2.temperatur', titel: tx('Widerstand und Temperatur: kalte und warme Kupferwicklung', 'Résistance et température : enroulement en cuivre froid et chaud'),
+    text: tx('R1 ist eine Kupferwicklung bei 20 °C, R2 dieselbe Wicklung betriebswarm bei 80 °C. Ihr Widerstand ist um 23 % gestiegen, der Strom entsprechend gesunken. So misst man über den Widerstand die Wicklungstemperatur eines Motors.',
+      'R1 est un enroulement en cuivre à 20 °C, R2 le même enroulement chaud à 80 °C. Sa résistance a augmenté de 23 %, le courant a baissé d’autant. C’est ainsi qu’on mesure la température d’enroulement d’un moteur par sa résistance.'),
+    frage: tx('Welche Temperatur hat die Wicklung, wenn ihr Widerstand 11,17 Ω beträgt?', 'Quelle est la température de l’enroulement si sa résistance vaut 11,17 Ω ?'),
+    schaltung: a.fertig(),
+    soll: [{ name: 'P1', groesse: 'i', wert: 1.2 }, { name: 'P2', groesse: 'i', wert: 12 / (10 * (1 + 0.0039 * 60)) }, { name: 'R2', groesse: 'p', wert: 144 / 12.34 }] });
+}
+
 // ================================================================ Bibliothek: Themen, Stufen, Stichworte, Reihenfolge
 const THEMEN = {
   grund: N('Grundstromkreis und Ohmsches Gesetz', 'Circuit de base et loi d’Ohm'),
@@ -798,6 +862,7 @@ const THEMEN = {
 };
 const META = [
   ['ohm', 'grund', 1, ['Ohmsches Gesetz', 'U = R·I', 'Widerstand', 'Strom', 'Spannung', 'Grundstromkreis']],
+  ['temperatur-widerstand', 'grund', 2, ['Temperaturkoeffizient', 'Kupfer', 'Wicklungstemperatur', 'Widerstandsänderung', 'alpha']],
   ['ohm-kennlinie', 'grund', 2, ['Kennlinie', 'U-I-Kennlinie', 'Gerade', 'Schieber', 'Poti', 'Messreihe']],
   ['lampen-reihe-parallel', 'grund', 1, ['Lampen', 'Helligkeit', 'Glühlampe', 'Reihe', 'parallel', 'Lichterkette']],
   ['lampen-ungleich', 'grund', 2, ['Lampen', 'ungleiche Lampen', 'Überlast', 'durchbrennen', 'Helligkeit']],
@@ -816,6 +881,7 @@ const META = [
   ['bruecke-quer', 'gemischt', 3, ['Brücke', 'Querwiderstand', 'Knotenpotential', 'nicht abgeglichen', 'Netzwerk']],
   ['teiler-leer', 'teiler', 1, ['Spannungsteiler', 'unbelastet', 'Leerlauf', 'Teilerverhältnis', 'Potential']],
   ['teiler-last', 'teiler', 2, ['Spannungsteiler', 'belastet', 'Last', 'Querstrom', 'Lastwiderstand']],
+  ['teiler-querstrom', 'teiler', 2, ['Spannungsteiler', 'Querstromfaktor', 'Querstrom', 'belastet', 'Dimensionierung']],
   ['poti', 'teiler', 1, ['Potentiometer', 'Poti', 'Schleifer', 'einstellbar', 'Spannungsteiler']],
   ['poti-vorwiderstand-teiler', 'teiler', 2, ['Potentiometer', 'Poti', 'Vorwiderstand', 'Rheostat', 'Spannungsteiler', 'Dimmer']],
   ['bruecke-abgeglichen', 'teiler', 2, ['Brückenschaltung', 'abgeglichen', 'Abgleichbedingung', 'Wheatstone']],
@@ -825,6 +891,7 @@ const META = [
   ['batterien-reihe', 'quelle', 1, ['Batterien', 'Zellen', 'Reihe', 'Akku', 'Batteriepack', 'Innenwiderstand']],
   ['batterien-parallel', 'quelle', 2, ['Batterien', 'Zellen', 'parallel', 'Akku', 'Innenwiderstand']],
   ['innenwiderstand', 'quelle', 2, ['Innenwiderstand', 'reale Quelle', 'Klemmenspannung', 'Leistungsanpassung']],
+  ['innenwiderstand-messen', 'quelle', 2, ['Innenwiderstand', 'Leerlaufspannung', 'Klemmenspannung', 'Messung', 'Batterie']],
   ['kurzschluss', 'quelle', 2, ['Kurzschluss', 'Kurzschlussstrom', 'Innenwiderstand', 'reale Quelle']],
   ['leistungsanpassung', 'quelle', 3, ['Leistungsanpassung', 'maximale Leistung', 'R_L = R_i', 'Schieber', 'Anpassung']],
   ['wirkungsgrad', 'quelle', 2, ['Wirkungsgrad', 'eta', 'η', 'Verlustleistung', 'Nutzleistung']],
@@ -833,6 +900,7 @@ const META = [
   ['ueberlagerung', 'netz', 3, ['Überlagerung', 'Superposition', 'Helmholtz', 'zwei Quellen', 'Netzwerk']],
   ['drei-maschen', 'netz', 3, ['Netzwerk', 'drei Maschen', 'Knotenpotential', 'Maschenstrom', 'Kirchhoff']],
   ['ersatzquelle', 'netz', 3, ['Ersatzspannungsquelle', 'Thevenin', 'Zweipoltheorie', 'Leerlauf', 'Kurzschluss']],
+  ['ersatzstromquelle', 'netz', 3, ['Ersatzstromquelle', 'Norton', 'Stromquelle', 'Zweipoltheorie', 'Kurzschlussstrom']],
   ['stern-dreieck', 'netz', 3, ['Stern-Dreieck', 'Umwandlung', 'Dreieck-Stern', 'Netzumwandlung']],
   ['dreieck-stern', 'netz', 3, ['Dreieck-Stern', 'Stern-Dreieck', 'Umwandlung', 'ungleiche Widerstände']],
   ['messen', 'messen', 1, ['Messen', 'Strommesser', 'Spannungsmesser', 'Leistungsmesser', 'Multimeter', 'Wattmeter']],

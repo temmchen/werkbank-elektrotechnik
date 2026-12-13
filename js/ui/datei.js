@@ -205,7 +205,7 @@ export function oeffneZuletzt(e, { lauf = false } = {}) {
   return oeffneDaten(e.daten, { name: e.name, lauf });
 }
 // Untere Ansichten passend zur Schaltung: Signalblöcke → Sprungantwort, Stufensignale → Taktplan,
-// analog → Oszilloskop, Wechselstrom → Zeiger (höchstens drei)
+// analog → Oszilloskop, Wechselstrom → Zeiger, Beispiel mit bode-Feld → Bode-Diagramm (höchstens drei)
 export function passeAnsichtenAn() {
   const sim = Z.sim; if (!sim) return;
   const a = [];
@@ -215,7 +215,10 @@ export function passeAnsichtenAn() {
   if (sim.analog && !(stufen && !sim.f && sim.modus !== 'zeit')) a.push('oszi');
   if (sim.modus === 'wechsel') a.push('zeiger');
   if (!a.length) a.push('oszi');
-  setzeEinst({ ansichten: ['oszi', 'zeiger', 'takt', 'sprung'].filter((x) => a.includes(x)).slice(0, 3), unten: true });
+  // Beispiel mit bode-Feld: Bode-Diagramm sofort neben den anderen Ansichten (höchstens drei)
+  const reihe = ['oszi', 'zeiger', 'takt', 'sprung'].filter((x) => a.includes(x)).slice(0, Z.beispiel?.bode ? 2 : 3);
+  if (Z.beispiel?.bode) reihe.push('bode');
+  setzeEinst({ ansichten: reihe, unten: true });
 }
 /// nach dem Wiederherstellen der letzten Sitzung: Bezug zum Beispiel (Übersetzung, Ablauf, Steckbrief) erneuern
 export function erneuereBeispielBezug(ref) {

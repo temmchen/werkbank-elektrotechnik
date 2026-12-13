@@ -20,7 +20,7 @@ Taster und Schalter bedient man mit Maus oder Finger, und zu jedem Bauteil gibt 
 | Digitaltechnik | UND, ODER, NICHT, NAND, NOR, XOR, Flipflops, Vor- und Rückwärtszähler, Schieberegister, 7-Segment-Anzeige; Zeitablaufdiagramm |
 | Regelungstechnik | P, I, D, PT1, PT2, Totzeit, Regler P, PI, PD, PID, Zweipunktregler; Sprungantwort und Regelkreis |
 
-Die Bibliothek enthält über 450 fertige Schaltungen mit von Hand nachgerechneten Werten, nach Thema und Stufe geordnet und durchsuchbar. Export als PNG, SVG oder PDF in A4 und A3, hoch und quer.
+Die Bibliothek enthält über 570 fertige Schaltungen mit von Hand nachgerechneten Werten, nach Thema und Stufe geordnet und durchsuchbar. Bode-Diagramm und Ortskurve für Schaltungen und Regelkreise. Export als PNG, SVG oder PDF in A4 und A3, hoch und quer.
 
 ## Bedienung in Kürze
 

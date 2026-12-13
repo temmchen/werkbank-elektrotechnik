@@ -102,6 +102,33 @@ const TAKT = {
   zeichne(b, lauf) { const v = lauf?.w?.pegel?.y ?? 0; return R(-20, -14, 40, 28) + P('M-14 6L-7 6L-7 -6L0 -6L0 6L7 6L7 -6L14 -6') + L(20, 0, 40, 0, v ? 'aktiv' : ''); },
 };
 
+// Prellender Wechseltaster: Schließer 14 und Öffner 12 an einem gemeinsamen Kontakt 11 (Pegel 1 = Kontakt geschlossen).
+// Beim Drücken öffnet der Öffner sofort, der Schließer schließt n-mal kurz hintereinander, bevor er geschlossen bleibt;
+// beim Loslassen öffnet der Schließer sofort und der Öffner prellt ebenso. Prellzeit t_p in ms, je Teilstück mindestens 2 ms.
+const prellt = (dt, p) => { const n = Math.max(1, Math.round(+p.n || 1)), d = Math.max(0.002, (+p.tp || 0) / 1000 / (2 * n - 1)), k = Math.floor((dt + 1e-9) / d);
+  return k >= 2 * n - 1 ? 1 : k % 2 === 0 ? 1 : 0; };
+const PRELL = {
+  typ: 'f9.TasterPrell', kb: 'S', name: { de: 'Prellender Wechseltaster', fr: 'Bouton inverseur à rebonds' }, gruppe: G.ein, steckbrief: 'f9.prelltaster', bedien: 'taster',
+  param: [{ id: 'n', name: { de: 'Zahl der Prellungen', fr: 'Nombre de rebonds' }, einheit: '', std: 3, min: 1, max: 10 },
+    { id: 'tp', name: { de: 'Prellzeit t_p', fr: 'Durée des rebonds t_p' }, einheit: 'ms', std: 20, min: 2, max: 200 }],
+  pins: [{ id: 'NO', x: 40, y: -20 }, { id: 'NC', x: 40, y: 20 }], box: [-20, -34, 40, 34], rumpf: [-20, -34, 20, 34], offenErlaubt: ['NO', 'NC'],
+  digital: { ein: [], aus: ['NO', 'NC'], init: (b) => Object.assign(b.z, { zu: !!b.z.betaetigt, tw: -1 }),
+    schritt: (e, z, b, t) => {
+      const zu = !!b.z.betaetigt; if (zu !== z.zu) { z.zu = zu; z.tw = t; }
+      const dt = t - z.tw, prell = z.tw >= 0 ? prellt(dt, b.p) : 1;
+      return zu ? { NO: prell, NC: 0 } : { NO: 0, NC: z.tw >= 0 ? prell : 1 };
+    } },
+  takt: (b, w) => w?.pegel?.NO ?? 0,
+  zeichne(b, lauf) {
+    const pg = lauf?.w?.pegel ?? {}, zu = lauf ? pg.NO : 0;
+    // Kontaktbild: gemeinsamer Kontakt links, Schließer oben, Öffner unten; Wippe mit Betätigung
+    return R(-20, -34, 40, 68) + L(-12, 12, -12, 22) + L(-16, -26, -8, -26) + L(-12, -26, -12, -16)
+      + (zu ? L(-12, 12, 10, -12) : L(-12, 12, 10, 18)) + L(10, -20, 20, -20) + L(10, 20, 20, 20)
+      + L(20, -20, 40, -20, pg.NO ? 'aktiv' : '') + L(20, 20, 40, 20, pg.NC ? 'aktiv' : '')
+      + T(14, -24, '14', { gr: 7, anker: 'middle' }) + T(14, 30, '12', { gr: 7, anker: 'middle' });
+  },
+};
+
 // ------------------------------------------------------------------ Verknüpfungsglieder
 const EINGANG_Y = { 1: [0], 2: [-20, 20], 3: [-20, 0, 20], 4: [-40, -20, 20, 40] };
 const IDS = ['a', 'b', 'c', 'd'];
@@ -167,6 +194,20 @@ const speicher = [
     ein: [['T', -20, '1T'], ['C', 20, 'C1', 'takt']], aus: QQ, init: () => ({ q: 0 }),
     schritt: (e, z, b, t) => { if (flanke(z, e.C, t) && e.T) z.q = 1 - z.q; return ausQ(z.q); },
   }),
+  // Monoflop: steigende Flanke an A startet einen Impuls der Dauer T; nachtriggerbar verlängert jede weitere Flanke den Impuls
+  kasten({
+    typ: 'f9.Monoflop', name: { de: 'Monoflop (monostabile Kippstufe)', fr: 'Monostable (bascule monostable)' }, gruppe: G.speicher, sb: 'f9.monoflop', h: [-30, 30],
+    param: [{ id: 'T', name: { de: 'Impulsdauer T', fr: 'Durée de l’impulsion T' }, einheit: 's', std: 0.5, min: 0.001, max: 100 },
+      { id: 'nach', name: { de: 'Nachtriggerbar', fr: 'Redéclenchable' }, art: 'bool', std: false }],
+    ein: [['A', 0, '', 'takt']], aus: QQ, init: () => ({ q: 0, ab: -Infinity }), symbol: '1',
+    bild: () => P('M-10 14L-4 14L-4 4L4 4L4 14L10 14'),
+    schritt: (e, z, b, t) => {
+      const T = +b.p.T || 0.5;
+      if (flanke(z, e.A, t) && (b.p.nach || t >= z.ab + T - 1e-9)) z.ab = t;
+      z.q = t < z.ab + T - 1e-9 ? 1 : 0; return ausQ(z.q);
+    },
+    extra: { takt: (b, w) => w?.z?.q ?? 0 },
+  }),
 ];
 
 // ------------------------------------------------------------------ Zähler und Register
@@ -207,6 +248,34 @@ const zaehler = [
     schritt: (e, z, b, t) => { const f = flanke(z, e.C, t); if (e.R) z.n = 0; else if (f) z.n = ((z.n << 1) | e.DS) & 15; return ausN(z.n); },
   }),
 ];
+// Synchronzähler mit Freigabe EN, Zählrichtung V/R̅ und asynchronem Rücksetzen R̅ (aktiv 0, muss im Betrieb an 1 liegen).
+// TC (Endwert): 1 bei EN = 1 und Stand m − 1 (vorwärts) bzw. 0 (rückwärts); an EN der nächsten Stufe ergibt das eine synchrone Kaskade.
+const zaehlerEN = (typ, m, symbol, name, sb) => kasten({
+  typ, name, gruppe: G.zaehler, sb, w: 40, h: [-80, 120], symbol,
+  ein: [['E', -60, 'EN'], ['C', -20, 'C1', 'takt'], ['U', 20, 'V/~R'], ['RN', 60, '~R']], aus: [...Q4, ['TC', 100, 'TC']], init: () => ({ n: 0 }), extra: STAND,
+  schritt: (e, z, b, t) => {
+    const f = flanke(z, e.C, t);
+    if (!e.RN) z.n = 0; else if (f && e.E) z.n = (z.n + (e.U ? 1 : m - 1)) % m;
+    return { ...ausN(z.n), TC: bit(e.E && (e.U ? z.n === m - 1 : z.n === 0)) };
+  },
+});
+zaehler.push(
+  zaehlerEN('f9.ZaehlerEN', 16, 'CTR4', { de: '4-Bit-Synchronzähler mit Freigabe, Richtung und R̅', fr: 'Compteur synchrone 4 bits avec validation, sens et R̅' }, 'f9.zaehlerEN'),
+  zaehlerEN('f9.DekadeEN', 10, 'CTRDIV10', { de: 'BCD-Synchronzähler (vor/rück) mit Freigabe und R̅', fr: 'Compteur DCB synchrone (haut/bas) avec validation et R̅' }, 'f9.zaehlerEN'),
+  // Universal-Schieberegister: S1 S0 = 00 halten, 01 rechts (DR → Q0 → Q3), 10 links (DL → Q3 → Q0), 11 parallel laden; R asynchron
+  kasten({
+    typ: 'f9.SchiebeU', name: { de: '4-Bit-Universal-Schieberegister (links, rechts, parallel laden)', fr: 'Registre à décalage universel 4 bits (gauche, droite, chargement parallèle)' },
+    gruppe: G.zaehler, sb: 'f9.schiebeU', w: 40, h: [-200, 200], symbol: 'SRG4',
+    ein: [['R', -180, 'R'], ['S0', -140, 'S0'], ['S1', -100, 'S1'], ['C', -60, 'C1', 'takt'], ['DR', -20, 'DR'], ['DL', 20, 'DL'], ['D0', 60, 'D0'], ['D1', 100, 'D1'], ['D2', 140, 'D2'], ['D3', 180, 'D3']],
+    aus: Q4, init: () => ({ n: 0 }),
+    schritt: (e, z, b, t) => {
+      const f = flanke(z, e.C, t), m = e.S0 + 2 * e.S1;
+      if (e.R) z.n = 0;
+      else if (f) z.n = m === 1 ? ((z.n << 1) | e.DR) & 15 : m === 2 ? (z.n >> 1) | (e.DL << 3) : m === 3 ? e.D0 + 2 * e.D1 + 4 * e.D2 + 8 * e.D3 : z.n;
+      return ausN(z.n);
+    },
+  }),
+);
 
 // ------------------------------------------------------------------ Anzeigen und Schaltnetze
 // Segmente a…g je Ziffer 0…F
@@ -315,5 +384,5 @@ export const gruppen = [
 export const bauteile = [
   eingabe('f9.Schalter', 'schalter', { de: 'Eingabeschalter (rastend)', fr: 'Interrupteur d’entrée' }, 'f9.schalter'),
   eingabe('f9.Taster', 'taster', { de: 'Eingabetaster', fr: 'Bouton-poussoir d’entrée' }, 'f9.taster'),
-  PEGEL, TAKT, LED, MESS, ...glieder, ...speicher, ...zaehler, ...anzeigen,
+  PRELL, PEGEL, TAKT, LED, MESS, ...glieder, ...speicher, ...zaehler, ...anzeigen,
 ];

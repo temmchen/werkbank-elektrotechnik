@@ -1089,6 +1089,334 @@ const neu = [
     [{ name: 'M1', groesse: 'i', wert: 0, abs: 1e-3 }, { name: 'M1', el: 'v', groesse: 'i', wert: 4 }, { name: 'M1', groesse: 'z.richtung', wert: 0 }, { ...sp('Q1', 'Schuetzspule'), wert: 1 }]),
 ];
 
+// =================================================================== Erweiterung: Anlaufstrom, Dahlander, Wischrelais, Wahlschalter …
+// Motor mit Hochlauf (Parameter TA > 0): stehend Strangimpedanz Z/k → Anlaufstrom I_A = k · I_n, nach TA hochgelaufen → Z.
+// Hier k = 6: Stern I_A = 6 · 4,6 A = 27,6 A (Z/6 = 8,333 Ω); Sicherung F1 25 A (Auslösung ab 1,45 · 25 A = 36,25 A).
+const MA = (TA, extra = {}) => ({ k: 6, TA, ...extra });
+// ein Motor wie einMotor, aber mit eigenen Werten für F1, F2 und M1; mitMotor = false: Motor setzt der Aufrufer
+function einMotor2(titel, pF1, pF2, pM, mitMotor = true) {
+  const a = plan(titel), x = 140;
+  a.haupt(x, 100, [t('Sicherung3', 'F1', pF1), t('Hauptkontakt', 'Q1'), t('Motorschutz', 'F2', pF2)], mitMotor ? t('Motor', 'M1', pM) : null);
+  a.teil('f8.Ruecksteller', 'F2', x + 100, 360);
+  return a;
+}
+// Direktanlauf-Steuerkreis (Pfade bei 360 und 480): Öffner F2, S0, Selbsthaltung S1/Q1, Meldeleuchte P1
+function direktSteuer(a) {
+  ac1(a, 360, 480);
+  a.pfad(360, 40, 360, [O('F2'), TO('S0'), par(TS('S1'), S('Q1')), QS('Q1', AC)]);
+  a.pfad(480, 40, 360, [S('Q1'), t('Leuchte', 'P1', L230)]);
+  return a.s;
+}
+function direktAnlaufstrom() { return direktSteuer(einMotor2('Direktanlauf mit Anlaufstrom', { In: 25 }, { In: 5, T: 3 }, MA(2))); }
+function schweranlauf() { return direktSteuer(einMotor2('Schweranlauf: Motorschutz löst aus', { In: 25 }, { In: 5, T: 2 }, MA(4))); }
+// Phasenausfall: Fehlerstelle X2 in L1 zwischen F2 und Motor (wie Beispiel „phasenausfall“)
+function phasenausfallMotor(titel, pM) {
+  const a = einMotor2(titel, { In: 25 }, { In: 5, T: 2 }, null, false), x = 140;
+  a.draht([x - 40, 380], [x - 40, 420]).teil('f8.Fehler', 'X2', x - 40, 440, { art: 'unterbrechung' }).draht([x - 40, 460], [x - 40, 480]);
+  a.draht([x, 380], [x, 480]).draht([x + 40, 380], [x + 40, 480]).teil('f8.Motor', 'M1', x, 520, pM);
+  return direktSteuer(a);
+}
+// Stern-Dreieck-Hauptstromkreis wie sdHaupt, mit eigenen Werten für F1, F2 und M1
+function sdHauptP(a, pF1, pF2, pM) {
+  const x = 140, ym = 540, xq = x + 200;
+  a.teil('f8.Netz', 'X1', x, 100).teil('f8.Sicherung3', 'F1', x, 200, pF1).teil('f8.Hauptkontakt', 'Q1', x, 280)
+    .teil('f8.Motorschutz', 'F2', x, 360, pF2).teil('f8.Ruecksteller', 'F2', x + 100, 360);
+  for (const dx of LEITER) a.draht([x + dx, 140], [x + dx, 180]).draht([x + dx, 220], [x + dx, 260]).draht([x + dx, 300], [x + dx, 340]).draht([x + dx, 380], [x + dx, ym - 40]);
+  a.teil('f8.Motor6', 'M1', x, ym, pM);
+  sdUnten(a, x, ym, xq, 420, 'Q2', 'Q3');
+}
+function sternDreieckAnlaufstrom() {
+  const a = plan('Stern-Dreieck-Anlauf: Anlaufstrom'); sdHauptP(a, { In: 25 }, { In: 14, T: 5 }, MA(2));
+  const y0 = 40, yb = 780, xs = 500;
+  steuerAC(a, 140, 100, 240, 440, y0, yb, xs + 360);
+  a.pfad(xs, y0, null, [O('F2'), TO('S0'), par(TS('S1'), S('Q1'))]); a.draht([xs, 280], [xs + 360, 280]);
+  a.pfad(xs, 280, yb, [QS('Q1', AC)]);
+  a.pfad(xs + 120, 280, yb, [t('ZeitAn', 'K1', { ...AC, T: 3 })]);
+  a.pfad(xs + 240, 280, yb, [t('OeffnerZ', 'K1', { art: 'an' }), O('Q2'), QS('Q3', AC)]);
+  a.pfad(xs + 360, 280, yb, [t('SchliesserZ', 'K1', { art: 'an' }), O('Q3'), QS('Q2', AC)]);
+  return a.s;
+}
+// Umschaltpause: K1 beendet die Sternstufe, K2 (0,1 s) gibt das Dreieckschütz erst nach der Pause frei
+function sternDreieckPause() {
+  const a = plan('Stern-Dreieck-Anlauf mit Umschaltpause'); sdHaupt(a);
+  const y0 = 40, yb = 780, xs = 500;
+  steuerAC(a, 140, 100, 240, 440, y0, yb, xs + 480);
+  a.pfad(xs, y0, null, [O('F2'), TO('S0'), par(TS('S1'), S('Q1'))]); a.draht([xs, 280], [xs + 480, 280]);
+  a.pfad(xs, 280, yb, [QS('Q1', AC)]);
+  a.pfad(xs + 120, 280, yb, [t('ZeitAn', 'K1', { ...AC, T: 3 })]);
+  a.pfad(xs + 240, 280, yb, [t('OeffnerZ', 'K1', { art: 'an' }), O('Q2'), QS('Q3', AC)]);
+  a.pfad(xs + 360, 280, yb, [t('SchliesserZ', 'K1', { art: 'an' }), t('ZeitAn', 'K2', { ...AC, T: 0.1 })]);
+  a.pfad(xs + 480, 280, yb, [t('SchliesserZ', 'K2', { art: 'an' }), O('Q3'), QS('Q2', AC)]);
+  return a.s;
+}
+// Anlaufüberbrückung: Q2 liegt parallel zum Motorschutzrelais F2 (Heizleiter Rh = 10 mΩ je Pol)
+function anlaufUeberbrueckung() {
+  const a = plan('Anlaufüberbrückung des Motorschutzes'), x = 140, x2 = 300;
+  a.haupt(x, 100, [t('Sicherung3', 'F1', { In: 25 }), t('Hauptkontakt', 'Q1')]);
+  a.teil('f8.Motorschutz', 'F2', x, 420, { In: 5, T: 2, Rh: 0.01 }).teil('f8.Ruecksteller', 'F2', 40, 420).teil('f8.Hauptkontakt', 'Q2', x2, 420).teil('f8.Motor', 'M1', x, 600, MA(4));
+  LEITER.forEach((dx, n) => {
+    a.draht([x + dx, 300], [x + dx, 400]).draht([x + dx, 440], [x + dx, 560]);
+    a.draht([x + dx, 320 + 20 * n], [x2 + dx, 320 + 20 * n], [x2 + dx, 400]);                 // Abgriff vor F2
+    a.draht([x2 + dx, 440], [x2 + dx, 460 + 20 * n], [x + dx, 460 + 20 * n]);                 // zurück hinter F2
+  });
+  steuerAC(a, x, 100, 240, 400, 40, 520, 720);
+  a.pfad(480, 40, null, [O('F2'), TO('S0'), par(TS('S1'), S('Q1'))]); a.draht([480, 280], [720, 280]);
+  a.pfad(480, 280, 520, [QS('Q1', AC)]);
+  a.pfad(600, 280, 520, [t('ZeitAn', 'K1', { ...AC, T: 5 })]);
+  a.pfad(720, 280, 520, [t('OeffnerZ', 'K1', { art: 'an' }), QS('Q2', AC)]);
+  return a.s;
+}
+// Dahlander: Q2 (schnell, 2U-2V-2W) und F3 gerade über dem Motor, Q1 (langsam) und F2 rechts zu 1U-1V-1W,
+// Sternschütz Q3 rechts neben dem Motor verbindet 1U-1V-1W. Steuerkreis: N bei x 560, Pfade ab 620.
+function dahlanderHaupt(a) {
+  const x = 140, xr = 460, x3 = 300, ym = 560;
+  a.teil('f8.Netz', 'X1', x, 100).teil('f8.Sicherung3', 'F1', x, 200, { In: 16 });
+  a.teil('f8.Hauptkontakt', 'Q1', x, 340).teil('f8.Motorschutz', 'F2', x, 420, { In: 9, T: 2 }).teil('f8.Ruecksteller', 'F2', 40, 420);
+  a.teil('f8.Hauptkontakt', 'Q2', xr, 340).teil('f8.Motorschutz', 'F3', xr, 420, { In: 12, T: 2 }).teil('f8.Ruecksteller', 'F3', xr + 100, 420);
+  a.teil('f8.Dahlander', 'M1', x, ym).teil('f8.Hauptkontakt', 'Q3', x3, 540);
+  LEITER.forEach((dx, n) => {
+    a.draht([x + dx, 140], [x + dx, 180]).draht([x + dx, 220], [x + dx, 320]).draht([x + dx, 360], [x + dx, 400]).draht([x + dx, 440], [x + dx, ym - 40]);
+    a.draht([x + dx, 240 + 20 * n], [xr + dx, 240 + 20 * n], [xr + dx, 320]).draht([xr + dx, 360], [xr + dx, 400]);
+    a.draht([x + dx, 460 + 20 * n], [x3 + dx, 460 + 20 * n], [x3 + dx, 520]);               // 1U-1V-1W zum Sternschütz
+  });
+  a.draht([x3 - 40, 560], [x3 - 40, 580], [x3 + 40, 580], [x3 + 40, 560]).draht([x3, 560], [x3, 580]);     // Sternbrücke
+  // F3 → 2U (L1), 2V (L2), 2W (L3) unter dem Motor
+  a.draht([xr - 40, 440], [xr - 40, 680], [x - 40, 680], [x - 40, ym + 40]).draht([xr, 440], [xr, 660], [x, 660], [x, ym + 40]).draht([xr + 40, 440], [xr + 40, 640], [x + 40, 640], [x + 40, ym + 40]);
+}
+const ac3 = (a, yb, xe) => steuerAC(a, 140, 100, 240, 620, 40, yb, xe);
+function dahlander() {
+  const a = plan('Dahlanderschaltung (Umschalten über AUS)'); dahlanderHaupt(a); ac3(a, 600, 920);
+  a.pfad(680, 40, null, [O('F2'), O('F3'), TO('S0')]); a.draht([680, 280], [920, 280]);
+  a.pfad(680, 280, 600, [par(TS('S1'), S('Q1')), O('Q2'), O('Q3'), QS('Q1', AC)]);
+  a.pfad(800, 280, 600, [par(TS('S2'), S('Q3')), O('Q1'), QS('Q3', AC)]);
+  a.pfad(920, 280, 600, [S('Q3'), QS('Q2', AC)]);
+  return a.s;
+}
+function dahlanderZeit() {
+  const a = plan('Dahlanderschaltung: langsam anfahren, nach Zeit schnell'); dahlanderHaupt(a); ac3(a, 680, 1160);
+  a.pfad(680, 40, null, [O('F2'), O('F3'), TO('S0'), par(TS('S1'), S('K1'))]); a.draht([680, 360], [1160, 360]);
+  a.pfad(680, 360, 680, [KS('K1', AC)]);
+  a.pfad(800, 360, 680, [t('ZeitAn', 'K2', { ...AC, T: 3 })]);
+  a.pfad(920, 360, 680, [t('OeffnerZ', 'K2', { art: 'an' }), O('Q3'), QS('Q1', AC)]);
+  a.pfad(1040, 360, 680, [t('SchliesserZ', 'K2', { art: 'an' }), O('Q1'), QS('Q3', AC)]);
+  a.pfad(1160, 360, 680, [S('Q3'), QS('Q2', AC)]);
+  return a.s;
+}
+// Wischrelais 24 V DC: S1 → K1 (Wischrelais); Wischkontakt K1 → P1
+function wischrelais(art) {
+  const a = plan(art === 'ein' ? 'Wischrelais: Einschaltwischer' : 'Wischrelais: Ausschaltwischer'); a.steuerDC(40, 40, 280, 260);
+  a.pfad(140, 40, 280, [t('Rastschalter', 'S1'), t('Wischrelais', 'K1', { T: 2, art })]);
+  a.pfad(260, 40, 280, [t('Wischkontakt', 'K1'), t('Leuchte', 'P1', L24)]);
+  return a.s;
+}
+// Ein- und ausschaltverzögert: K1 (anzugverzögert) startet K2 (abfallverzögert), K2 schaltet P1
+function einAusVerzoegert() {
+  const a = plan('Ein- und ausschaltverzögerte Leuchte'); a.steuerDC(40, 40, 280, 380);
+  a.pfad(140, 40, 280, [t('Rastschalter', 'S1'), t('ZeitAn', 'K1', { T: 2 })]);
+  a.pfad(260, 40, 280, [t('SchliesserZ', 'K1', { art: 'an' }), t('ZeitAb', 'K2', { T: 3 })]);
+  a.pfad(380, 40, 280, [t('SchliesserZ', 'K2', { art: 'ab' }), t('Leuchte', 'P1', L24)]);
+  return a.s;
+}
+// Behälter füllen mit Wahlschalter Hand – 0 – Automatik: Hand über S1/S0, Automatik über B1 (unten) und B2 (oben)
+function handNullAuto() {
+  const a = einMotor('Pumpe füllt Behälter: Wahlschalter Hand – 0 – Automatik'); ac1(a, 500, 700);
+  const NV = (n) => t('Niveauschalter', n, { kontakt: 'O' });
+  a.pfad(360, 40, null, [O('F2')]);
+  a.draht([360, 120], [360, 140]).teil('f8.Wahlschalter3', 'S3', 360, 160);
+  a.pfad(360, 180, null, [TO('S0'), par(TS('S1'), S('Q1'))]);                               // Hand
+  a.draht([400, 180], [520, 180]);                                                           // Automatik
+  a.pfad(520, 180, null, [par(NV('B1'), S('Q1')), NV('B2')]);
+  a.draht([420, 340], [520, 340]);
+  a.pfad(360, 340, 500, [QS('Q1', AC)]);
+  a.pfad(700, 40, 500, [S('Q1'), t('Leuchte', 'P1', L230)]);
+  return a.s;
+}
+// Pendelsteuerung: Endschalter B1 (rechts) und B2 (links) mit je Öffner und Schließer
+function pendel() {
+  const a = plan('Pendelsteuerung mit Endschaltern'); wendeHaupt(a); steuerAC(a, 140, 100, 240, 400, 40, 600, 920);
+  const ES = (n, k) => t('Endschalter', n, { kontakt: k });
+  a.pfad(480, 40, null, [O('F2'), TO('S0')]); a.draht([480, 200], [760, 200]);
+  a.pfad(480, 200, 600, [parw(80, TS('S1'), S('Q1'), ES('B2', 'S')), ES('B1', 'O'), O('Q2'), QS('Q1', AC)]);
+  a.pfad(760, 200, 600, [parw(80, TS('S2'), S('Q2'), ES('B1', 'S')), ES('B2', 'O'), O('Q1'), QS('Q2', AC)]);
+  return a.s;
+}
+// Pumpenwechsel: K1 = Bedarf (B2 oben setzt, B1 unten löscht); Stromstoßschalter K2 wechselt beim Abfall von K1
+function pumpenwechsel() {
+  const a = zweiMotoren('Zwei Pumpen im Wechsel (Pumpenwechsel)'); ac2(a, 520, 840);
+  const NV = (n) => t('Niveauschalter', n, { kontakt: 'S' });
+  a.pfad(480, 40, null, [O('F2'), O('F3')]); a.draht([480, 200], [840, 200]);
+  a.pfad(480, 200, 520, [par(NV('B2'), S('K1')), NV('B1'), KS('K1', AC)]);
+  a.pfad(600, 200, 520, [O('K1'), t('Stromstoss', 'K2', AC)]);
+  a.pfad(720, 200, 520, [S('K1'), S('K2'), QS('Q1', AC)]);
+  a.pfad(840, 200, 520, [S('K1'), O('K2'), QS('Q2', AC)]);
+  return a.s;
+}
+// Einzelkompensation: Kondensatorbatterie C1 (Dreieck) an den Motorklemmen hinter F2, schaltet mit Q1
+function kompensationMotor() {
+  const a = plan('Motor mit Einzelkompensation'), x = 140;
+  a.haupt(x, 100, [t('Sicherung3', 'F1', { In: 16 }), t('Hauptkontakt', 'Q1'), t('Motorschutz', 'F2', { In: 5, T: 2 })]);
+  a.teil('f8.Ruecksteller', 'F2', x + 100, 360).teil('f8.Motor', 'M1', x, 580).teil('f5.Kompensation', 'C1', 340, 540, { C: 7.152e-6, schaltung: 'D' });
+  LEITER.forEach((dx, n) => a.draht([x + dx, 380], [x + dx, 540]).draht([x + dx, 420 + 20 * n], [340 + dx, 420 + 20 * n], [340 + dx, 480]));
+  return direktSteuer(a);
+}
+
+const DAHL = ['Dahlander', 'Dahlanderschaltung', 'polumschaltbar', 'Polumschaltung', 'zwei Drehzahlen', 'Drehzahl', 'Doppelstern', 'YY', 'Motor'];
+const neu2 = [
+  // ------------------------------------------------- Motorsteuerungen
+  // Langsam (Δ): je Strang zwei Hälften in Reihe, Z_Str = 2 · √(32² + 24²) = 80 Ω an U_L = √3 · 230 V = 398,4 V
+  //   I_Str = 398,4 V / 80 Ω = 4,980 A, I_L = √3 · 4,980 A = 8,625 A; n = 60 · 50 Hz / 2 · (1 − 0,04) = 1440 1/min
+  // Schnell (YY): je Außenleiter zwei Hälften parallel, Z = 40 Ω / 2 = 20 Ω an 230 V → I_L = 11,5 A (je Hälfte 5,75 A);
+  //   n = 60 · 50 Hz / 1 · (1 − 0,04) = 2880 1/min
+  { ...B('dahlander', TH.motor, 3, [...DAHL, 'über AUS', 'Verriegelung'], 'f8.Dahlander',
+    ['Dahlanderschaltung: zwei Drehzahlen, Umschalten über AUS', 'Moteur Dahlander : deux vitesses, inversion par l’arrêt'],
+    ['S1 schaltet Q1: Der Motor liegt mit 1U-1V-1W am Netz und läuft in Dreieck langsam. Nach S0 schaltet S2 zuerst das Sternschütz Q3 (verbindet 1U-1V-1W) und über dessen Schließer Q2 (Netz an 2U-2V-2W): Doppelstern, doppelte Drehzahl. Q1 und Q3 sind gegenseitig verriegelt.',
+      'S1 enclenche Q1 : le moteur est alimenté par 1U-1V-1W et tourne lentement en triangle. Après S0, S2 enclenche d’abord le contacteur étoile Q3 (relie 1U-1V-1W) puis, par son contact NO, Q2 (réseau sur 2U-2V-2W) : double étoile, vitesse doublée. Q1 et Q3 sont verrouillés mutuellement.'],
+    ['Warum darf Q2 erst einschalten, wenn Q3 angezogen ist?', 'Pourquoi Q2 ne doit-il s’enclencher qu’après Q3 ?'],
+    dahlander(), [D(0.2, 'S1'), Lo(0.4, 'S1'), D(1.0, 'S2'), Lo(1.2, 'S2'), D(1.4, 'S0'), Lo(1.6, 'S0'), D(1.8, 'S2'), Lo(2.0, 'S2')], 2.3,
+    [{ name: 'M1', groesse: 'z.n', wert: 2880 }, { name: 'F3', groesse: 'i', wert: 11.5 }, { name: 'M1', groesse: 'i', wert: 5.75 }, { ...sp('Q1', 'Schuetzspule'), wert: 0 }, { ...sp('Q3', 'Schuetzspule'), wert: 1 }]),
+    oszi: [{ name: 'F2', groesse: 'i' }, { name: 'F3', groesse: 'i' }] },
+  // wie oben: K2 nach 3 s → Q1 ab, Q3 und Q2 an (Doppelstern): I_L = 11,5 A, n = 2880 1/min; vorher (Δ) I_L = 8,625 A, n = 1440 1/min
+  { ...B('dahlander-zeit', TH.motor, 3, [...DAHL, 'Zeitrelais', 'automatisch', 'langsam anfahren'], 'f8.Dahlander',
+    ['Dahlanderschaltung: langsam anfahren, nach Zeit schnell', 'Moteur Dahlander : démarrage en petite vitesse, puis grande vitesse temporisée'],
+    ['S1 setzt das Hilfsschütz K1; der Motor läuft zuerst langsam (Q1, Dreieck). Nach 3 s öffnet der verzögerte Öffner von K2 den Pfad von Q1, der verzögerte Schließer schaltet Q3 und danach Q2: Der Motor läuft schnell im Doppelstern.',
+      'S1 enclenche le contacteur auxiliaire K1 ; le moteur tourne d’abord lentement (Q1, triangle). Après 3 s, le contact NF temporisé de K2 ouvre le circuit de Q1, le contact NO temporisé enclenche Q3 puis Q2 : le moteur tourne vite en double étoile.'],
+    ['Welche Drehzahl hat der Motor nach 2 s, welche nach 4 s?', 'Quelle est la vitesse après 2 s, et après 4 s ?'],
+    dahlanderZeit(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 4,
+    [{ name: 'M1', groesse: 'z.n', wert: 2880 }, { name: 'M1', groesse: 'z.stufe', wert: 2 }, { name: 'F3', groesse: 'i', wert: 11.5 }, { ...sp('Q1', 'Schuetzspule'), wert: 0 }, { ...sp('Q2', 'Schuetzspule'), wert: 1 }]),
+    oszi: [{ name: 'F2', groesse: 'i' }, { name: 'F3', groesse: 'i' }] },
+  // H: S1 → Q1 (I = 4,6 A); S0 → aus; über 0 nach A: B1 (unten) nicht erreicht → Öffner B1 zu → Q1 füllt;
+  // B1 erreicht → Q1 hält sich; B2 (oben) erreicht → Q1 aus; Wasser sinkt unter B2: bleibt aus; unter B1: Q1 wieder an
+  B('hand-0-automatik', TH.motor, 2, ['Wahlschalter', 'Hand-0-Automatik', 'Hand', 'Automatik', 'drei Stellungen', 'Pumpe', 'Behälter füllen', 'Niveauschalter', 'Füllstand', 'Zweipunktregelung'], 'f8.Wahlschalter3',
+    ['Behälter füllen: Wahlschalter Hand – 0 – Automatik', 'Remplissage d’un réservoir : sélecteur manuel – 0 – automatique'],
+    ['Der Wahlschalter S3 hat drei Rastungen; jeder Klick dreht ihn eine Stellung weiter (0 → H → 0 → A). In „Hand“ wird die Pumpe mit S1 und S0 geschaltet, in „Automatik“ füllt sie den Behälter, sobald der Wasserstand unter den unteren Niveauschalter B1 fällt, bis der obere B2 erreicht ist.',
+      'Le sélecteur S3 a trois positions ; chaque clic le tourne d’une position (0 → H → 0 → A). En « manuel », la pompe est commandée par S1 et S0 ; en « automatique », elle remplit le réservoir dès que le niveau descend sous l’interrupteur bas B1, jusqu’à ce que l’interrupteur haut B2 soit atteint.'],
+    ['Warum liegt der Öffner F2 vor dem Wahlschalter und nicht im Automatikzweig?', 'Pourquoi le contact NF de F2 est-il placé avant le sélecteur et non dans la branche automatique ?'],
+    handNullAuto(), [Kl(0.2, 'S3'), D(0.4, 'S1'), Lo(0.6, 'S1'), D(1.0, 'S0'), Lo(1.2, 'S0'), Kl(1.4, 'S3'), Kl(1.6, 'S3'), Kl(2.0, 'B1'), Kl(2.4, 'B2'), Kl(2.8, 'B2'), Kl(3.2, 'B1')], 3.5,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { name: 'S3', groesse: 'z.stufe', wert: 2 }, { name: 'M1', groesse: 'i', wert: 4.6 }, { name: 'B1', groesse: 'z.betaetigt', wert: 0 }]),
+  // S1 → rechts (Q1); B1 betätigt → Öffner B1 trennt Q1, Schließer B1 startet Q2 (links); B2 betätigt → wieder rechts:
+  // Q1 = 1, Q2 = 0, I = 230 V / 50 Ω = 4,6 A
+  B('pendelsteuerung', TH.motor, 3, [...W, 'Pendelsteuerung', 'Endschalter', 'hin und her', 'automatische Umkehr', 'Wendeschaltung automatisch'], 'f8.Pendelsteuerung',
+    ['Pendelsteuerung mit Endschaltern', 'Commande en va-et-vient par fins de course'],
+    ['Der Schlitten fährt mit Q1 nach rechts. Erreicht er den Endschalter B1, trennt dessen Öffner Q1 und sein Schließer schaltet Q2 ein: Der Motor kehrt um, bis B2 wieder auf Rechtslauf schaltet. S0 hält die Bewegung an.',
+      'Le chariot se déplace vers la droite avec Q1. Lorsqu’il atteint la fin de course B1, le contact NF de celle-ci coupe Q1 et son contact NO enclenche Q2 : le moteur s’inverse jusqu’à ce que B2 repasse en marche à droite. S0 arrête le mouvement.'],
+    ['Was passiert, wenn B1 klemmt und betätigt bleibt?', 'Que se passe-t-il si B1 reste coincé en position actionnée ?'],
+    pendel(), [D(0.2, 'S1'), Lo(0.4, 'S1'), D(1.0, 'B1'), Lo(1.2, 'B1'), D(2.0, 'B2'), Lo(2.2, 'B2')], 2.5,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { ...sp('Q2', 'Schuetzspule'), wert: 0 }, { name: 'M1', groesse: 'z.richtung', wert: 1 }, { name: 'M1', groesse: 'i', wert: 4.6 }]),
+  // K2 wechselt bei jedem Abfall von K1 (am Anfang ist K1 aus → K2 = 1): 1. Pumpvorgang mit Q1 (K2 = 1), danach K2 = 0,
+  // 2. Pumpvorgang mit Q2: Q2 = 1, Q1 = 0, M2: I = 4,6 A
+  B('pumpenwechsel', TH.motor, 3, ['Pumpe', 'zwei Pumpen', 'Pumpenwechsel', 'Wechselbetrieb', 'Stromstoßschalter', 'Niveauschalter', 'Behälter leeren', 'Hebeanlage', 'Betriebsstunden'], 'f8.Pumpenwechsel',
+    ['Zwei Pumpen im Wechsel (Behälter leeren)', 'Deux pompes en alternance (vidange d’un réservoir)'],
+    ['Erreicht das Wasser den oberen Niveauschalter B2, zieht K1 an und hält sich, bis der untere B1 öffnet. Der Stromstoßschalter K2 wechselt jedes Mal, wenn K1 abfällt; so pumpt einmal M1 (Q1) und beim nächsten Mal M2 (Q2).',
+      'Quand l’eau atteint l’interrupteur de niveau haut B2, K1 s’enclenche et s’auto-maintient jusqu’à l’ouverture de l’interrupteur bas B1. Le télérupteur K2 change d’état à chaque retombée de K1 ; ainsi M1 (Q1) pompe une fois et M2 (Q2) la fois suivante.'],
+    ['Welche Pumpe läuft beim dritten Pumpvorgang?', 'Quelle pompe fonctionne au troisième cycle de pompage ?'],
+    pumpenwechsel(), [Kl(0.2, 'B1'), Kl(0.4, 'B2'), Kl(0.6, 'B2'), Kl(1.0, 'B1'), Kl(1.4, 'B1'), Kl(1.6, 'B2')], 1.9,
+    [{ ...sp('Q2', 'Schuetzspule'), wert: 1 }, { ...sp('Q1', 'Schuetzspule'), wert: 0 }, { name: 'K2', typ: 'f8.Stromstoss', groesse: 'an', wert: 0 }, { name: 'M2', groesse: 'i', wert: 4.6 }]),
+  // Motor allein: P = 3 · 4,6² · 40 Ω = 2539 W, Q_L = 3 · 4,6² · 30 Ω = 1904 var (cos φ = 0,8)
+  // Ziel cos φ = 0,95: Q_C = 1904 − 2539 · tan(arccos 0,95) = 1904 − 834,6 = 1070 var;
+  // Δ: C = Q_C / (3 · ω · U_L²) = 1070 / (3 · 314,16 · 398,4²) = 7,152 µF; I_C = ω · C · U_L = 0,8951 A;
+  // Netzstrom (F2) I = P / (√3 · 398,4 V · 0,95) = 3,874 A statt 4,6 A
+  { ...B('kompensation-motor', TH.motor, 3, ['Kompensation', 'Einzelkompensation', 'Blindstromkompensation', 'Kondensatorbatterie', 'cos phi', 'Leistungsfaktor', 'Motor', 'Blindleistung'], 'f5.kompensation',
+    ['Motor mit Einzelkompensation', 'Moteur avec compensation individuelle'],
+    ['Die Kondensatorbatterie C1 (Dreieck) liegt an den Motorklemmen und wird mit Q1 zugeschaltet. Sie liefert einen Teil der Blindleistung des Motors: Der Motorstrom bleibt 4,6 A, der Strom durch F2 sinkt auf 3,9 A.',
+      'La batterie de condensateurs C1 (triangle) est raccordée aux bornes du moteur et mise en service avec Q1. Elle fournit une partie de la puissance réactive du moteur : le courant du moteur reste 4,6 A, le courant dans F2 descend à 3,9 A.'],
+    ['Warum muss der Einstellstrom von F2 hier kleiner gewählt werden als der Motorstrom?', 'Pourquoi faut-il régler F2 à un courant plus faible que celui du moteur ?'],
+    kompensationMotor(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 0.8,
+    [{ name: 'F2', groesse: 'i', wert: 3.874 }, { name: 'M1', groesse: 'i', wert: 4.6 }, { name: 'C1', groesse: 'i', wert: 0.8951 }]),
+    zeiger: [{ name: 'F2', groesse: 'i' }, { name: 'M1', groesse: 'i' }, { name: 'C1', groesse: 'i' }] },
+
+  // ------------------------------------------------- Anlassverfahren
+  // Anlauf: I_A = 230 V / (50 Ω / 6) = 27,6 A (= 6 · 4,6 A) für TA = 2 s; danach I = 230 V / 50 Ω = 4,6 A.
+  // F2: 27,6 A > 1,2 · 5 A, aber nur 2 s < 3 s Auslösezeit → löst nicht aus; F1: 27,6 A < 1,45 · 25 A = 36,25 A
+  B('direktanlauf-anlaufstrom', TH.anlass, 2, ['Direktanlauf', 'Anlaufstrom', 'Einschaltstrom', 'Hochlauf', 'Hochlaufzeit', 'sechsfacher Strom', 'Motor', 'Sicherung träge'], 'f8.Anlaufstrom',
+    ['Direktanlauf: Anlaufstrom und Hochlauf', 'Démarrage direct : courant de démarrage et montée en vitesse'],
+    ['Beim Einschalten steht der Läufer noch: Der Motor nimmt 2 s lang den sechsfachen Bemessungsstrom auf (27,6 A), danach 4,6 A. Im Oszilloskop siehst du den Strom in L1 sinken, sobald der Motor hochgelaufen ist.',
+      'À l’enclenchement, le rotor est encore à l’arrêt : le moteur absorbe pendant 2 s six fois son courant assigné (27,6 A), puis 4,6 A. À l’oscilloscope, le courant dans L1 diminue dès que le moteur a atteint sa vitesse.'],
+    ['Warum löst F2 beim Anlauf nicht aus, obwohl der Strom weit über dem Einstellstrom liegt?', 'Pourquoi F2 ne déclenche-t-il pas au démarrage alors que le courant dépasse largement le courant de réglage ?'],
+    direktAnlaufstrom(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 3,
+    [{ name: 'M1', groesse: 'i', wert: 4.6 }, { name: 'M1', groesse: 'z.an', wert: 1 }, { name: 'F2', typ: 'f8.Motorschutz', groesse: 'an', wert: 0 }, { ...sp('Q1', 'Schuetzspule'), wert: 1 }]),
+  // Stern: I_A,Y = 230 V / (50 Ω / 6) = 27,6 A (direkt in Dreieck wären es √3 · 398,4 V / 8,333 Ω = 82,8 A = 3 · 27,6 A)
+  // nach 3 s Dreieck (hochgelaufen): I_Str = 398,4 V / 50 Ω = 7,967 A, I_L = √3 · 7,967 A = 13,80 A
+  B('stern-dreieck-anlaufstrom', TH.anlass, 3, [...YD, 'Anlaufstrom', 'Einschaltstrom', 'ein Drittel', 'Hochlauf', 'Zeitrelais'], 'f8.Anlaufstrom',
+    ['Stern-Dreieck-Anlauf: Anlaufstrom auf ein Drittel', 'Démarrage étoile-triangle : courant de démarrage réduit au tiers'],
+    ['Der Motor läuft in Stern an: Der Anlaufstrom beträgt 27,6 A statt 82,8 A im direkten Dreieckanlauf. Nach 2 s ist er hochgelaufen (4,6 A), nach 3 s schaltet K1 auf Dreieck um und der Strom steigt auf den Betriebswert 13,8 A.',
+      'Le moteur démarre en étoile : le courant de démarrage vaut 27,6 A au lieu de 82,8 A en démarrage direct en triangle. Après 2 s, il a atteint sa vitesse (4,6 A) ; après 3 s, K1 passe en triangle et le courant monte à sa valeur de service, 13,8 A.'],
+    ['Was passiert, wenn K1 schon nach 1 s umschaltet?', 'Que se passe-t-il si K1 commute déjà après 1 s ?'],
+    sternDreieckAnlaufstrom(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 4,
+    [{ name: 'F2', typ: 'f8.Motorschutz', groesse: 'i', wert: 13.80 }, { ...sp('Q2', 'Schuetzspule'), wert: 1 }, { ...sp('Q3', 'Schuetzspule'), wert: 0 }, { name: 'M1', groesse: 'z.an', wert: 1 }]),
+  // K1 nach 3 s: Q3 fällt ab; K2 gibt Q2 erst 0,1 s später frei (Pause ohne Strom); Dreieck: I_Str = 398,4 V / 50 Ω = 7,967 A, I_L = 13,80 A
+  B('stern-dreieck-pause', TH.anlass, 3, [...YD, 'Umschaltpause', 'Lichtbogen', 'Zeitrelais', 'zwei Zeitrelais'], 'f8.SternDreieck',
+    ['Stern-Dreieck-Anlauf mit Umschaltpause', 'Démarrage étoile-triangle avec pause de commutation'],
+    ['Nach 3 s öffnet K1 den Pfad des Sternschützes Q3 und startet K2. Erst 0,1 s später schaltet K2 das Dreieckschütz Q2 ein; die kurze Pause verhindert, dass der Lichtbogen am Sternschütz noch brennt, wenn Q2 schließt.',
+      'Après 3 s, K1 ouvre le circuit du contacteur étoile Q3 et lance K2. Ce n’est que 0,1 s plus tard que K2 enclenche le contacteur triangle Q2 ; cette courte pause évite que l’arc du contacteur étoile brûle encore quand Q2 se ferme.'],
+    ['Welchen Strom misst F2 zwischen 3,2 s und 3,3 s?', 'Quel courant F2 mesure-t-il entre 3,2 s et 3,3 s ?'],
+    sternDreieckPause(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 4,
+    [{ ...sp('Q2', 'Schuetzspule'), wert: 1 }, { ...sp('Q3', 'Schuetzspule'), wert: 0 }, { name: 'F2', typ: 'f8.Motorschutz', groesse: 'i', wert: 13.80 }, { name: 'M1', groesse: 'i', wert: 7.967 }]),
+
+  // ------------------------------------------------- Zeitschaltungen
+  // Einschaltwischer T = 2 s: S1 bei 0,2 s → P1 von 0,21 s bis 2,21 s an; bei 3 s: P1 = 0 W, Spule weiter erregt (I = 24 V / 480 Ω = 0,05 A)
+  B('wischrelais-ein', TH.zeit, 2, ['Wischrelais', 'Wischkontakt', 'Einschaltwischer', 'Impuls', 'Wischer', 'Schmierimpuls', 'Zeitrelais'], 'f8.Wischrelais',
+    ['Wischrelais als Einschaltwischer', 'Relais à impulsion à l’enclenchement'],
+    ['Schaltet S1 das Wischrelais K1 ein, schließt der Wischkontakt sofort und öffnet nach 2 s wieder, obwohl die Spule weiter Strom führt. P1 gibt so einen Impuls fester Länge, z. B. für eine Schmierpumpe.',
+      'Quand S1 enclenche le relais à impulsion K1, le contact à impulsion se ferme aussitôt et se rouvre après 2 s, bien que la bobine reste alimentée. P1 reçoit ainsi une impulsion de durée fixe, par exemple pour une pompe de graissage.'],
+    ['Was passiert, wenn S1 schon nach 1 s wieder ausgeschaltet wird?', 'Que se passe-t-il si S1 est coupé dès 1 s ?'],
+    wischrelais('ein'), [Kl(0.2, 'S1')], 3,
+    [{ name: 'P1', groesse: 'p', wert: 0, abs: 1e-6 }, { name: 'K1', typ: 'f8.Wischrelais', groesse: 'z.erregt', wert: 1 }, { name: 'K1', typ: 'f8.Wischrelais', groesse: 'i', wert: 0.05 }]),
+  // Ausschaltwischer T = 2 s: S1 ein bei 0,2 s (P1 bleibt aus), aus bei 1,0 s → P1 von 1,01 s bis 3,01 s an; bei 2 s: P1 = 2 W
+  B('wischrelais-aus', TH.zeit, 2, ['Wischrelais', 'Wischkontakt', 'Ausschaltwischer', 'Impuls beim Ausschalten', 'Wischer', 'Nachspülen', 'Zeitrelais'], 'f8.Wischrelais',
+    ['Wischrelais als Ausschaltwischer', 'Relais à impulsion au déclenchement'],
+    ['Beim Einschalten von S1 passiert am Ausgang nichts. Erst beim Ausschalten schließt der Wischkontakt von K1 für 2 s und P1 leuchtet, z. B. für einen Spülvorgang nach dem Abschalten einer Maschine.',
+      'À l’enclenchement de S1, rien ne se passe en sortie. Ce n’est qu’au déclenchement que le contact à impulsion de K1 se ferme pendant 2 s et que P1 s’allume, par exemple pour un rinçage après l’arrêt d’une machine.'],
+    ['Wie unterscheidet sich der Ausschaltwischer vom abfallverzögerten Zeitrelais?', 'En quoi l’impulsion au déclenchement diffère-t-elle du relais temporisé au repos ?'],
+    wischrelais('aus'), [Kl(0.2, 'S1'), Kl(1.0, 'S1')], 2,
+    [{ name: 'P1', groesse: 'p', wert: 2 }, { name: 'K1', typ: 'f8.Wischrelais', groesse: 'an', wert: 1 }, { name: 'S1', groesse: 'z.betaetigt', wert: 0 }]),
+  // S1 ein bei 0,2 s → K1 nach 2 s (2,2 s) → K2 sofort → P1 an; S1 aus bei 3,0 s → K1 sofort ab, K2 hält 3 s → P1 aus bei 6,0 s
+  // bei 4,5 s: P1 = 2 W (Nachlauf), K1 = 0, K2 = 1
+  B('ein-aus-verzoegert', TH.zeit, 2, ['Zeitrelais', 'Einschaltverzögerung', 'Ausschaltverzögerung', 'anzugverzögert', 'abfallverzögert', 'ein- und ausschaltverzögert', 'Timer'], 'f8.ZeitAb',
+    ['Ein- und ausschaltverzögerte Leuchte', 'Voyant temporisé à l’enclenchement et au déclenchement'],
+    ['Das anzugverzögerte K1 (2 s) startet das abfallverzögerte K2 (3 s). P1 leuchtet 2 s nach dem Einschalten von S1 auf und erlischt erst 3 s nach dem Ausschalten.',
+      'Le relais temporisé au travail K1 (2 s) lance le relais temporisé au repos K2 (3 s). P1 s’allume 2 s après l’enclenchement de S1 et ne s’éteint que 3 s après le déclenchement.'],
+    ['Was passiert, wenn S1 nur 1 s lang eingeschaltet bleibt?', 'Que se passe-t-il si S1 ne reste enclenché que 1 s ?'],
+    einAusVerzoegert(), [Kl(0.2, 'S1'), Kl(3.0, 'S1')], 4.5,
+    [{ name: 'P1', groesse: 'p', wert: 2 }, { name: 'K1', typ: 'f8.ZeitAn', groesse: 'an', wert: 0 }, { name: 'K2', typ: 'f8.ZeitAb', groesse: 'an', wert: 1 }]),
+
+  // ------------------------------------------------- Schutz und Meldung
+  // Hochlaufzeit 4 s: I_A = 27,6 A > 1,2 · 5 A länger als T = 2 s → F2 löst bei 2,2 s aus, Q1 fällt ab
+  B('schweranlauf', TH.schutz, 3, ['Schweranlauf', 'Anlaufstrom', 'Hochlaufzeit', 'Motorschutz', 'löst beim Anlauf aus', 'Überlast', 'Auslöseklasse'], 'f8.Anlaufueberbrueckung',
+    ['Schweranlauf: Motorschutz löst beim Anlauf aus', 'Démarrage difficile : le relais thermique déclenche au démarrage'],
+    ['Eine große Schwungmasse verlängert den Hochlauf auf 4 s. So lange fließt der Anlaufstrom von 27,6 A; das Motorschutzrelais F2 (Auslösezeit 2 s) löst aus, bevor der Motor seine Drehzahl erreicht hat.',
+      'Une grande masse d’inertie prolonge le démarrage à 4 s. Le courant de démarrage de 27,6 A circule aussi longtemps ; le relais thermique F2 (temporisation 2 s) déclenche avant que le moteur ait atteint sa vitesse.'],
+    ['Welche zwei Abhilfen gibt es, ohne den Motor ungeschützt zu lassen?', 'Quelles sont les deux solutions qui ne laissent pas le moteur sans protection ?'],
+    schweranlauf(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 3,
+    [{ name: 'F2', typ: 'f8.Motorschutz', groesse: 'an', wert: 1 }, { ...sp('Q1', 'Schuetzspule'), wert: 0 }, { name: 'M1', groesse: 'z.an', wert: 0 }]),
+  // Q2 parallel zu F2: Stromteilung 1 mΩ (Kontakt) zu 10 mΩ (Heizleiter): I_F2 = 27,6 A · 1/11 = 2,509 A < 6 A → keine Auslösung;
+  // Motor nach 4,2 s hochgelaufen, K1 schaltet Q2 bei 5,2 s ab → F2 führt 4,6 A < 6 A
+  B('anlaufueberbrueckung', TH.schutz, 3, ['Anlaufüberbrückung', 'Motorschutz überbrücken', 'Schweranlauf', 'Überbrückungsschütz', 'Anlaufstrom', 'Zeitrelais', 'Zentrifuge'], 'f8.Anlaufueberbrueckung',
+    ['Anlaufüberbrückung des Motorschutzes', 'Shuntage du relais thermique au démarrage'],
+    ['Während des Schweranlaufs überbrückt das Schütz Q2 das Motorschutzrelais F2; der Anlaufstrom fließt fast ganz über die Kontakte von Q2. Nach 5 s schaltet das Zeitrelais K1 die Überbrückung ab und F2 überwacht wieder den Betriebsstrom.',
+      'Pendant le démarrage difficile, le contacteur Q2 shunte le relais thermique F2 ; le courant de démarrage passe presque entièrement par les contacts de Q2. Après 5 s, le relais temporisé K1 supprime le shuntage et F2 surveille de nouveau le courant de service.'],
+    ['Wie groß ist der Strom durch F2 während der Überbrückung?', 'Quel est le courant dans F2 pendant le shuntage ?'],
+    anlaufUeberbrueckung(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 6,
+    [{ name: 'F2', typ: 'f8.Motorschutz', groesse: 'an', wert: 0 }, { name: 'F2', typ: 'f8.Motorschutz', groesse: 'i', wert: 4.6 }, { ...sp('Q2', 'Schuetzspule'), wert: 0 }, { name: 'M1', groesse: 'i', wert: 4.6 }]),
+  // Motor läuft (nach 1 s hochgelaufen). L1 bei 3 s unterbrochen: unter Last halbe Strangimpedanz (25 Ω), V und W in Reihe an 398,4 V:
+  // I = 398,4 V / 50 Ω = 7,967 A = √3 · 4,6 A > 6 A → F2 löst 2 s nach dem Stromanstieg (3,2 s) bei 5,2 s aus
+  B('phasenausfall-last', TH.schutz, 3, ['Phasenausfall', 'unter Last', 'Zweiphasenlauf', 'Stromanstieg', 'Motorschutz löst aus', 'Leiterunterbrechung', 'Sicherung durchgebrannt', 'Wurzel 3'], 'f8.Phasenausfall',
+    ['Phasenausfall unter Last: Strom steigt, Motorschutz löst aus', 'Perte de phase en charge : le courant augmente, le relais thermique déclenche'],
+    ['Der belastete Motor läuft. Ein Klick auf X2 unterbricht L1: Der Motor läuft auf zwei Phasen weiter, muss die gleiche Leistung aber über zwei Leiter beziehen. Der Strom steigt auf das √3-Fache (8 A), F2 löst nach 2 s aus.',
+      'Le moteur chargé tourne. Un clic sur X2 coupe L1 : le moteur continue sur deux phases, mais doit prélever la même puissance par deux conducteurs. Le courant monte à √3 fois sa valeur (8 A), F2 déclenche après 2 s.'],
+    ['Warum steigt der Strom gerade auf das 1,73-Fache?', 'Pourquoi le courant est-il multiplié précisément par 1,73 ?'],
+    phasenausfallMotor('Phasenausfall unter Last', MA(1, { last: true })), [D(0.2, 'S1'), Lo(0.4, 'S1'), Kl(3.0, 'X2')], 6,
+    [{ name: 'F2', typ: 'f8.Motorschutz', groesse: 'an', wert: 1 }, { ...sp('Q1', 'Schuetzspule'), wert: 0 }, { name: 'X2', groesse: 'z.betaetigt', wert: 1 }]),
+  // L1 schon vor dem Einschalten unterbrochen: kein Drehfeld, Läufer bleibt stehen (Z/6 = 8,333 Ω je Strang):
+  // I = 398,4 V / (2 · 8,333 Ω) = 23,90 A > 6 A → F2 löst bei 2,2 s aus
+  B('phasenausfall-anlauf', TH.schutz, 3, ['Phasenausfall', 'läuft nicht an', 'brummt', 'kein Drehfeld', 'Anlauf', 'Motorschutz', 'Leiterunterbrechung'], 'f8.Phasenausfall',
+    ['Anlauf mit fehlender Phase', 'Démarrage avec une phase manquante'],
+    ['L1 ist schon vor dem Einschalten unterbrochen. Zwei Stränge liegen in Reihe an 400 V; ohne Drehfeld entsteht kein Anzugsmoment, der Motor brummt nur und zieht fast den Anlaufstrom, bis F2 auslöst.',
+      'L1 est déjà coupé avant l’enclenchement. Deux enroulements sont en série sous 400 V ; sans champ tournant, il n’y a pas de couple de démarrage, le moteur ne fait que ronronner et absorbe presque le courant de démarrage jusqu’au déclenchement de F2.'],
+    ['Warum läuft der Motor nicht an, obwohl Strom fließt?', 'Pourquoi le moteur ne démarre-t-il pas alors que du courant circule ?'],
+    phasenausfallMotor('Anlauf mit fehlender Phase', MA(1)), [Kl(0.1, 'X2'), D(0.2, 'S1'), Lo(0.4, 'S1')], 3,
+    [{ name: 'F2', typ: 'f8.Motorschutz', groesse: 'an', wert: 1 }, { ...sp('Q1', 'Schuetzspule'), wert: 0 }, { name: 'M1', groesse: 'z.an', wert: 0 }]),
+];
+
 // Reihenfolge der Bibliothek: nach Thema, darin nach Stufe (stabil)
-export const beispiele = [...alt, ...neu].map((b, n) => [b, n])
+export const beispiele = [...alt, ...neu, ...neu2].map((b, n) => [b, n])
   .sort((p, q) => THEMEN.indexOf(p[0].thema) - THEMEN.indexOf(q[0].thema) || p[0].stufe - q[0].stufe || p[1] - q[1]).map((p) => p[0]);

@@ -72,3 +72,11 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
   .qr-adresse { font-size: 9pt; }
   @page { size: A4 portrait; margin: 1.2cm; }
 }
+
+/* iPhone-App koppeln */
+.karte h3 { font-size: 16px; margin: 14px 0 0; }
+.app-code-feld { margin: 6px 0 12px; }
+.app-code-feld[hidden] { display: none; }
+.app-code { font: 700 clamp(40px, 13vw, 64px)/1.1 ui-monospace, Menlo, monospace; letter-spacing: 0.08em; text-align: center;
+  padding: 10px 0; user-select: all; -webkit-user-select: all; font-variant-numeric: tabular-nums; }
+.app-code-zeile { justify-content: center; }

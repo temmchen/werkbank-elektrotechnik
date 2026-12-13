@@ -1,5 +1,5 @@
 // Bibliothek ohne DOM: Einträge aus den Beispielen aller Bereiche, Suche (mehrere Wörter = UND, Umlaute und Akzente
-// egal, beide Sprachen), Filter (Bereich, Thema, Stufe, Favoriten), Sortierung, Gliederung Bereich → Thema.
+// egal, beide Sprachen), Filter (Bereich, Thema, Stufe, Favoriten, Bode-Diagramm), Sortierung, Gliederung Bereich → Thema.
 // Beispiele ohne thema/stufe/stichworte sind erlaubt (Thema „Allgemein“, Stufe unbekannt).
 
 /// Suchtext vereinheitlichen: klein, ohne Akzente, ß → ss, ä/ö/ü auch als ae/oe/ue geschrieben, Satzzeichen → Leerzeichen
@@ -20,6 +20,7 @@ export function eintraege(bereiche, katalog, sprache = 'de', allgemein = { de: '
     for (const bsp of ber.beispiele ?? []) {
       const themaObj = bsp.thema ?? allgemein;
       const teile = [...beide(bsp.titel), ...beide(bsp.text), ...beide(bsp.frage), ...beide(bsp.thema), ...(Array.isArray(bsp.stichworte) ? bsp.stichworte : []), ...beide(ber.name)];
+      if (bsp.bode) teile.push('Bode', 'Bode-Diagramm', 'Frequenzgang', 'Ortskurve', 'Nyquist', 'diagramme de Bode', 'réponse en fréquence');
       for (const b of bsp.schaltung?.bauteile ?? []) {
         const def = katalog[b.typ];
         teile.push(b.name ?? '', b.typ, ...beide(def?.name));
@@ -27,7 +28,7 @@ export function eintraege(bereiche, katalog, sprache = 'de', allgemein = { de: '
       aus.push({
         schluessel: `${ber.id}/${bsp.id}`, ber, bsp, nr: nr++,
         titel: sprachig(bsp.titel, sprache) || bsp.id, thema: sprachig(themaObj, sprache), themaKey: normal(sprachig(themaObj, 'de')) || 'allgemein',
-        stufe: [1, 2, 3].includes(bsp.stufe) ? bsp.stufe : null, bereichName: sprachig(ber.name, sprache),
+        stufe: [1, 2, 3].includes(bsp.stufe) ? bsp.stufe : null, bereichName: sprachig(ber.name, sprache), bode: !!bsp.bode,
         such: ' ' + normal(teile.join(' ')) + ' ',
       });
     }
@@ -42,14 +43,15 @@ export function passt(e, frage) {
   return w.every((x) => (x.length <= 3 ? e.such.includes(' ' + x) : e.such.includes(x)));
 }
 
-/// filter: { frage, bereich, thema (themaKey), stufen: Set|Array, nurFavoriten, favoriten: Set }
+/// filter: { frage, bereich, thema (themaKey), stufen: Set|Array, nurFavoriten, favoriten: Set, nurBode }
 export function filtere(liste, f = {}) {
   const stufen = new Set(f.stufen ?? []);
   return liste.filter((e) => (!f.frage || passt(e, f.frage))
     && (!f.bereich || e.ber.id === f.bereich)
     && (!f.thema || e.themaKey === f.thema)
     && (!stufen.size || stufen.has(e.stufe))
-    && (!f.nurFavoriten || f.favoriten?.has(e.schluessel)));
+    && (!f.nurFavoriten || f.favoriten?.has(e.schluessel))
+    && (!f.nurBode || e.bode));
 }
 
 /// sortierung: 'reihe' (Reihenfolge der Bibliothek) | 'name'

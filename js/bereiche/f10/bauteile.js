@@ -3,6 +3,7 @@
 // Zustände werden exakt (Halteglied nullter Ordnung) fortgeschrieben, damit Sprungantworten stimmen.
 import { L, R, K, P, T } from '../../core/symbol.js';
 import { fmt } from '../../core/einheit.js';
+import { K as C, plus, mal, durch, skal } from '../../core/komplex.js';
 
 const N = (de, fr) => ({ de, fr });
 const EA = [{ id: 'e', x: -40, y: 0 }, { id: 'y', x: 40, y: 0 }];
@@ -49,6 +50,15 @@ function schritt2(z, A, B, u, dt) {
 }
 const pt1 = (x, u, T, dt) => { const a = Math.exp(-dt / Math.max(T, 1e-6)); return a * x + (1 - a) * u; };
 
+// ------------------------------------------------------------ Frequenzgang G(jω) (für Bode-Diagramm und Ortskurve)
+// Jede lineare Blockdefinition trägt G(p, w) → {re, im} mit den Parametern p und der Kreisfrequenz w in rad/s.
+// Nichtlineare Blöcke (Zweipunkt, Dreipunkt, Begrenzer, Totzone, Multiplizierer) haben kein G. Begrenzungen (begr) bleiben unberücksichtigt.
+const EINS = C(1, 0);
+const jw = (w) => C(0, w);
+const pt1G = (w, T) => durch(EINS, C(1, w * T));                         // 1/(1 + jωT)
+const dG = (w, Tv, T1) => (T1 > 0 ? durch(C(0, w * Tv), C(1, w * T1)) : C(0, w * Tv));   // jωT_v/(1 + jωT_1), T_1 = 0: ideal
+const iG = (w, Ki) => C(0, -Ki / Math.max(w, 1e-12));                     // K_I/(jω)
+
 // ------------------------------------------------------------ Parameter
 const Z = (id, de, fr, einheit, std, mehr = {}) => ({ id, name: N(de, fr), einheit, std, lauf: true, ...mehr });
 const BEGR = [
@@ -94,12 +104,21 @@ const summen = [
   { typ: 'f10.Summe2', kb: 'K', name: N('Summierstelle (2 Eingänge)', 'Comparateur / sommateur (2 entrées)'), gruppe: 'verknuepfung', steckbrief: 'f10.summe',
     pins: [{ id: 'a', x: -40, y: 0 }, { id: 'b', x: 0, y: 40 }, { id: 'y', x: 40, y: 0 }], box: [-40, -14, 40, 40],
     param: [{ id: 'sa', name: N('Vorzeichen links', 'Signe gauche'), art: 'wahl', std: '+', wahl: VZ }, { id: 'sb', name: N('Vorzeichen unten', 'Signe bas'), art: 'wahl', std: '-', wahl: VZ }],
+    // Blockmodell: y = s_a·a + s_b·b; vorzeichen(p) nennt s je Eingang (Vergleicher: a = w mit +, b = x mit −); G(p, w, pin) = s_pin
+    vorzeichen: (p) => ({ a: vz(p.sa), b: vz(p.sb) }), G: (p, w, pin = 'a') => C(vz(pin === 'b' ? p.sb : p.sa), 0),
     signal: { ein: ['a', 'b'], aus: ['y'], direkt: true, y: (e, z, p) => [vz(p.sa) * e[0] + vz(p.sb) * e[1]] }, zeichne: summeZ(2) },
   { typ: 'f10.Summe3', kb: 'K', name: N('Summierstelle (3 Eingänge)', 'Sommateur (3 entrées)'), gruppe: 'verknuepfung', steckbrief: 'f10.summe',
     pins: [{ id: 'a', x: -40, y: 0 }, { id: 'b', x: 0, y: 40 }, { id: 'c', x: 0, y: -40 }, { id: 'y', x: 40, y: 0 }], box: [-40, -40, 40, 40],
     param: [{ id: 'sa', name: N('Vorzeichen links', 'Signe gauche'), art: 'wahl', std: '+', wahl: VZ }, { id: 'sb', name: N('Vorzeichen unten', 'Signe bas'), art: 'wahl', std: '-', wahl: VZ },
       { id: 'sc', name: N('Vorzeichen oben', 'Signe haut'), art: 'wahl', std: '+', wahl: VZ }],
+    vorzeichen: (p) => ({ a: vz(p.sa), b: vz(p.sb), c: vz(p.sc) }), G: (p, w, pin = 'a') => C(vz(pin === 'b' ? p.sb : pin === 'c' ? p.sc : p.sa), 0),
     signal: { ein: ['a', 'b', 'c'], aus: ['y'], direkt: true, y: (e, z, p) => [vz(p.sa) * e[0] + vz(p.sb) * e[1] + vz(p.sc) * e[2]] }, zeichne: summeZ(3) },
+  // Multiplizierer: y = K · a · b (nichtlinear, deshalb ohne G)
+  { typ: 'f10.Mult', kb: 'K', name: N('Multiplizierer', 'Multiplicateur'), gruppe: 'verknuepfung', steckbrief: 'f10.mult',
+    pins: [{ id: 'a', x: -40, y: 0 }, { id: 'b', x: 0, y: 40 }, { id: 'y', x: 40, y: 0 }], box: [-40, -14, 40, 40],
+    param: [Z('K', 'Faktor K', 'Facteur K', '', 1)],
+    signal: { ein: ['a', 'b'], aus: ['y'], direkt: true, y: (e, z, p) => [p.K * e[0] * e[1]] },
+    zeichne: () => K(0, 0, 12) + L(-40, 0, -12, 0) + L(0, 12, 0, 40) + L(12, 0, 40, 0) + L(-7, -7, 7, 7) + L(-7, 7, 7, -7) },
 ];
 
 // ------------------------------------------------------------ Übertragungsglieder
@@ -110,32 +129,32 @@ const pt2Werte = (p) => {
 };
 const glieder = [
   { typ: 'f10.P', kb: 'G', name: N('P-Glied', 'Élément P'), steckbrief: 'f10.p', param: [Z('KP', 'Proportionalbeiwert K_P', 'Coefficient proportionnel K_P', '', 2)],
-    signal: { ein: ['e'], aus: ['y'], direkt: true, y: (e, z, p) => [p.KP * e[0]] }, bild: () => sprungBild() },
+    G: (p) => C(p.KP, 0), signal: { ein: ['e'], aus: ['y'], direkt: true, y: (e, z, p) => [p.KP * e[0]] }, bild: () => sprungBild() },
   { typ: 'f10.I', kb: 'G', name: N('I-Glied', 'Élément I'), steckbrief: 'f10.i',
     param: [{ id: 'angabe', name: N('Angabe', 'Donnée'), art: 'wahl', std: 'KI', wahl: [{ w: 'KI', name: N('Integrierbeiwert K_I', 'Coefficient d’intégration K_I') }, { w: 'TI', name: N('Integrierzeit T_I', 'Temps d’intégration T_I') }] },
       Z('KI', 'Integrierbeiwert K_I', 'Coefficient d’intégration K_I', '1/s', 1), Z('TI', 'Integrierzeit T_I', 'Temps d’intégration T_I', 's', 1, { min: 0.001 }), Z('y0', 'Anfangswert', 'Valeur initiale', '', 0)],
-    signal: { ein: ['e'], aus: ['y'], direkt: false, init: (p) => ({ x: p.y0 ?? 0 }), y: (e, z) => [z.x], nach: (e, z, p, dt) => { z.x += ki(p) * e[0] * dt; } },
+    G: (p, w) => iG(w, ki(p)), signal: { ein: ['e'], aus: ['y'], direkt: false, init: (p) => ({ x: p.y0 ?? 0 }), y: (e, z) => [z.x], nach: (e, z, p, dt) => { z.x += ki(p) * e[0] * dt; } },
     bild: () => kurve((u) => 1.1 * u) },
   { typ: 'f10.D', kb: 'G', name: N('D-Glied (ideal oder mit Verzögerung T_1)', 'Élément D (idéal ou avec retard T_1)'), steckbrief: 'f10.d',
     param: [Z('KD', 'Differenzierbeiwert K_D', 'Coefficient de dérivation K_D', 's', 1), Z('T1', 'Verzögerung T_1 (0 = ideal)', 'Retard T_1 (0 = idéal)', 's', 0.1, { min: 0 })],
-    signal: { ein: ['e'], aus: ['y'], direkt: true, init: () => ({ x: 0, alt: 0 }),
+    G: (p, w) => dG(w, p.KD, p.T1), signal: { ein: ['e'], aus: ['y'], direkt: true, init: () => ({ x: 0, alt: 0 }),
       y: (e, z, p, t, dt) => [p.T1 > 0 ? p.KD / p.T1 * (e[0] - z.x) : p.KD * (e[0] - z.alt) / dt],
       nach: (e, z, p, dt) => { z.x = pt1(z.x, e[0], p.T1, dt); z.alt = e[0]; } },
     bild: () => kurve((u) => Math.exp(-u / 0.1)) },
   { typ: 'f10.PT1', kb: 'G', name: N('PT1-Glied', 'Élément PT1'), steckbrief: 'f10.pt1',
     param: [Z('K', 'Proportionalbeiwert K', 'Gain K', '', 1), Z('T', 'Zeitkonstante T', 'Constante de temps T', 's', 1, { min: 0.001 })],
-    signal: { ein: ['e'], aus: ['y'], direkt: false, init: () => ({ x: 0 }), y: (e, z, p) => [p.K * z.x], nach: (e, z, p, dt) => { z.x = pt1(z.x, e[0], p.T, dt); } },
+    G: (p, w) => skal(pt1G(w, p.T), p.K), signal: { ein: ['e'], aus: ['y'], direkt: false, init: () => ({ x: 0 }), y: (e, z, p) => [p.K * z.x], nach: (e, z, p, dt) => { z.x = pt1(z.x, e[0], p.T, dt); } },
     bild: () => kurve((u) => 0.9 * (1 - Math.exp(-u / 0.2))) },
   { typ: 'f10.PT2', kb: 'G', name: N('PT2-Glied', 'Élément PT2'), steckbrief: 'f10.pt2',
     param: [{ id: 'form', name: N('Angabe', 'Donnée'), art: 'wahl', std: 'D', wahl: [{ w: 'D', name: N('Zeitkonstante T und Dämpfung D', 'Constante de temps T et amortissement D') }, { w: 'T1T2', name: N('Zwei Zeitkonstanten T_1, T_2', 'Deux constantes de temps T_1, T_2') }] },
       Z('K', 'Proportionalbeiwert K', 'Gain K', '', 1), Z('T', 'Zeitkonstante T = 1/ω_0', 'Constante de temps T = 1/ω_0', 's', 0.1, { min: 0.001 }),
       Z('D', 'Dämpfung D', 'Amortissement D', '', 0.3, { min: 0 }), Z('T1', 'Zeitkonstante T_1', 'Constante de temps T_1', 's', 0.5, { min: 0.001 }), Z('T2', 'Zeitkonstante T_2', 'Constante de temps T_2', 's', 0.2, { min: 0.001 })],
-    signal: { ein: ['e'], aus: ['y'], direkt: false, init: () => ({ x: [0, 0] }), y: (e, z, p) => [z.x[0]],
+    G: (p, w) => { const { T, D } = pt2Werte(p); return durch(C(p.K, 0), C(1 - w * w * T * T, 2 * D * T * w)); }, signal: { ein: ['e'], aus: ['y'], direkt: false, init: () => ({ x: [0, 0] }), y: (e, z, p) => [z.x[0]],
       nach: (e, z, p, dt) => { const { T, D } = pt2Werte(p); schritt2(z, [[0, 1], [-1 / (T * T), -2 * D / T]], [0, p.K / (T * T)], e[0], dt); } },
     bild: pt2Bild },
   { typ: 'f10.PTt', kb: 'G', name: N('Totzeitglied (PTt)', 'Élément à retard pur (PTt)'), steckbrief: 'f10.ptt',
     param: [Z('Tt', 'Totzeit T_t', 'Temps mort T_t', 's', 0.5, { min: 0.001 }), Z('K', 'Proportionalbeiwert K', 'Gain K', '', 1)],
-    signal: { ein: ['e'], aus: ['y'], direkt: false, init: () => ({ buf: null, i: 0 }), y: (e, z, p) => [z.buf ? p.K * z.buf[z.i] : 0],
+    G: (p, w) => C(p.K * Math.cos(w * p.Tt), -p.K * Math.sin(w * p.Tt)), signal: { ein: ['e'], aus: ['y'], direkt: false, init: () => ({ buf: null, i: 0 }), y: (e, z, p) => [z.buf ? p.K * z.buf[z.i] : 0],
       nach: (e, z, p, dt) => {
         const n = Math.max(1, Math.round(p.Tt / dt));
         if (!z.buf || z.buf.length !== n) { z.buf = new Float64Array(n); z.i = 0; }
@@ -144,9 +163,23 @@ const glieder = [
     bild: () => sprungBild(0.6, 0.45) },
   { typ: 'f10.IT1', kb: 'G', name: N('IT1-Glied', 'Élément IT1'), steckbrief: 'f10.it1',
     param: [Z('KI', 'Integrierbeiwert K_I', 'Coefficient d’intégration K_I', '1/s', 1), Z('T', 'Zeitkonstante T', 'Constante de temps T', 's', 0.5, { min: 0.001 })],
-    signal: { ein: ['e'], aus: ['y'], direkt: false, init: () => ({ x: [0, 0] }), y: (e, z) => [z.x[1]],
+    G: (p, w) => mal(iG(w, p.KI), pt1G(w, p.T)), signal: { ein: ['e'], aus: ['y'], direkt: false, init: () => ({ x: [0, 0] }), y: (e, z) => [z.x[1]],
       nach: (e, z, p, dt) => { const T = Math.max(p.T, 1e-4); schritt2(z, [[-1 / T, 0], [p.KI, 0]], [1 / T, 0], e[0], dt); } },
     bild: () => kurve((u) => 1.2 * (u - 0.15 * (1 - Math.exp(-u / 0.15)))) },
+  // PTn: n gleiche PT1-Glieder hintereinander, G = K/(1 + jωT)^n
+  { typ: 'f10.PTn', kb: 'G', name: N('PTn-Glied (n gleiche Zeitkonstanten)', 'Élément PTn (n constantes de temps égales)'), steckbrief: 'f10.ptn',
+    param: [Z('K', 'Proportionalbeiwert K', 'Gain K', '', 1), Z('T', 'Zeitkonstante T je Stufe', 'Constante de temps T par étage', 's', 0.5, { min: 0.001 }),
+      Z('n', 'Ordnung n', 'Ordre n', '', 3, { min: 1, max: 10, schritt: 1 })],
+    G: (p, w) => { let g = C(p.K, 0); const n = Math.max(1, Math.round(p.n)); for (let k = 0; k < n; k++) g = mal(g, pt1G(w, p.T)); return g; },
+    signal: { ein: ['e'], aus: ['y'], direkt: false, init: () => ({ x: [] }), y: (e, z, p) => [p.K * (z.x[Math.max(1, Math.round(p.n)) - 1] ?? 0)],
+      nach: (e, z, p, dt) => { const n = Math.max(1, Math.round(p.n)); let u = e[0]; for (let k = 0; k < n; k++) { const a = z.x[k] ?? 0; z.x[k] = pt1(a, u, p.T, dt); u = a; } } },
+    bild: () => kurve((u) => 0.9 * (1 - Math.exp(-u / 0.12) * (1 + u / 0.12 + (u / 0.12) ** 2 / 2))) },
+  // Allpass 1. Ordnung: G = K · (1 − jωT)/(1 + jωT) = K · (2/(1 + jωT) − 1); Betrag K bei allen Frequenzen, Phase −2·arctan(ωT)
+  { typ: 'f10.Allpass', kb: 'G', name: N('Allpass 1. Ordnung', 'Passe-tout du 1er ordre'), steckbrief: 'f10.allpass',
+    param: [Z('K', 'Proportionalbeiwert K', 'Gain K', '', 1), Z('T', 'Zeitkonstante T', 'Constante de temps T', 's', 0.5, { min: 0.001 })],
+    G: (p, w) => skal(durch(C(1, -w * p.T), C(1, w * p.T)), p.K),
+    signal: { ein: ['e'], aus: ['y'], direkt: true, init: () => ({ x: 0 }), y: (e, z, p) => [p.K * (2 * z.x - e[0])], nach: (e, z, p, dt) => { z.x = pt1(z.x, e[0], p.T, dt); } },
+    bild: () => L(-24, 2, 26, 2) + P('M-22 2 L-17 2 L-17 14 ' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => `L${(-17 + 5 * k).toFixed(1)} ${(2 - 12 * (1 - 2 * Math.exp(-k / 2.5))).toFixed(1)}`).join(' ') + ' L26 -10') },
 ].map((d) => ({ ...d, gruppe: 'glieder', pins: EA, box: BOX, zeichne: glied(d.bild) }));
 
 // ------------------------------------------------------------ Regler
@@ -161,15 +194,15 @@ const TV = Z('Tv', 'Vorhaltzeit T_v', 'Temps d’action dérivée T_v', 's', 0.2
 const T1 = Z('T1', 'Verzögerung des D-Anteils T_1', 'Retard de l’action D T_1', 's', 0.02, { min: 0.001 });
 const regler = [
   { typ: 'f10.PRegler', name: N('P-Regler', 'Régulateur P'), steckbrief: 'f10.p_regler', param: [KP, ...BEGR],
-    signal: { ein: ['e'], aus: ['y'], direkt: true, y: (e, z, p) => [begrenze(p.KP * e[0], p)] }, bild: () => sprungBild(0.5) },
+    G: (p) => C(p.KP, 0), signal: { ein: ['e'], aus: ['y'], direkt: true, y: (e, z, p) => [begrenze(p.KP * e[0], p)] }, bild: () => sprungBild(0.5) },
   { typ: 'f10.PI', name: N('PI-Regler', 'Régulateur PI'), steckbrief: 'f10.pi', param: [KP, TN, ...BEGR],
-    signal: { ein: ['e'], aus: ['y'], direkt: true, init: () => ({ i: 0, sat: 0 }), y: (e, z, p) => [satt(z, p.KP * (e[0] + z.i / p.Tn), p)], nach: (e, z, p, dt) => integriere(z, e[0], dt) },
+    G: (p, w) => skal(plus(EINS, iG(w, 1 / p.Tn)), p.KP), signal: { ein: ['e'], aus: ['y'], direkt: true, init: () => ({ i: 0, sat: 0 }), y: (e, z, p) => [satt(z, p.KP * (e[0] + z.i / p.Tn), p)], nach: (e, z, p, dt) => integriere(z, e[0], dt) },
     bild: () => pfad([[0, 0], [0.1, 0], [0.1, 0.3], [1, 1.1]]) },
   { typ: 'f10.PD', name: N('PD-Regler', 'Régulateur PD'), steckbrief: 'f10.pd', param: [KP, TV, T1, ...BEGR],
-    signal: { ein: ['e'], aus: ['y'], direkt: true, init: () => ({ d: 0, alt: 0 }), y: (e, z, p, t, dt) => [begrenze(p.KP * (e[0] + dAnteil(z, e[0], p, dt)), p)], nach: (e, z, p, dt) => dNach(z, e[0], p, dt) },
+    G: (p, w) => skal(plus(EINS, dG(w, p.Tv, p.T1)), p.KP), signal: { ein: ['e'], aus: ['y'], direkt: true, init: () => ({ d: 0, alt: 0 }), y: (e, z, p, t, dt) => [begrenze(p.KP * (e[0] + dAnteil(z, e[0], p, dt)), p)], nach: (e, z, p, dt) => dNach(z, e[0], p, dt) },
     bild: () => pfad([[0, 0], [0.1, 0], [0.1, 1.1]]) + kurve((u) => 0.3 + 0.8 * Math.exp(-u / 0.08), 0.1, 30, false) },
   { typ: 'f10.PID', name: N('PID-Regler', 'Régulateur PID'), steckbrief: 'f10.pid', param: [KP, TN, TV, T1, ...BEGR],
-    signal: { ein: ['e'], aus: ['y'], direkt: true, init: () => ({ i: 0, sat: 0, d: 0, alt: 0 }),
+    G: (p, w) => skal(plus(plus(EINS, iG(w, 1 / p.Tn)), dG(w, p.Tv, p.T1)), p.KP), signal: { ein: ['e'], aus: ['y'], direkt: true, init: () => ({ i: 0, sat: 0, d: 0, alt: 0 }),
       y: (e, z, p, t, dt) => [satt(z, p.KP * (e[0] + z.i / p.Tn + dAnteil(z, e[0], p, dt)), p)],
       nach: (e, z, p, dt) => { integriere(z, e[0], dt); dNach(z, e[0], p, dt); } },
     bild: () => pfad([[0, 0], [0.1, 0], [0.1, 1.1]]) + kurve((u) => 0.25 + 0.8 * Math.exp(-u / 0.06) + 0.8 * u, 0.1, 30, false) },
@@ -205,7 +238,7 @@ const schalter = [
     pins: EA, box: [-40, -20, 40, 12],
     param: [{ id: 'zu', name: N('Geschlossen', 'Fermé'), art: 'bool', std: true, lauf: true },
       Z('tUm', 'Umschalten bei t_um (0 = nie)', 'Commutation à t_um (0 = jamais)', 's', 0, { min: 0 })],
-    signal: { ein: ['e'], aus: ['y'], direkt: true, y: (e, z, p, t) => [(!!p.zu !== (p.tUm > 0 && t >= p.tUm - 1e-9)) ? e[0] : 0] },
+    G: (p) => C(p.zu ? 1 : 0, 0), signal: { ein: ['e'], aus: ['y'], direkt: true, y: (e, z, p, t) => [(!!p.zu !== (p.tUm > 0 && t >= p.tUm - 1e-9)) ? e[0] : 0] },
     zeichne: (b) => L(-40, 0, -16, 0) + L(16, 0, 40, 0) + K(-16, 0, 2) + K(16, 0, 2) + (b.p.zu ? L(-16, 0, 16, -2) : L(-16, 0, 14, -16)) },
 ];
 
@@ -214,7 +247,7 @@ const anzeige = [
   { typ: 'f10.Anzeige', kb: 'P', name: N('Anzeige / Schreiber', 'Afficheur / enregistreur'), gruppe: 'anzeige', steckbrief: 'f10.anzeige', messgeraet: true,
     pins: EA, box: BOX, offenErlaubt: ['y'],
     param: [{ id: 'einheit', name: N('Einheit', 'Unité'), art: 'text', std: '' }],
-    signal: { ein: ['e'], aus: ['y'], direkt: true, y: (e) => [e[0]] },
+    G: () => EINS, signal: { ein: ['e'], aus: ['y'], direkt: true, y: (e) => [e[0]] },
     anzeige: (b, sim, sprache = 'de') => { const w = sim.wert(b.id); return w ? fmt(w.e, b.p.einheit ?? '', 3, sprache) : ''; },
     zeichne: () => L(-40, 0, -30, 0) + L(30, 0, 40, 0) + rahmen() + R(-22, -16, 44, 28) + P('M-18 6 Q-12 -14 -6 0 T6 0 T18 -6') + L(-12, 20, 12, 20) },
 ];

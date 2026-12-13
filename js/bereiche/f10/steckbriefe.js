@@ -1,5 +1,8 @@
 // Steckbriefe der Regelungstechnik (je Feld höchstens zwei Sätze). Französisch folgt gemeinsam.
 const S = (titel, was, formel, verhalten, einsatz, fehler) => ({ de: { titel, was, formel, verhalten, einsatz, fehler } });
+// Steckbrief mit französischem Text im selben Eintrag: S2([de …], [fr …])
+const F = ['titel', 'was', 'formel', 'verhalten', 'einsatz', 'fehler'];
+const S2 = (de, fr) => ({ de: Object.fromEntries(F.map((k, i) => [k, de[i]])), fr: Object.fromEntries(F.map((k, i) => [k, fr[i]])) });
 
 export default {
   // ---------------------------------------------------------- Quellen
@@ -233,4 +236,20 @@ export default {
     'Der Regler muss nur noch den Rest ausgleichen; x folgt schneller und Störungen wirken kaum.',
     'Heizungsregelung mit Außentemperaturfühler, Vorsteuerung von Drehzahl und Moment in Werkzeugmaschinen.',
     'Eine falsche Vorsteuerung verschlechtert den Kreis; der Regler bleibt immer zusätzlich nötig.'),
+  'f10.mult': S2(['Multiplizierer', 'Block, der das Produkt zweier Signale bildet. Er ist nichtlinear und hat deshalb keinen Frequenzgang.', 'y = K · a · b',
+    'Ist ein Eingang konstant, wirkt der Block wie ein P-Glied mit veränderlicher Verstärkung.', 'Leistung P = U · I bzw. P = U²/R, Kennfelder, Verstärkungsanpassung, Modulation.', 'Vorzeichen beachten: Zwei negative Eingänge ergeben ein positives Produkt.'],
+    ['Multiplicateur', 'Bloc qui forme le produit de deux signaux. Il est non linéaire et n’a donc pas de réponse fréquentielle.', 'y = K · a · b',
+    'Si une entrée est constante, le bloc agit comme un élément P de gain variable.', 'Puissance P = U · I ou P = U²/R, cartographies, adaptation du gain, modulation.', 'Attention aux signes : deux entrées négatives donnent un produit positif.']),
+  'f10.allpass': S2(['Allpass 1. Ordnung', 'Glied mit gleichem Betrag bei allen Frequenzen, das nur die Phase verschiebt. Seine Sprungantwort beginnt in der falschen Richtung (nichtminimalphasig).', 'G(jω) = K · (1 − jωT)/(1 + jωT); |G| = K; φ = −2·arctan(ω·T); Sprung: y = K · (1 − 2·e^(−t/T))',
+    'Bei ω = 1/T ist die Phase −90°, für hohe Frequenzen −180°.', 'Näherung einer Totzeit (T = T_t/2), Wasserstand in Dampftrommeln, Phasenschieber in der Nachrichtentechnik.', 'Ein Allpass lässt sich nicht durch Erhöhen von K_P „wegregeln“; er begrenzt die erreichbare Geschwindigkeit des Kreises.'],
+    ['Passe-tout du 1er ordre', 'Élément de même module à toutes les fréquences qui ne fait que déphaser. Sa réponse indicielle commence dans le mauvais sens (non-minimum de phase).', 'G(jω) = K · (1 − jωT)/(1 + jωT) ; |G| = K ; φ = −2·arctan(ω·T) ; échelon : y = K · (1 − 2·e^(−t/T))',
+    'En ω = 1/T, la phase vaut −90°, aux hautes fréquences −180°.', 'Approximation d’un retard pur (T = T_t/2), niveau d’eau dans les ballons de chaudière, déphaseurs en télécommunications.', 'Un passe-tout ne peut pas être compensé en augmentant K_P ; il limite la rapidité atteignable de la boucle.']),
+  'f10.ptn': S2(['PTn-Glied', 'n gleiche Verzögerungsglieder erster Ordnung hintereinander. Modell für Strecken höherer Ordnung wie Öfen, Rohrleitungen und Wärmetauscher.', 'G(jω) = K/(1 + jωT)^n; Sprung: y = K · [1 − e^(−t/T) · Σ_{k=0}^{n−1} (t/T)^k/k!]',
+    'Mit wachsendem n beginnt der Anstieg später und wird steiler; die Phase erreicht −n·90°.', 'Ersatzmodell von Temperaturstrecken, Einstellregeln mit Verzugs- und Ausgleichszeit T_u, T_g.', 'Ab n = 3 kann ein P-Regler den Kreis zum Schwingen bringen (n = 3: K_krit = 8).'],
+    ['Élément PTn', 'n éléments du premier ordre identiques en série. Modèle des systèmes d’ordre élevé comme fours, conduites et échangeurs de chaleur.', 'G(jω) = K/(1 + jωT)^n ; échelon : y = K · [1 − e^(−t/T) · Σ_{k=0}^{n−1} (t/T)^k/k!]',
+    'Quand n augmente, la montée commence plus tard et devient plus raide ; la phase atteint −n·90°.', 'Modèle équivalent de systèmes thermiques, règles de réglage avec temps de retard et de montée T_u, T_g.', 'À partir de n = 3, un régulateur P peut faire osciller la boucle (n = 3 : K_krit = 8).']),
+  'f10.reserve': S2(['Phasen- und Amplitudenreserve', 'Stabilitätsmaße aus dem Frequenzgang des offenen Kreises G_0(jω): Abstand der Phase zu −180° bei |G_0| = 1 und Abstand des Betrags zu 1 bei φ = −180°.', 'φ_R = 180° + φ(ω_D) mit |G_0(jω_D)| = 1; A_R = 1/|G_0(jω_π)| mit φ(ω_π) = −180°',
+    'Je größer φ_R, desto weniger schwingt der geschlossene Kreis über; φ_R = 0 oder A_R = 1 heißt Dauerschwingung.', 'Reglerentwurf im Bode-Diagramm; Faustwerte φ_R ≈ 45° … 60°, A_R ≥ 2 (6 dB).', 'Immer den offenen Kreis betrachten, nicht den geschlossenen; die Ortskurve darf den Punkt −1 nicht umschlingen (Nyquist).'],
+    ['Marge de phase et marge de gain', 'Mesures de stabilité tirées de la réponse fréquentielle de la boucle ouverte G_0(jω) : écart de la phase à −180° pour |G_0| = 1 et écart du module à 1 pour φ = −180°.', 'φ_R = 180° + φ(ω_D) avec |G_0(jω_D)| = 1 ; A_R = 1/|G_0(jω_π)| avec φ(ω_π) = −180°',
+    'Plus φ_R est grand, moins la boucle fermée dépasse ; φ_R = 0 ou A_R = 1 signifie oscillation entretenue.', 'Conception du régulateur dans le diagramme de Bode ; valeurs usuelles φ_R ≈ 45° … 60°, A_R ≥ 2 (6 dB).', 'Toujours considérer la boucle ouverte, pas la boucle fermée ; le lieu de transfert ne doit pas entourer le point −1 (Nyquist).']),
 };

@@ -738,6 +738,254 @@ const NEU = [
     oszi: y('W1', 'K2', 'K3'), dauer: 14, sim: { fenster: 6 }, soll: [yy('K3', 45), yy('K2', 0.25)] },
 ];
 
+
+// ------------------------------------------------------------ Ergänzungen: Frequenzgang, neue Glieder, Einsatzbeispiele
+// Sinus u = Û · sin(ω·t) am Glied G(jω) = |G|·e^(jφ): eingeschwungen y = Û · |G| · sin(ω·t + φ). Gemessen wird im Scheitel von y
+// (ω·t + φ = π/2 + 2·π·N), dort hängt der Wert kaum vom Rechenschritt ab. dauer = Scheitelzeit + 1 ms, weil der letzte Schritt bei t − 1 ms liegt.
+const fg = (id, titel, text, frage, glied, p, quelle, dauer, soll, bode) => ({
+  id, titel, text, frage, steckbrief: 'f10.frequenzgang',
+  schaltung: schaltung(titel.de, kette(0, [['Sinus', 'G1', quelle], [glied, 'G2', p], ['Anzeige', 'P1']])),
+  oszi: y('G1', 'G2'), dauer, sim: { fenster: 3 }, soll, bode: { ein: 'G1', aus: 'G2', offen: false, ...bode } });
+const MEHR = [
+  // P-Glied: G = K_P = 2 bei allen Frequenzen: |G| = 2 (6,02 dB), φ = 0°. f = 1 Hz, Scheitel bei t = 2,25 s: y = 2, u = 1
+  fg('frequenzgang-p', N('Frequenzgang P-Glied', 'Réponse fréquentielle élément P'),
+    N('Das P-Glied verstärkt jede Frequenz gleich: Im Bode-Diagramm ist der Betrag eine waagrechte Linie bei 20·lg 2 = 6 dB, die Phase bleibt 0°. Im Zeitverlauf liegen die Scheitel von Ein- und Ausgang genau übereinander.',
+      'L’élément P amplifie toutes les fréquences de la même façon : dans le diagramme de Bode, le module est une droite horizontale à 20·lg 2 = 6 dB, la phase reste 0°. Dans le temps, les crêtes de l’entrée et de la sortie coïncident.'),
+    N('Wie sieht die Ortskurve des P-Glieds aus?', 'À quoi ressemble le lieu de transfert de l’élément P ?'),
+    'P', { KP: 2 }, { A: 1, f: 1 }, 2.251, [yy('G2', 2), yy('G1', 1)], { wmin: 0.1, wmax: 100 }),
+  // I-Glied K_I = 2·π 1/s: G = K_I/(jω) → |G| = 1 bei ω_D = K_I = 2·π s⁻¹ (f = 1 Hz), φ = −90° immer; Betrag fällt mit 20 dB je Dekade.
+  // Zeitverlauf: y = K_I · ∫ sin(ω·t) dt = (K_I/ω) · (1 − cos ω·t) = 1 − cos(2·π·t) (Gleichanteil 1 vom Start); t = 2,5 s: y = 2, u = 0
+  fg('frequenzgang-i', N('Frequenzgang I-Glied', 'Réponse fréquentielle élément I'),
+    N('Beim I-Glied fällt der Betrag mit 20 dB je Dekade und schneidet die 0-dB-Linie bei ω = K_I; die Phase ist immer −90°. Im Zeitverlauf liegt der Scheitel von y eine Viertelperiode hinter dem von u; der Gleichanteil 1 stammt vom Start der Integration.',
+      'Pour l’élément I, le module diminue de 20 dB par décade et coupe la droite 0 dB en ω = K_I ; la phase vaut toujours −90°. Dans le temps, la crête de y suit celle de u d’un quart de période ; la composante continue 1 provient du début de l’intégration.'),
+    N('Was zeigt der Betrag bei ω = 10 · K_I?', 'Que vaut le module pour ω = 10 · K_I ?'),
+    'I', { KI: 2 * Math.PI }, { A: 1, f: 1 }, 2.501, [yy('G2', 2), yy('G1', 0, { abs: 0.01 })], { wmin: 0.1, wmax: 100 }),
+  // DT1 (K_D = 1 s, T_1 = 0,1 s): G = jω·K_D/(1 + jωT_1); Eckfrequenz ω_E = 1/T_1 = 10 s⁻¹: |G| = 10/√2 = 7,071, φ = 90° − 45° = 45°.
+  // ω = 10 s⁻¹ (f = 1,5915 Hz), Scheitel bei 10·t + π/4 = π/2 + 8·π → t = 2,5918 s: y = 7,071; u = sin(π/4) = 0,707
+  fg('frequenzgang-dt1', N('Frequenzgang D-Glied mit Verzögerung (DT1)', 'Réponse fréquentielle élément D avec retard (DT1)'),
+    N('Das DT1-Glied steigt im Bode-Diagramm mit 20 dB je Dekade an und knickt bei der Eckfrequenz ω_E = 1/T_1 in die Waagrechte K_D/T_1 ab; die Phase sinkt von +90° auf 0°. Bei ω_E sind es genau 45°: y eilt u um ein Achtel der Periode voraus.',
+      'L’élément DT1 monte de 20 dB par décade dans le diagramme de Bode et devient horizontal (K_D/T_1) à la pulsation de coupure ω_E = 1/T_1 ; la phase passe de +90° à 0°. À ω_E, elle vaut exactement 45° : y est en avance d’un huitième de période sur u.'),
+    N('Warum verstärkt ein ideales D-Glied hochfrequentes Rauschen so stark?', 'Pourquoi un élément D idéal amplifie-t-il autant le bruit à haute fréquence ?'),
+    'D', { KD: 1, T1: 0.1 }, { A: 1, f: 10 / (2 * Math.PI) }, 2.5928, [yy('G2', 7.071), yy('G1', 0.7071, { tol: 0.02 })], { wmin: 0.1, wmax: 1000 }),
+  // PT1 (K = 1, T = 0,5 s): Eckfrequenz ω_E = 1/T = 2 s⁻¹: |G| = 1/√2 = 0,7071 (−3 dB), φ = −45°; darüber −20 dB je Dekade.
+  // ω = 2 s⁻¹ (f = 0,3183 Hz), Scheitel bei 2·t − π/4 = π/2 + 6·π → t = 10,6029 s: y = 0,7071; u = sin(3·π/4) = 0,7071
+  fg('frequenzgang-pt1', N('Frequenzgang PT1-Glied', 'Réponse fréquentielle élément PT1'),
+    N('Unterhalb der Eckfrequenz ω_E = 1/T lässt das PT1-Glied das Signal fast unverändert durch, darüber fällt der Betrag mit 20 dB je Dekade. Bei ω_E ist der Betrag um 3 dB gesunken und die Phase −45°; die Ortskurve ist ein Halbkreis.',
+      'En dessous de la pulsation de coupure ω_E = 1/T, l’élément PT1 transmet le signal presque sans changement ; au-dessus, le module diminue de 20 dB par décade. À ω_E, le module a baissé de 3 dB et la phase vaut −45° ; le lieu de transfert est un demi-cercle.'),
+    N('Wie groß ist die Phase bei ω = 10 · ω_E?', 'Quelle est la phase pour ω = 10 · ω_E ?'),
+    'PT1', { K: 1, T: 0.5 }, { A: 1, f: 1 / Math.PI }, 10.6039, [yy('G2', 0.7071), yy('G1', 0.7071, { tol: 0.02 })], { wmin: 0.02, wmax: 200 }),
+  // PT2 (K = 1, T = 0,2 s → ω_0 = 5 s⁻¹, D = 0,2): bei ω_0 ist |G| = 1/(2·D) = 2,5 (Resonanzüberhöhung 8 dB), φ = −90°; darüber −40 dB je Dekade.
+  // ω = 5 s⁻¹, Scheitel bei 5·t − π/2 = π/2 + 24·π → t = 5·π = 15,708 s: y = 2,5; u = sin(25·π) = 0 (Einschwingen e^(−D·ω_0·t) = e^(−15,7) vorbei)
+  fg('frequenzgang-pt2', N('Frequenzgang PT2-Glied mit Resonanz', 'Réponse fréquentielle élément PT2 avec résonance'),
+    N('Bei kleiner Dämpfung zeigt das PT2-Glied eine Resonanzüberhöhung: Bei der Kennkreisfrequenz ω_0 = 1/T ist der Betrag 1/(2·D), hier 2,5. Die Phase ist dort −90° und läuft bis −180°, oberhalb fällt der Betrag mit 40 dB je Dekade.',
+      'Avec un faible amortissement, l’élément PT2 présente une surtension : à la pulsation propre ω_0 = 1/T, le module vaut 1/(2·D), ici 2,5. La phase y vaut −90° et tend vers −180° ; au-dessus, le module diminue de 40 dB par décade.'),
+    N('Ab welcher Dämpfung gibt es keine Überhöhung mehr (D = 1/√2)?', 'À partir de quel amortissement n’y a-t-il plus de surtension (D = 1/√2) ?'),
+    'PT2', { form: 'D', K: 1, T: 0.2, D: 0.2 }, { A: 1, f: 5 / (2 * Math.PI) }, 15.709, [yy('G2', 2.5), yy('G1', 0, { abs: 0.02 })], { wmin: 0.1, wmax: 100 }),
+  // PI (K_P = 1, T_n = 0,5 s): G = K_P · (1 + 1/(jωT_n)); Eckfrequenz 1/T_n = 2 s⁻¹: G = 1 − j → |G| = √2 = 1,414 (3 dB), φ = −45°.
+  // Zeitverlauf bei ω = 2 s⁻¹: y = sin 2t + (1 − cos 2t)/(ω·T_n) = 1 + sin 2t − cos 2t; Scheitel bei 2t − π/4 = π/2 + 6·π → t = 10,6029 s: y = 1 + √2 = 2,414
+  fg('frequenzgang-pi', N('Frequenzgang PI-Regler', 'Réponse fréquentielle régulateur PI'),
+    N('Unterhalb der Eckfrequenz 1/T_n wirkt der PI-Regler wie ein I-Glied (−20 dB je Dekade, −90°), oberhalb wie ein P-Glied (K_P, 0°). Bei ω = 1/T_n ist die Phase −45°; der Gleichanteil im Zeitverlauf stammt wieder vom Start der Integration.',
+      'En dessous de la pulsation de coupure 1/T_n, le régulateur PI agit comme un élément I (−20 dB par décade, −90°), au-dessus comme un élément P (K_P, 0°). À ω = 1/T_n, la phase vaut −45° ; la composante continue vient du début de l’intégration.'),
+    N('Wo liegt die Eckfrequenz bei T_n = 2 s?', 'Où se trouve la pulsation de coupure pour T_n = 2 s ?'),
+    'PI', { KP: 1, Tn: 0.5 }, { A: 1, f: 1 / Math.PI }, 10.6039, [yy('G2', 2.4142), yy('G1', 0.7071, { tol: 0.02 })], { wmin: 0.02, wmax: 200 }),
+  // PD (K_P = 1, T_v = 0,5 s, T_1 = 0,05 s): G = K_P · (1 + jωT_v/(1 + jωT_1)); ω = 1/T_v = 2 s⁻¹: G = 1 + j/(1 + 0,1j) = 1,0990 + 0,9901j
+  // → |G| = 1,4792, φ = 42,0° = 0,7334 rad. Scheitel bei 2·t + 0,7334 = π/2 + 4·π → t = 6,7019 s: y = 1,4792
+  fg('frequenzgang-pd', N('Frequenzgang PD-Regler', 'Réponse fréquentielle régulateur PD'),
+    N('Der PD-Regler lässt tiefe Frequenzen mit K_P durch und hebt ab der Eckfrequenz 1/T_v Betrag und Phase an (Phasenvorhalt); die Verzögerung T_1 begrenzt den Anstieg bei hohen Frequenzen auf K_P · (1 + T_v/T_1). Bei ω = 1/T_v eilt y um gut 42° vor.',
+      'Le régulateur PD transmet les basses fréquences avec K_P et augmente module et phase à partir de la pulsation de coupure 1/T_v (avance de phase) ; le retard T_1 limite la montée aux hautes fréquences à K_P · (1 + T_v/T_1). À ω = 1/T_v, y est en avance d’un peu plus de 42°.'),
+    N('Warum hebt man mit dem PD-Anteil die Phasenreserve eines Regelkreises an?', 'Pourquoi l’action PD augmente-t-elle la marge de phase d’une boucle ?'),
+    'PD', { KP: 1, Tv: 0.5, T1: 0.05 }, { A: 1, f: 1 / Math.PI }, 6.7029, [yy('G2', 1.4792), yy('P1', 1.4792)], { wmin: 0.02, wmax: 2000 }),
+  // PID (K_P = 1, T_n = 1 s, T_v = 0,25 s, T_1 = 0,01 s): bei ω = 1/√(T_n·T_v) = 2 s⁻¹ heben sich I- und D-Anteil auf:
+  // G = 1 − 0,5j + 0,5j/(1 + 0,02j) = 1,0100 − 0,0002j → |G| = 1,010, φ ≈ 0°. Gleichanteil des I-Anteils (1 − cos ωt)/(ω·T_n) → +0,5.
+  // Scheitel bei 2·t = π/2 + 4·π → t = 7,0686 s: y = 0,5 + 1,010 = 1,510
+  fg('frequenzgang-pid', N('Frequenzgang PID-Regler', 'Réponse fréquentielle régulateur PID'),
+    N('Der Betrag des PID-Reglers hat die Form einer Wanne: links fällt er wie beim I-Anteil, rechts steigt er wie beim D-Anteil. Im Minimum bei ω = 1/√(T_n·T_v) heben sich I und D auf, die Phase ist 0° und der Betrag K_P. Genau diese Frequenz liegt am Eingang.',
+      'Le module du régulateur PID a la forme d’une cuvette : à gauche il diminue comme l’action I, à droite il monte comme l’action D. Au minimum, en ω = 1/√(T_n·T_v), I et D se compensent, la phase vaut 0° et le module K_P. C’est précisément la fréquence appliquée à l’entrée.'),
+    N('Wo knickt der Betrag rechts wegen T_1 wieder ab?', 'Où le module s’infléchit-il à nouveau à droite à cause de T_1 ?'),
+    'PID', { KP: 1, Tn: 1, Tv: 0.25, T1: 0.01 }, { A: 1, f: 1 / Math.PI }, 7.0696, [yy('G2', 1.51), yy('P1', 1.51)], { wmin: 0.01, wmax: 1000 }),
+  // Totzeit T_t = 0,25 s: G = e^(−jωT_t): |G| = 1 (0 dB) immer, φ = −ω·T_t; f = 1 Hz → φ = −2·π·0,25 = −90°.
+  // y = sin(2·π·(t − 0,25)); t = 2,5 s: y = sin(4,5·π) = 1, u = sin(5·π) = 0
+  fg('frequenzgang-totzeit', N('Frequenzgang Totzeitglied', 'Réponse fréquentielle retard pur'),
+    N('Die Totzeit lässt den Betrag unverändert (0 dB), aber die Phase −ω·T_t wächst mit der Frequenz ohne Grenze. Bei 1 Hz und T_t = 0,25 s ist y genau eine Viertelperiode zu spät; die Ortskurve ist ein Kreis um den Nullpunkt.',
+      'Le retard pur ne modifie pas le module (0 dB), mais la phase −ω·T_t croît sans limite avec la fréquence. À 1 Hz et T_t = 0,25 s, y a exactement un quart de période de retard ; le lieu de transfert est un cercle autour de l’origine.'),
+    N('Bei welcher Frequenz beträgt die Phase −180°?', 'À quelle fréquence la phase vaut-elle −180° ?'),
+    'PTt', { Tt: 0.25, K: 1 }, { A: 1, f: 1 }, 2.501, [yy('G2', 1), yy('G1', 0, { abs: 0.01 })], { wmin: 0.1, wmax: 100 }),
+  // Allpass T = 1/(2·π) s: |G| = 1, φ = −2·arctan(ω·T); f = 1 Hz → ω·T = 1 → φ = −90°. y = −cos(2·π·t); t = 5,5 s: y = 1, u = 0
+  fg('frequenzgang-allpass', N('Frequenzgang Allpass', 'Réponse fréquentielle passe-tout'),
+    N('Der Allpass lässt alle Frequenzen mit gleichem Betrag durch und verschiebt nur die Phase von 0° bis −180°. Bei ω = 1/T sind es −90°: Ein- und Ausgang sind gleich groß, y ist um eine Viertelperiode verschoben.',
+      'Le passe-tout transmet toutes les fréquences avec le même module et ne fait que déphaser, de 0° à −180°. En ω = 1/T, le déphasage vaut −90° : entrée et sortie ont la même amplitude, y est décalé d’un quart de période.'),
+    N('Wodurch unterscheidet sich der Allpass im Bode-Diagramm von einer Totzeit?', 'En quoi le passe-tout se distingue-t-il d’un retard pur dans le diagramme de Bode ?'),
+    'Allpass', { K: 1, T: 1 / (2 * Math.PI) }, { A: 1, f: 1 }, 5.501, [yy('G2', 1), yy('G1', 0, { abs: 0.01 })], { wmin: 0.1, wmax: 1000 }),
+
+  // Allpass (K = 1, T = 0,5 s): y = 1 − 2·e^(−t/T): Start bei −1, Nulldurchgang bei T·ln 2 = 0,35 s; t = 2 s: 1 − 2·e^(−4) = 0,9634.
+  // Totzeit T_t = 2·T = 1 s (Padé-Näherung e^(−sT_t) ≈ (1 − sT_t/2)/(1 + sT_t/2)): t = 2 s → y = 1
+  { id: 'sprung-allpass', titel: N('Sprungantwort Allpass und Totzeit', 'Réponse indicielle passe-tout et retard pur'),
+    text: N('Der Allpass antwortet auf den Sprung zuerst in die falsche Richtung (−1) und läuft dann auf +1. Darunter eine Totzeit T_t = 2·T: Der Allpass ist ihre einfachste Näherung mit gleicher Phase bei tiefen Frequenzen. Solches „nichtminimalphasiges“ Verhalten zeigt der Wasserstand in einer Dampftrommel.',
+      'Le passe-tout répond d’abord à l’échelon dans le mauvais sens (−1) puis tend vers +1. En dessous, un retard pur T_t = 2·T : le passe-tout en est l’approximation la plus simple, avec la même phase aux basses fréquences. Le niveau d’eau dans un ballon de chaudière présente ce comportement « à non-minimum de phase ».'),
+    frage: N('Warum ist eine Strecke mit Allpassverhalten schwer zu regeln?', 'Pourquoi un système à comportement passe-tout est-il difficile à régler ?'),
+    steckbrief: 'f10.allpass',
+    schaltung: schaltung('Allpass', kette(0, [['Sprung', 'G1', { h: 1, t0: 0 }], ['Allpass', 'G2', { K: 1, T: 0.5 }], ['Anzeige', 'P1']]),
+      kette(120, [['Sprung', 'G3', { h: 1, t0: 0 }], ['PTt', 'G4', { Tt: 1, K: 1 }], ['Anzeige', 'P2']])),
+    oszi: y('G1', 'G2', 'G4'), dauer: 2, sim: { fenster: 3 }, soll: [yy('G2', 0.9634), yy('G4', 1)], bode: { ein: 'G1', aus: 'G2', offen: false, wmin: 0.05, wmax: 50 } },
+
+  // PTn (K = 1, T = 0,25 s): y = 1 − e^(−t/T) · Σ_{k=0}^{n−1} (t/T)^k/k!; t = 1 s → t/T = 4, e^(−4) = 0,018316:
+  // n = 1: 1 − 0,0183 = 0,9817; n = 2: 1 − 0,0183 · 5 = 0,9084; n = 4: 1 − 0,0183 · (1 + 4 + 8 + 10,667) = 0,5665
+  { id: 'sprung-ptn', titel: N('Sprungantwort PTn-Glied für n = 1, 2, 4', 'Réponse indicielle élément PTn pour n = 1, 2, 4'),
+    text: N('n gleiche PT1-Glieder hintereinander bilden ein PTn-Glied. Je höher die Ordnung, desto später und steiler steigt der Ausgang an: Die Verzugszeit T_u wächst, die Kurve sieht immer mehr wie eine Totzeit mit PT1 aus. So verhalten sich Öfen, lange Rohrleitungen und Wärmetauscher.',
+      'n éléments PT1 identiques en série forment un élément PTn. Plus l’ordre est élevé, plus la sortie monte tard et raide : le temps de retard T_u augmente, la courbe ressemble de plus en plus à un retard pur suivi d’un PT1. Fours, longues conduites et échangeurs de chaleur se comportent ainsi.'),
+    frage: N('Wie groß ist der Endwert bei n = 8?', 'Quelle est la valeur finale pour n = 8 ?'),
+    steckbrief: 'f10.ptn',
+    schaltung: schaltung('PTn', ...[1, 2, 4].map((n, k) => kette(120 * k, [['Sprung', 'G' + (2 * k + 1), { h: 1, t0: 0 }], ['PTn', 'G' + (2 * k + 2), { K: 1, T: 0.25, n }], ['Anzeige', 'P' + (k + 1)]]))),
+    oszi: y('G2', 'G4', 'G6'), dauer: 1, sim: { fenster: 3 }, soll: [yy('G2', 0.9817), yy('G4', 0.9084), yy('G6', 0.5665)], bode: { ein: 'G5', aus: 'G6', offen: false, wmin: 0.1, wmax: 100 } },
+
+  // Multiplizierer: oben y = sin(2·π·t) · 0,5 · t; t = 2,25 s: 1 · 1,125 = 1,125. Unten 3 · 2 = 6 (K = 1)
+  { id: 'multiplizierer', titel: N('Multiplizierer', 'Multiplicateur'),
+    text: N('Der Multiplizierer bildet das Produkt seiner beiden Eingänge. Oben wird ein Sinus mit einer Rampe multipliziert, seine Amplitude wächst gleichmäßig; unten ergeben die Konstanten 3 und 2 den Wert 6. So berechnet man Leistung P = U · I oder verändert eine Verstärkung im Lauf.',
+      'Le multiplicateur forme le produit de ses deux entrées. En haut, un sinus est multiplié par une rampe, son amplitude croît régulièrement ; en bas, les constantes 3 et 2 donnent 6. On calcule ainsi une puissance P = U · I ou on modifie un gain en fonctionnement.'),
+    frage: N('Warum hat ein Multiplizierer keinen Frequenzgang?', 'Pourquoi un multiplicateur n’a-t-il pas de réponse fréquentielle ?'),
+    steckbrief: 'f10.mult',
+    schaltung: schaltung('Multiplizierer', kette(0, [['Sinus', 'G1', { A: 1, f: 1 }], ['Mult', 'K1', { K: 1 }], ['Anzeige', 'P1']]),
+      kette(200, [['Konstante', 'G3', { c: 3 }], ['Mult', 'K2', { K: 1 }], ['Anzeige', 'P2']]),
+      { bauteile: [B('Rampe', 'G2', 40, 80, { m: 0.5, t0: 0 }), B('Konstante', 'G4', 40, 280, { c: 2 })], draehte: [D([80, 80], [120, 80], [120, 40]), D([80, 280], [120, 280], [120, 240])] }),
+    oszi: y('G1', 'G2', 'K1'), dauer: 2.251, sim: { fenster: 3 }, soll: [yy('K1', 1.125), yy('K2', 6)] },
+
+  // Heizleistung P = U²/R (R = 5 Ω → Faktor 0,2 1/Ω) an thermischer Strecke PT1 (K = 2 K/W, T = 1 s), w = 40 K Übertemperatur.
+  // Beharrung (I-Anteil): x = 40 K → P = 40/2 = 20 W → U = √(20 · 5) = 10 V
+  { id: 'heizleistung-quadratisch', titel: N('Heizung mit quadratischer Stellgröße P = U²/R', 'Chauffage à grandeur de réglage quadratique P = U²/R'),
+    text: N('Der PI-Regler stellt die Spannung U am Heizwiderstand, die Heizleistung ist aber P = U²/R – der Multiplizierer bildet U · U. Die Strecke ist damit nichtlinear: Bei kleiner Spannung wirkt eine Änderung von U kaum, bei großer stark. Im Beharrungszustand liegen 10 V an, die 20 W heizen um 40 K auf.',
+      'Le régulateur PI règle la tension U aux bornes de la résistance chauffante, mais la puissance vaut P = U²/R – le multiplicateur forme U · U. Le système devient non linéaire : à faible tension, une variation de U agit peu, à forte tension beaucoup. En régime établi, 10 V sont appliqués et les 20 W chauffent de 40 K.'),
+    frage: N('Warum regelt man in der Praxis oft die Leistung statt der Spannung (Schwingungspaketsteuerung)?', 'Pourquoi règle-t-on souvent la puissance plutôt que la tension en pratique (commande par trains d’ondes) ?'),
+    steckbrief: 'f10.mult',
+    schaltung: schaltung('Heizleistung', kette(0, [['Sollwert', 'W1', { w: 40 }], ['Summe2', 'K1'], ['PI', 'K2', { KP: 0.25, Tn: 1, begr: true, ymax: 20, ymin: 0 }], ['Mult', 'K3', { K: 0.2 }], ['PT1', 'G1', { K: 2, T: 1 }], ['Anzeige', 'P1', { einheit: 'K' }]]),
+      { draehte: [D([300, 0], [300, 40], [360, 40]), rueck(0, 4, 1)] }),
+    oszi: y('W1', 'K2', 'K3', 'G1'), dauer: 15, sim: { fenster: 6 }, soll: [yy('G1', 40), yy('K2', 10), yy('K3', 20)] },
+
+  // PID ideal (T_1 = 0) und real (T_1 = 0,1 s), K_P = 1, T_n = 1 s, T_v = 0,5 s, Sprung e = 1:
+  // ideal: y = K_P · (1 + t/T_n) nach dem Nadelimpuls → t = 0,2 s: 1,2; real (PIDT1): y = K_P · (1 + t/T_n + T_v/T_1 · e^(−t/T_1)) = 1,2 + 5 · e^(−2) = 1,8767
+  { id: 'pid-ideal-real', titel: N('PID-Regler ideal und real (PIDT1)', 'Régulateur PID idéal et réel (PIDT1)'),
+    text: N('Oben der ideale PID-Regler: Der D-Anteil antwortet auf den Sprung mit einem einzigen Nadelimpuls, danach bleiben P und I. Unten der reale PID-Regler (PIDT1) mit T_1 = 0,1 s: Der D-Anteil springt auf K_P · T_v/T_1 und klingt mit T_1 ab. Jeder echte Regler ist real, weil kein Stellglied einen unendlich hohen Impuls liefern kann.',
+      'En haut le régulateur PID idéal : l’action D répond à l’échelon par une seule impulsion très brève, puis restent P et I. En bas le régulateur PID réel (PIDT1) avec T_1 = 0,1 s : l’action D saute à K_P · T_v/T_1 et décroît avec T_1. Tout régulateur réel est de ce type, car aucun actionneur ne peut fournir une impulsion infinie.'),
+    frage: N('Welche Fläche hat die D-Spitze in beiden Fällen?', 'Quelle est l’aire de la pointe D dans les deux cas ?'),
+    steckbrief: 'f10.pid',
+    schaltung: schaltung('PID ideal und real', kette(0, [['Sprung', 'G1', { h: 1, t0: 0 }], ['PID', 'K1', { KP: 1, Tn: 1, Tv: 0.5, T1: 0 }], ['Anzeige', 'P1']]),
+      kette(120, [['Sprung', 'G2', { h: 1, t0: 0 }], ['PID', 'K2', { KP: 1, Tn: 1, Tv: 0.5, T1: 0.1 }], ['Anzeige', 'P2']])),
+    oszi: y('K1', 'K2'), dauer: 0.2, sim: { fenster: 1 }, soll: [yy('K1', 1.2), yy('K2', 1.8767)], bode: { ein: 'G2', aus: 'K2', offen: false, wmin: 0.05, wmax: 500 } },
+
+  // I-Regler (K_I = 0,5 1/s) an PT2 (K = 1, T_1 = 1 s, T_2 = 0,5 s): stabil, da K_I · K = 0,5 < (T_1 + T_2)/(T_1·T_2) = 3.
+  // Beharrung: x = w = 1, y = w/K = 1
+  { id: 'kreis-i-pt2', titel: N('Regelkreis: I-Regler und PT2-Strecke', 'Boucle : régulateur I et système PT2'),
+    text: N('Der reine I-Regler beseitigt die Regelabweichung vollständig, ist aber langsam: Er beginnt bei y = 0 und baut die Stellgröße erst nach und nach auf. An einer PT2-Strecke darf K_I nicht zu groß werden, sonst schwingt der Kreis (Grenze K_I · K = (T_1 + T_2)/(T_1 · T_2) = 3 1/s).',
+      'Le régulateur I pur supprime complètement l’écart, mais il est lent : il part de y = 0 et n’établit la grandeur de réglage que progressivement. Sur un système PT2, K_I ne doit pas être trop grand, sinon la boucle oscille (limite K_I · K = (T_1 + T_2)/(T_1 · T_2) = 3 1/s).'),
+    frage: N('Was passiert mit K_I = 3 1/s?', 'Que se passe-t-il avec K_I = 3 1/s ?'),
+    steckbrief: 'f10.regelkreis',
+    schaltung: schaltung('I-Regler mit PT2', kreis(0, [['Sollwert', 'W1', { w: 1 }], ['Summe2', 'K1'], ['I', 'K2', { KI: 0.5 }], ['PT2', 'G1', { form: 'T1T2', K: 1, T1: 1, T2: 0.5 }], ['Anzeige', 'P1']], 3)),
+    oszi: y('W1', 'K2', 'G1'), dauer: 30, sim: { fenster: 6 }, soll: [yy('G1', 1), yy('K2', 1)],
+    // offen: G_0 = K_I/(jω) · 1/((1 + jω)(1 + 0,5jω)); Phase −180° bei ω_π = 1/√(T_1·T_2) = 1,414 s⁻¹, |G_0(ω_π)| = 0,5/(1,414 · 1,5) = 0,236 → A_R = 4,24 (12,5 dB)
+    bode: { ein: 'W1', aus: 'G1', offen: true, wmin: 0.01, wmax: 100 } },
+
+  // PID an PT2 (K = 1, T_1 = 1 s, T_2 = 0,5 s) mit T_n = T_1 + T_2 = 1,5 s und T_v = T_1·T_2/(T_1 + T_2) = 0,333 s: Zähler K_P·(1 + sT_1)(1 + sT_2)/(sT_n)
+  // kürzt beide Zeitkonstanten → G_0 = K_P·K/(s·T_n) = 2/s, geschlossen PT1 mit T_w = T_n/(K_P·K) = 0,5 s. t = 1 s: x = 1 − e^(−2) = 0,8647.
+  // Stellgröße y = x · (1 + sT_1)(1 + sT_2)/K = x + 1,5·x' + 0,5·x'' = 1 nach dem Anfangsimpuls
+  { id: 'kreis-pid-pt2', titel: N('PID-Regler an PT2-Strecke: Kompensation', 'Régulateur PID sur système PT2 : compensation'),
+    text: N('Mit T_n = T_1 + T_2 und T_v = T_1·T_2/(T_1 + T_2) kürzt der PID-Regler beide Zeitkonstanten der Strecke: Der offene Kreis wird ein reines I-Glied, der geschlossene Kreis ein PT1-Glied mit T_w = 0,5 s. Nach dem kurzen Anfangsimpuls des D-Anteils bleibt die Stellgröße bei 1. Diese Einstellung verwendet man bei Temperatur- und Lageregelungen mit zwei deutlichen Zeitkonstanten.',
+      'Avec T_n = T_1 + T_2 et T_v = T_1·T_2/(T_1 + T_2), le régulateur PID compense les deux constantes de temps du système : la boucle ouverte devient un simple élément I, la boucle fermée un PT1 de constante T_w = 0,5 s. Après la brève impulsion initiale de l’action D, la grandeur de réglage reste à 1. On utilise ce réglage pour des régulations de température et de position à deux constantes de temps marquées.'),
+    frage: N('Wie groß ist die Phasenreserve dieses Kreises?', 'Quelle est la marge de phase de cette boucle ?'),
+    steckbrief: 'f10.pid',
+    schaltung: schaltung('PID mit PT2', kreis(0, [['Sollwert', 'W1', { w: 1 }], ['Summe2', 'K1'], ['PID', 'K2', { KP: 3, Tn: 1.5, Tv: 1 / 3, T1: 0.01 }], ['PT2', 'G1', { form: 'T1T2', K: 1, T1: 1, T2: 0.5 }], ['Anzeige', 'P1']], 3)),
+    oszi: y('W1', 'G1'), dauer: 1, sim: { fenster: 3 }, soll: [yy('G1', 0.8647), yy('K2', 1, { tol: 0.02 })],
+    // offen: G_0 = 2/(jω) (bis auf T_1 = 0,01 s) → ω_D = 2 s⁻¹, φ_R = 90° − arctan(0,02) = 88,9°
+    bode: { ein: 'W1', aus: 'G1', offen: true, wmin: 0.01, wmax: 1000 } },
+
+  // Phasenreserve: P-Regler an PT2 (K_S = 2, T_1 = 1 s, T_2 = 0,2 s). Gewählt ω_D = 2 s⁻¹: |G_0| = K_P · 2/√((1 + 4)(1 + 0,16)) = 1
+  // → K_P = √5,8/2 = 1,2042; φ(ω_D) = −arctan 2 − arctan 0,4 = −63,43° − 21,80° = −85,24° → φ_R = 180° − 85,24° = 94,8°; A_R unendlich (Phase nie −180°).
+  // Beharrung: K_0 = K_P · K_S = 2,4083 → x = K_0/(1 + K_0) = 0,7066, e = 0,2934, y = K_P · e = 0,3533
+  { id: 'phasenreserve-pt2', titel: N('Phasenreserve im Bode-Diagramm', 'Marge de phase dans le diagramme de Bode'),
+    text: N('Im Bode-Diagramm des offenen Kreises liest man bei der Durchtrittsfrequenz ω_D (Betrag 0 dB) die Phase ab; ihr Abstand zu −180° ist die Phasenreserve φ_R. Hier ist K_P so gewählt, dass ω_D = 2 s⁻¹ wird: φ_R = 94,8°, der Kreis schwingt kaum über. Faustregel: φ_R ≥ 45° für gutes Führungsverhalten.',
+      'Dans le diagramme de Bode de la boucle ouverte, on lit la phase à la pulsation de coupure ω_D (module 0 dB) ; son écart à −180° est la marge de phase φ_R. Ici, K_P est choisi pour que ω_D = 2 s⁻¹ : φ_R = 94,8°, la boucle ne dépasse presque pas. Règle pratique : φ_R ≥ 45° pour un bon comportement en poursuite.'),
+    frage: N('Wie ändern sich ω_D und φ_R, wenn K_P verdoppelt wird?', 'Comment ω_D et φ_R changent-ils si K_P est doublé ?'),
+    steckbrief: 'f10.reserve',
+    schaltung: schaltung('Phasenreserve', kreis(0, [['Sollwert', 'W1', { w: 1 }], ['Summe2', 'K1'], ['PRegler', 'K2', { KP: 1.2042 }], ['PT2', 'G1', { form: 'T1T2', K: 2, T1: 1, T2: 0.2 }], ['Anzeige', 'P1']], 3)),
+    oszi: y('W1', 'K2', 'G1'), dauer: 10, sim: { fenster: 6 }, soll: [yy('G1', 0.7066), yy('K1', 0.2934), yy('K2', 0.3533)],
+    bode: { ein: 'W1', aus: 'G1', offen: true, wmin: 0.01, wmax: 100 } },
+
+  // Amplitudenreserve: P-Regler (K_P = 2) an PT3 (n = 3, T = 1 s, K = 1). Phase −180° bei 3·arctan ω = 180° → ω_π = √3 = 1,732 s⁻¹,
+  // |G_S(ω_π)| = 1/(1 + 3)^(3/2) = 1/8 → K_krit = 8, A_R = 8/2 = 4 (12,0 dB). Durchtritt: 2/(1 + ω²)^(3/2) = 1 → ω_D = √(2^(2/3) − 1) = 0,7664 s⁻¹,
+  // φ = −3 · arctan 0,7664 = −112,4° → φ_R = 67,6°. Beharrung: x = 2/3 = 0,6667, e = 1/3
+  { id: 'amplitudenreserve-pt3', titel: N('Amplitudenreserve und kritische Verstärkung', 'Marge de gain et gain critique'),
+    text: N('Bei der Frequenz ω_π, bei der die Phase des offenen Kreises −180° erreicht, liest man den Betrag ab: Sein Abstand zu 0 dB ist die Amplitudenreserve A_R. Für das PT3-Glied liegt ω_π bei √3/T, dort ist der Betrag 1/8; mit K_P = 2 bleibt A_R = 4 (12 dB), mit K_P = 8 schwingt der Kreis dauernd.',
+      'À la pulsation ω_π, où la phase de la boucle ouverte atteint −180°, on lit le module : son écart à 0 dB est la marge de gain A_R. Pour l’élément PT3, ω_π vaut √3/T et le module y vaut 1/8 ; avec K_P = 2, il reste A_R = 4 (12 dB), avec K_P = 8 la boucle oscille en permanence.'),
+    frage: N('Welche Phasenreserve bleibt bei K_P = 4?', 'Quelle marge de phase reste-t-il avec K_P = 4 ?'),
+    steckbrief: 'f10.reserve',
+    schaltung: schaltung('Amplitudenreserve', kreis(0, [['Sollwert', 'W1', { w: 1 }], ['Summe2', 'K1'], ['PRegler', 'K2', { KP: 2 }], ['PTn', 'G1', { K: 1, T: 1, n: 3 }], ['Anzeige', 'P1']], 3)),
+    oszi: y('W1', 'G1'), dauer: 25, sim: { fenster: 6 }, soll: [yy('G1', 0.6667), yy('K1', 0.3333)],
+    bode: { ein: 'W1', aus: 'G1', offen: true, wmin: 0.01, wmax: 100 } },
+
+  // Kühlschrank: Zweipunktregler mit vertauschtem Vergleich e' = x − w (kühlen, wenn zu warm). Kühlleistung y = −1 → x → 20 °C − 30 K = −10 °C (T = 2 s, gerafft).
+  // Ein bei x > w + H/2 = 6 °C, aus bei x < 4 °C. Erstes Abkühlen von 20 °C auf 4 °C: 2 s · ln(30/14) = 1,52 s; danach pendelt x zwischen 4 und 6 °C
+  { id: 'kuehlschrank', titel: N('Kühlschrank mit Zweipunktregler', 'Réfrigérateur avec régulateur tout ou rien'),
+    text: N('Der Thermostat schaltet den Kompressor ein, sobald es im Kühlschrank wärmer als 6 °C ist, und bei 4 °C wieder aus. Weil hier gekühlt wird, ist der Vergleich vertauscht: e = x − w. Die Umgebungstemperatur 20 °C kommt über die Summierstelle hinzu; die Zeit ist stark gerafft.',
+      'Le thermostat enclenche le compresseur dès que la température dépasse 6 °C dans le réfrigérateur et le déclenche à 4 °C. Comme on refroidit, la comparaison est inversée : e = x − w. La température ambiante de 20 °C s’ajoute par le sommateur ; le temps est fortement accéléré.'),
+    frage: N('Was ändert sich, wenn die Tür lange offen steht?', 'Que change une porte restée longtemps ouverte ?'),
+    steckbrief: 'f10.zweipunkt',
+    schaltung: schaltung('Kühlschrank', kette(0, [['Sollwert', 'W1', { w: 5 }], ['Summe2', 'K1', { sa: '-', sb: '+' }], ['Zweipunkt', 'K2', { yEin: -1, yAus: 0, H: 2 }], ['PT1', 'G1', { K: 30, T: 2 }], ['Summe2', 'K3', { sa: '+', sb: '+' }], ['Anzeige', 'P1', { einheit: '°C' }]]),
+      { bauteile: [B('Konstante', 'G2', 400, 80, { c: 20 })], draehte: [D([440, 80], [480, 80], [480, 40]), rueck(0, 4, 1, 160)] }),
+    oszi: y('W1', 'K2', 'K3'), dauer: 6, sim: { fenster: 6 }, soll: [yy('K3', 5, { abs: 1.1 }), yy('W1', 5)] },
+
+  // Bügeleisen: Bimetall-Zweipunktregler, w = 160 °C, H = 10 K; Heizplatte PT1 (K = 250 K, T = 3 s, gerafft) über Raumtemperatur 20 °C.
+  // Erstes Aufheizen auf 165 °C: 3 s · ln(250/105) = 2,60 s; danach pendelt x zwischen 155 und 165 °C
+  { id: 'buegeleisen', titel: N('Bügeleisen mit Bimetallregler', 'Fer à repasser avec régulateur à bilame'),
+    text: N('Das Bimetall im Bügeleisen ist ein Zweipunktregler: Es öffnet den Heizkreis bei 165 °C und schließt ihn bei 155 °C wieder (Stufe „Wolle“). Die Kontrolllampe zeigt die Stellgröße. Die Zeit ist stark gerafft; in Wirklichkeit dauert das Aufheizen etwa eine Minute.',
+      'Le bilame du fer à repasser est un régulateur tout ou rien : il ouvre le circuit de chauffage à 165 °C et le referme à 155 °C (position « laine »). Le voyant indique la grandeur de réglage. Le temps est fortement accéléré ; en réalité, la chauffe dure environ une minute.'),
+    frage: N('Warum bleibt der Mittelwert nicht genau bei 160 °C?', 'Pourquoi la valeur moyenne ne reste-t-elle pas exactement à 160 °C ?'),
+    steckbrief: 'f10.zweipunkt',
+    schaltung: schaltung('Bügeleisen', kette(0, [['Sollwert', 'W1', { w: 160 }], ['Summe2', 'K1'], ['Zweipunkt', 'K2', { yEin: 1, yAus: 0, H: 10 }], ['PT1', 'G1', { K: 250, T: 3 }], ['Summe2', 'K3', { sa: '+', sb: '+' }], ['Anzeige', 'P1', { einheit: '°C' }]]),
+      { bauteile: [B('Konstante', 'G2', 400, 80, { c: 20 })], draehte: [D([440, 80], [480, 80], [480, 40]), rueck(0, 4, 1, 160)] }),
+    oszi: y('W1', 'K2', 'K3'), dauer: 12, sim: { fenster: 6 }, soll: [yy('K3', 160, { abs: 5.5 }), yy('W1', 160)] },
+
+  // Lageregelung: Vorschubachse IT1 (K_I = 1 (m/s)/V, T = 0,2 s), PD-Regler K_P = 10 V/m, T_1 = 0,02 s, T_v = T − T_1 = 0,18 s:
+  // PD = K_P · (1 + s(T_v + T_1))/(1 + sT_1) kürzt T → G_0 = K_P·K_I/(s(1 + sT_1)); geschlossen 0,02·s² + s + 10: D = 1/(2·√(0,02·10)) = 1,12 (aperiodisch).
+  // Beharrung (I-Strecke): x = w = 0,1 m, y = 0
+  { id: 'lageregelung-pd', titel: N('Lageregelung einer Vorschubachse mit PD-Regler', 'Asservissement de position d’un axe d’avance avec régulateur PD'),
+    text: N('Motor und Spindel bilden eine IT1-Strecke: Die Spannung bestimmt die Geschwindigkeit, die Lage ist ihr Integral. Weil die Strecke selbst integriert, braucht der Regler keinen I-Anteil; der PDT1-Regler kürzt mit T_v die Motorzeitkonstante, die Achse fährt ohne Überschwingen 100 mm weit. So arbeiten Werkzeugmaschinen und Roboterachsen.',
+      'Moteur et vis forment un système IT1 : la tension fixe la vitesse, la position en est l’intégrale. Comme le système intègre lui-même, le régulateur n’a pas besoin d’action I ; le régulateur PDT1 compense la constante de temps du moteur avec T_v, l’axe parcourt 100 mm sans dépassement. Ainsi fonctionnent machines-outils et axes de robots.'),
+    frage: N('Was passiert bei einer Last, die dauernd gegen die Achse drückt?', 'Que se passe-t-il avec une charge qui pousse en permanence contre l’axe ?'),
+    steckbrief: 'f10.pd',
+    schaltung: schaltung('Lageregelung PD', kreis(0, [['Sollwert', 'W1', { w: 0.1 }], ['Summe2', 'K1'], ['PD', 'K2', { KP: 10, Tv: 0.18, T1: 0.02 }], ['IT1', 'G1', { KI: 1, T: 0.2 }], ['Anzeige', 'P1', { einheit: 'm' }]], 3)),
+    oszi: y('W1', 'G1'), dauer: 3, sim: { fenster: 3 }, soll: [yy('G1', 0.1), yy('K2', 0, { abs: 1e-3 })],
+    // offen: G_0 ≈ 10/(jω · (1 + 0,02jω)) → ω_D ≈ 9,8 s⁻¹ (10/(ω·√(1 + 0,0004ω²)) = 1), φ_R = 90° − arctan(0,196) = 78,9°
+    bode: { ein: 'W1', aus: 'G1', offen: true, wmin: 0.1, wmax: 1000 } },
+
+  // Druckerhöhungsanlage: Pumpe und Leitung PT2 (K = 2 bar, T_1 = 1 s, T_2 = 0,3 s), PI K_P = 0,5, T_n = T_1 = 1 s (K_P · K = 1).
+  // Entnahme z = −1 bar bei t = 8 s am Streckenausgang. Beharrung: x = w = 4 bar, Pumpendrehzahl y = (w − z)/K = (4 + 1)/2 = 2,5
+  { id: 'wasserdruck', titel: N('Druckregelung einer Druckerhöhungsanlage', 'Régulation de pression d’un surpresseur'),
+    text: N('Der PI-Regler stellt die Drehzahl der Pumpe so, dass im Netz 4 bar anliegen. Bei t = 8 s wird viel Wasser entnommen, der Druck bricht ein; der I-Anteil erhöht die Drehzahl, bis wieder genau 4 bar erreicht sind. PI-Regler sind der Standard für Druck, Durchfluss und Drehzahl.',
+      'Le régulateur PI règle la vitesse de la pompe pour obtenir 4 bar dans le réseau. À t = 8 s, on prélève beaucoup d’eau, la pression chute ; l’action I augmente la vitesse jusqu’à retrouver exactement 4 bar. Le régulateur PI est la norme pour la pression, le débit et la vitesse.'),
+    frage: N('Warum nimmt man hier keinen D-Anteil?', 'Pourquoi n’utilise-t-on pas d’action D ici ?'),
+    steckbrief: 'f10.pi',
+    schaltung: (() => { const z = stoer(0, 4, { h: -1, t0: 8 }, 'Entnahme'); return schaltung('Wasserdruck',
+      kette(0, [['Sollwert', 'W1', { w: 4 }], ['Summe2', 'K1'], ['PI', 'K2', { KP: 0.5, Tn: 1 }], ['PT2', 'G1', { form: 'T1T2', K: 2, T1: 1, T2: 0.3 }], ['Summe2', 'K3', { sa: '+', sb: '+' }], ['Anzeige', 'P1', { einheit: 'bar' }]]),
+      { bauteile: [z.b], draehte: [z.d, rueck(0, 4, 1, 160)] }); })(),
+    oszi: y('W1', 'K2', 'K3'), dauer: 20, sim: { fenster: 6 }, soll: [yy('K3', 4), yy('K2', 2.5)] },
+];
+
+// Bode-Diagramm und Ortskurve für vorhandene Regelkreise (offen: Rückführung am Vergleicher aufgetrennt). Kennwerte von Hand:
+const BODE = {
+  // G_0 = K_P·K_S/(1 + jωT) = 3/(1 + 0,5jω): |G_0| = 1 bei ω_D = √((9 − 1)/0,25) = 5,66 s⁻¹, φ = −arctan(2,83) = −70,5° → φ_R = 109,5°
+  'kreis-p-pt1': { ein: 'W1', aus: 'G1', offen: true, wmin: 0.1, wmax: 100 },
+  // geschlossen: PT1 mit T_w = 0,25 s → Eckfrequenz 4 s⁻¹ (−3 dB, −45°); offen wäre G_0 = 4/(jω), ω_D = 4 s⁻¹, φ_R = 90°
+  'kreis-pi-pt1': { ein: 'W1', aus: 'G1', offen: false, wmin: 0.1, wmax: 100 },
+  // G_0 = K_P · 1,5/((1 + 0,5jω)(1 + 0,1jω)) mit PI: Phase erreicht −180° erst für ω → ∞ → A_R unendlich
+  'kreis-pi-pt2-stoerung': { ein: 'W1', aus: 'G1', offen: true, wmin: 0.01, wmax: 100 },
+  // G_0 = 1,5 · (1 + 1/(jω) + 0,1jω/(1 + 0,01jω)) · e^(−0,2jω)/(1 + jω): Totzeit dreht die Phase ohne Grenze → endliche A_R
+  'kreis-pid-ptt': { ein: 'W1', aus: 'G2', offen: true, wmin: 0.01, wmax: 100 },
+  // K_P = K_krit = 8 an PT3: bei ω_π = √3 = 1,732 s⁻¹ ist |G_0| = 8/8 = 1 und φ = −180° → φ_R = 0°, A_R = 1 (Stabilitätsgrenze)
+  'stabilitaetsgrenze': { ein: 'W1', aus: 'G3', offen: true, wmin: 0.01, wmax: 100 },
+  'ziegler-nichols': { ein: 'W1', aus: 'G3', offen: true, wmin: 0.01, wmax: 100 },
+  // PI 1,75 · (1 + 1/(2,4jω)) an e^(−0,4jω)/(1 + 2jω)
+  'chien-hrones-reswick': { ein: 'W1', aus: 'G2', offen: true, wmin: 0.01, wmax: 100 },
+  'offen-geschlossen': { ein: 'G3', aus: 'G4', offen: false, wmin: 0.1, wmax: 100 },
+};
+
 // ------------------------------------------------------------ Bibliothek: Thema, Stufe, Stichworte; Reihenfolge = Reihenfolge in der Bibliothek
 const TH = {
   glieder: N('Übertragungsglieder', 'Éléments de transfert'),
@@ -747,6 +995,7 @@ const TH = {
   einstellen: N('Einstellung und Stabilität', 'Réglage et stabilité'),
   unstetig: N('Unstetige Regler', 'Régulateurs discontinus'),
   anwendung: N('Anwendungen', 'Applications'),
+  frequenz: N('Frequenzgang', 'Réponse fréquentielle'),
 };
 const META = [
   ['glieder', [
@@ -766,12 +1015,15 @@ const META = [
     ['sprung-totzeit', 1, 'Totzeit, PTt, Förderband, Verzögerung, Sprung, Rampe'],
     ['ptt-pt1', 2, 'Totzeit, PT1, PTt, Ersatzmodell, Strecke, Ofen'],
     ['pt3-wendetangente', 2, 'PT3, Wendetangente, Verzugszeit, Ausgleichszeit, T_u, T_g, Regelbarkeit, Strecke höherer Ordnung'],
+    ['sprung-ptn', 2, 'PTn, Strecke höherer Ordnung, Verzugszeit, Ofen, Wärmetauscher, Sprungantwort'],
+    ['sprung-allpass', 3, 'Allpass, nichtminimalphasig, Totzeit, Padé, Dampftrommel, falsche Richtung, Sprungantwort'],
     ['sprung-it1', 2, 'Sprungantwort, IT1, Integrierglied mit Verzögerung, Motor, Position'],
     ['begrenzer', 1, 'Begrenzer, Sättigung, Kennlinie, Stellgrößenbegrenzung, nichtlinear'],
     ['totzone-sinus', 2, 'Totzone, Ansprechschwelle, Lose, Getriebespiel, Haftreibung, nichtlinear, Kennlinie'],
   ]],
   ['zusammen', [
     ['summierstelle', 1, 'Summierstelle, Vergleicher, Addierer, Regeldifferenz, Vorzeichen'],
+    ['multiplizierer', 1, 'Multiplizierer, Produkt, Leistung, veränderliche Verstärkung, nichtlinear'],
     ['reihe-pt1', 1, 'Reihenschaltung, PT1, PT2, Hintereinanderschaltung, Multiplikation'],
     ['parallel-pi', 2, 'Parallelschaltung, P-Glied, I-Glied, PI-Regler, Nachstellzeit'],
     ['parallel-pd', 2, 'Parallelschaltung, P-Glied, D-Glied, PD-Regler, Vorhaltzeit'],
@@ -787,6 +1039,7 @@ const META = [
     ['regler-pd', 2, 'PD-Regler, Sprungantwort, Rampe, Vorhaltzeit, T_v'],
     ['pd-tv', 2, 'PD-Regler, Vorhaltzeit, T_v, Rampe, Vorhalt, Vergleich'],
     ['regler-pid', 2, 'PID-Regler, Sprungantwort, Rampe, Nachstellzeit, Vorhaltzeit'],
+    ['pid-ideal-real', 2, 'PID ideal, PID real, PIDT1, D-Anteil, Verzögerung, Nadelimpuls'],
     ['windup', 3, 'Wind-up, Anti-Wind-up, Begrenzung, PI-Regler, Sättigung, Überschwingen, Integrator'],
   ]],
   ['kreise', [
@@ -796,6 +1049,8 @@ const META = [
     ['kreis-p-pt1-stoerung', 2, 'Störgröße, Störverhalten, P-Regler, PT1, Führungsverhalten, Last'],
     ['kreis-i-pt1', 2, 'I-Regler, PT1, Regelkreis, keine Abweichung, langsam'],
     ['kreis-pi-pt1', 2, 'PI-Regler, PT1, Kompensation, Regelkreis, ohne bleibende Abweichung'],
+    ['kreis-i-pt2', 2, 'I-Regler, PT2, Regelkreis, langsam, Stabilität, keine bleibende Abweichung'],
+    ['kreis-pid-pt2', 2, 'PID-Regler, PT2, Kompensation, Polkürzung, Einstellung, Temperatur, Lage'],
     ['kreis-pd-pt2', 2, 'PD-Regler, PT2, Dämpfung, bleibende Regelabweichung, Regelkreis'],
     ['kreis-pi-pt2-stoerung', 2, 'PI-Regler, PT2, Störgröße, Führungsverhalten, Störverhalten'],
     ['kreis-p-it1', 2, 'Positionsregelung, Lageregelung, IT1, P-Regler, Achse, aperiodischer Grenzfall'],
@@ -829,14 +1084,33 @@ const META = [
     ['netzteil', 2, 'Netzteil, Spannungsregler, Laststoß, PI-Regler, Ladegerät'],
     ['durchfluss', 2, 'Durchfluss, Regelventil, Messumformer, Messverzögerung, PI-Regler'],
     ['heizungsmischer', 2, 'Mischventil, Vorlauftemperatur, Heizung, Fußbodenheizung, PI-Regler'],
+    ['kuehlschrank', 1, 'Kühlschrank, Kühlen, Zweipunktregler, Thermostat, Kompressor, Hysterese'],
+    ['buegeleisen', 1, 'Bügeleisen, Bimetall, Zweipunktregler, Temperatur, Kontrolllampe'],
+    ['wasserdruck', 2, 'Druckregelung, Druckerhöhung, Pumpe, PI-Regler, Entnahme, Wasserversorgung'],
+    ['lageregelung-pd', 2, 'Lageregelung, Positionsregelung, Vorschubachse, PD-Regler, PDT1, IT1, Werkzeugmaschine'],
+    ['heizleistung-quadratisch', 3, 'Heizleistung, Multiplizierer, quadratisch, nichtlinear, PI-Regler, Heizwiderstand'],
     ['drehzahl-motor', 3, 'Drehzahlregelung, Gleichstrommotor, Laststoß, PI-Regler, Begrenzung, Antrieb'],
   ]],
+  ['frequenz', [
+    ['frequenzgang-p', 1, 'Frequenzgang, Bode-Diagramm, P-Glied, Amplitudengang, Phasengang, Ortskurve'],
+    ['frequenzgang-i', 2, 'Frequenzgang, Bode-Diagramm, I-Glied, Integrierer, −20 dB je Dekade, −90 Grad'],
+    ['frequenzgang-pt1', 1, 'Frequenzgang, Bode-Diagramm, PT1, Eckfrequenz, Tiefpass, −3 dB, 45 Grad, Halbkreis'],
+    ['frequenzgang-dt1', 2, 'Frequenzgang, Bode-Diagramm, D-Glied, DT1, Hochpass, Eckfrequenz, Vorhalt'],
+    ['frequenzgang-pt2', 2, 'Frequenzgang, Bode-Diagramm, PT2, Resonanz, Überhöhung, Dämpfung, Kennkreisfrequenz'],
+    ['frequenzgang-totzeit', 2, 'Frequenzgang, Bode-Diagramm, Totzeit, Phasendrehung, Ortskurve Kreis'],
+    ['frequenzgang-allpass', 3, 'Frequenzgang, Bode-Diagramm, Allpass, Phasenschieber, nichtminimalphasig'],
+    ['frequenzgang-pi', 2, 'Frequenzgang, Bode-Diagramm, PI-Regler, Eckfrequenz, Nachstellzeit'],
+    ['frequenzgang-pd', 2, 'Frequenzgang, Bode-Diagramm, PD-Regler, Phasenvorhalt, Vorhaltzeit'],
+    ['frequenzgang-pid', 3, 'Frequenzgang, Bode-Diagramm, PID-Regler, Wanne, Nachstellzeit, Vorhaltzeit'],
+    ['phasenreserve-pt2', 3, 'Phasenreserve, Durchtrittsfrequenz, Bode-Diagramm, offener Kreis, Stabilität, Nyquist'],
+    ['amplitudenreserve-pt3', 3, 'Amplitudenreserve, Verstärkungsreserve, kritische Verstärkung, Bode-Diagramm, Nyquist, PT3'],
+  ]],
 ];
-const alle = new Map([...ALT, ...NEU].map((b) => [b.id, b]));
+const alle = new Map([...ALT, ...NEU, ...MEHR].map((b) => [b.id, b]));
 const liste = [];
 for (const [th, eintraege] of META) for (const [id, stufe, wort] of eintraege) {
   const b = alle.get(id); if (!b) throw new Error('f10: Beispiel ' + id + ' fehlt');
-  alle.delete(id); liste.push({ ...b, thema: TH[th], stufe, stichworte: wort.split(', ') });
+  alle.delete(id); liste.push({ ...b, ...(BODE[id] && !b.bode ? { bode: BODE[id] } : {}), thema: TH[th], stufe, stichworte: wort.split(', ') });
 }
 if (alle.size) throw new Error('f10: ohne Thema: ' + [...alle.keys()].join(', '));
 export default liste;

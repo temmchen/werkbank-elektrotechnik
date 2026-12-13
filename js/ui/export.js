@@ -12,6 +12,9 @@ import { zeichneOszi } from './oszi.js';
 import { zeichneZeiger } from './zeigerbild.js';
 import { zeichneTaktplan } from './taktplan.js';
 import { zeichneSprung } from './sprung.js';
+import { zeichneBode } from './bode.js';
+import { zeichneOrtskurve } from './ortskurve.js';
+import { stelleFrequenzSicher } from './frequenzlauf.js';
 import { leiteUm } from './diagramm.js';
 import { katalog } from '../bereiche/index.js';
 import { pdfKontext } from './pdf-zeichner.js';
@@ -23,15 +26,17 @@ import { symbol } from './symbole.js';
 export { exportEinst, merkeExportEinst };
 
 // ------------------------------------------------------------ Quellen
-const ZEICHNER = { oszi: zeichneOszi, zeiger: zeichneZeiger, takt: zeichneTaktplan, sprung: zeichneSprung };
+const ZEICHNER = { oszi: zeichneOszi, zeiger: zeichneZeiger, takt: zeichneTaktplan, sprung: zeichneSprung, bode: zeichneBode, ortskurve: zeichneOrtskurve };
 function verfuegbareDiagramme() {
-  const sim = Z.sim; if (!sim) return [];
+  // Bode-Diagramm und Ortskurve hängen nur an der Schaltung, nicht am Lauf
+  const erg = stelleFrequenzSicher(), fq = erg && !erg.fehler && erg.x?.length ? ['bode', 'ortskurve'] : [];
+  const sim = Z.sim; if (!sim) return fq;
   const d = [];
   if (Z.oszi.length) d.push('oszi');
   if (sim.modus === 'wechsel' && Z.zeigerWahl.length) d.push('zeiger');
   try { if (sim.schreiber?.spuren().length) d.push('takt'); } catch { /* egal */ }
   if (sim.regel?.aktiv && Z.s.bauteile.some((b) => katalog[b.typ]?.signal)) d.push('sprung');
-  return d;
+  return [...d, ...fq];
 }
 /// Quelle „aktuelle Arbeit“ (mit Messwerten und Diagrammen, wenn die Simulation läuft)
 export function quelleAktuell() {
@@ -239,6 +244,8 @@ export function zeigeExportDialog({ quelle = null, sammel = null, name = null } 
           ${haken('zeiger', t('zeigerdiagramm'), nichtDa('zeiger') ? ' disabled' : '')}
           ${haken('takt', t('taktplan'), nichtDa('takt') ? ' disabled' : '')}
           ${haken('sprung', t('sprung'), nichtDa('sprung') ? ' disabled' : '')}
+          ${haken('bode', t('bode'), nichtDa('bode') ? ' disabled' : '')}
+          ${haken('ortskurve', t('ortskurve'), nichtDa('ortskurve') ? ' disabled' : '')}
           ${haken('steckbrief', t('steckbrief'), q.steckbrief ? '' : ' disabled')}
           ${q.aktuell ? (q.sim ? '' : `<p class="leise klein">${t('exNurImLauf')}</p>`) : `<p class="leise klein">${t('exNurAktuell')}</p>`}
         </fieldset>

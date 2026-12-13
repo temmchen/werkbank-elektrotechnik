@@ -1,7 +1,7 @@
 // Kleine Helfer des Zugangs-Servers. Läuft im Worker und unter Node (Tests): nur Web-Standards, keine Pakete.
 // Nie Codes, Zeichen, Schlüssel oder IP-Adressen protokollieren.
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.2.0';
 
 const kodierer = new TextEncoder();
 
@@ -98,14 +98,15 @@ export function tagesende(text) {
 }
 
 /**
- * Anzeigename prüfen und vereinheitlichen: 2–24 Zeichen, nur Buchstaben, Ziffern, Leerzeichen, Punkt, Bindestrich,
- * Apostroph. Alles andere (z. B. `<`, `>`, `&`, `"`, Steuerzeichen) wird abgelehnt → null.
+ * Anzeigename prüfen und vereinheitlichen: 2–24 Zeichen (Lizenzen 2–40, Gerätenamen 1–40), nur Buchstaben, Ziffern,
+ * Leerzeichen, Punkt, Bindestrich, Apostroph. Alles andere (z. B. `<`, `>`, `&`, `"`, Steuerzeichen) wird
+ * abgelehnt → null.
  */
-export function pruefeName(name) {
-  if (typeof name !== 'string' || name.length > 100) return null;
+export function pruefeName(name, hoechst = 24, mindest = 2) {
+  if (typeof name !== 'string' || name.length > 200) return null;
   const n = name.normalize('NFC').replace(/\s+/g, ' ').trim();
   const laenge = [...n].length;
-  if (laenge < 2 || laenge > 24) return null;
+  if (laenge < mindest || laenge > hoechst) return null;
   if (!/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .'’-]*$/u.test(n)) return null;
   return n;
 }
@@ -118,4 +119,63 @@ export function pruefeBezeichnung(text) {
   if (laenge < 1 || laenge > 40) return null;
   if (!/^[\p{L}\p{M}\p{N} .'’/()+_,:-]+$/u.test(n)) return null;
   return n;
+}
+
+// ------------------------------------------------------------------ Lizenzen (docs/LIZENZEN.md)
+
+/** Anmeldename: 3–24 Zeichen aus a–z 0–9 . - (Vergleich ohne Groß/Klein, darum klein gespeichert). */
+export const ANMELDENAME = /^[a-z0-9.-]{3,24}$/;
+
+/** Anmeldename vereinheitlichen (Rand weg, klein) und prüfen → Text oder null. */
+export function pruefeAnmeldename(text) {
+  if (typeof text !== 'string' || text.length > 100) return null;
+  const k = text.trim().toLowerCase();
+  return ANMELDENAME.test(k) ? k : null;
+}
+
+/** Vorschlag für einen Anmeldenamen aus dem Anzeigenamen: „Marc Weber“ → „marc.weber“ (höchstens `laenge` Zeichen). */
+export function anmeldenameAusName(name, laenge = 24) {
+  const k = String(name).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+    .replaceAll('ß', 'ss').replaceAll('æ', 'ae').replaceAll('œ', 'oe').replaceAll('ø', 'o')
+    .replace(/[\s'’]+/g, '.').replace(/[^a-z0-9.-]/g, '').replace(/[.-]{2,}/g, '.')
+    .slice(0, laenge).replace(/^[.-]+|[.-]+$/g, '');
+  return k.length >= 3 ? k : 'zugang';
+}
+
+/** Passwort für den Vergleich vereinheitlichen: Groß/Klein und Leerzeichen am Rand zählen nicht. */
+export function passwortNormal(text) {
+  return String(text).normalize('NFC').trim().toLowerCase();
+}
+
+const PASSWORT_ZEICHEN = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+/** Erzeugtes Passwort: drei Gruppen zu vier Zeichen, z. B. „kfm3-t7xw-9hpa“ (gleichverteilt, rund 59 Bit). */
+export function passwortErzeugen() {
+  const n = PASSWORT_ZEICHEN.length;
+  const grenze = 256 - (256 % n); // Bytes darüber verwerfen, sonst wären die ersten Zeichen häufiger
+  let aus = '';
+  while (aus.length < 12) {
+    const b = new Uint8Array(32);
+    crypto.getRandomValues(b);
+    for (const x of b) if (x < grenze && aus.length < 12) aus += PASSWORT_ZEICHEN[x % n];
+  }
+  return `${aus.slice(0, 4)}-${aus.slice(4, 8)}-${aus.slice(8, 12)}`;
+}
+
+/** Koppel-Code: 8 Ziffern, gleichverteilt. */
+export function zifferncode() {
+  const grenze = Math.floor(2 ** 32 / 1e8) * 1e8;
+  const b = new Uint32Array(1);
+  do crypto.getRandomValues(b); while (b[0] >= grenze);
+  return String(b[0] % 1e8).padStart(8, '0');
+}
+
+export const PBKDF2_RUNDEN = 100_000;
+
+/** PBKDF2-HMAC-SHA-256 (100 000 Runden, 32 Byte) eines Passworts; Salz und Ergebnis als base64url. */
+export async function passwortHash(passwort, salz) {
+  const schluessel = await crypto.subtle.importKey('raw', utf8(passwort), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: dekodiere(salz), iterations: PBKDF2_RUNDEN }, schluessel, 256);
+  return kodiere(new Uint8Array(bits));
 }
