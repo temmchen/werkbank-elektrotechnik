@@ -13,11 +13,11 @@ const NETZ = { modus: 'zeit', dt: 5e-5, fenster: 0.04 };
 const M = (x, y) => B('gnd' + x + '_' + y, 'Masse', x, y + 20, '');
 
 // Steuerkreis mit Schalter, Gate-/Basiswiderstand und Pull-down (Muster für Transistor-, MOSFET- und IGBT-Schalter)
-// Quelle G2 (x=120), Schalter S1, Vorwiderstand R2 zum Steueranschluss bei (340,160), R3 nach unten
+// Quelle G2 (x=120), Schalter S1, Vorwiderstand R2 zum Steueranschluss bei (340,160), R3 vom Schalterausgang nach unten
 const steuerkreis = (U, RV, mitPullDown) => ({
   teile: [B('g2', 'UQ', 120, 180, 'G2', { U }), B('s1', 'Schalter', 200, 140, 'S1'), B('r2', 'R', 300, 160, 'R2', { R: RV }),
-    ...(mitPullDown ? [B('r3', 'R', 260, 200, 'R3', { R: 10000 }, 90)] : [])],
-  draehte: [D([120, 140], [160, 140]), D([240, 140], [260, 140], [260, 160]), D([120, 220], [120, 240])],
+    ...(mitPullDown ? [B('r3', 'R', 240, 200, 'R3', { R: 10000 }, 90)] : [])],
+  draehte: [D([120, 140], [160, 140]), D([240, 140], [260, 140], [260, 160]), D([120, 220], [120, 240]), ...(mitPullDown ? [D([240, 140], [240, 160])] : [])],
 });
 
 const beispiele = [];
@@ -59,13 +59,14 @@ beispiele.push({
 // Strom der Z-Diode zählt von Anode nach Katode, fließt hier also negativ.
 beispiele.push({
   id: 'zdiode_stabilisierung', titel: N('Z-Diode als Spannungsstabilisierung', 'Diode Zener comme stabilisateur de tension'),
-  text: N('Die Z-Diode hält die Spannung an der Last bei etwa 5,1 V. S1 schaltet die Last zu: der Strom durch R1 bleibt fast gleich, er teilt sich nur anders auf.',
-    'La diode Zener maintient la tension de charge à environ 5,1 V. S1 branche la charge : le courant dans R1 reste presque le même, il se répartit autrement.'),
+  text: N('Die Z-Diode hält die Spannung an der Last bei etwa 5,1 V (Anzeige P1). S1 schaltet die Last zu: der Strom durch R1 bleibt fast gleich, er teilt sich nur anders auf.',
+    'La diode Zener maintient la tension de charge à environ 5,1 V (affichage P1). S1 branche la charge : le courant dans R1 reste presque le même, il se répartit autrement.'),
   frage: N('Was passiert, wenn R_L kleiner als 162 Ω wird?', 'Que se passe-t-il si R_L devient inférieure à 162 Ω ?'),
   schaltung: S('Z-Diode', [B('g1', 'UQ', 0, 140, 'G1', { U: 12 }), B('r1', 'R', 100, 40, 'R1', { R: 220 }), B('z1', 'f7.Z', 200, 140, 'D1', { UZ: 5.1, rZ: 0.5 }, 270),
-    B('s1', 'Schalter', 360, 80, 'S1', {}, 90), B('rl', 'R', 360, 160, 'R2', { R: 330 }, 90), M(0, 240)],
-  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [360, 40]), D([200, 40], [200, 100]), D([0, 180], [0, 240], [360, 240]), D([200, 180], [200, 240]), D([360, 200], [360, 240])]),
-  sim: GLEICH, ablauf: [{ t: 0.005, name: 'S1', aktion: 'klick' }], dauer: 0.01, oszi: [{ name: 'D1', groesse: 'u' }, { name: 'R2', groesse: 'u' }],
+    B('p1', 'VM', 320, 140, 'P1', {}, 90), B('s1', 'Schalter', 460, 80, 'S1', {}, 90), B('rl', 'R', 460, 160, 'R2', { R: 330 }, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [460, 40]), D([200, 40], [200, 100]), D([320, 40], [320, 100]), D([0, 180], [0, 240], [460, 240]),
+    D([200, 180], [200, 240]), D([320, 180], [320, 240]), D([460, 200], [460, 240])]),
+  sim: GLEICH, ablauf: [{ t: 0.005, name: 'S1', aktion: 'klick' }], dauer: 0.01, oszi: [{ name: 'P1', groesse: 'u' }, { name: 'R1', groesse: 'i' }, { name: 'R2', groesse: 'i' }],
   soll: [{ name: 'R2', groesse: 'i', wert: 0.015455 }, { name: 'R1', groesse: 'i', wert: 0.031364 }, { name: 'D1', groesse: 'i', wert: -0.015909 }],
 });
 
@@ -132,11 +133,11 @@ beispiele.push({
   text: N('G1 bis G3 bilden ein Drehstromnetz 230/400 V. Die B6-Brücke liefert eine Gleichspannung mit sechs Kuppen je Periode, U_d = 1,35 · U_L.',
     'G1 à G3 forment un réseau triphasé 230/400 V. Le pont B6 fournit une tension continue à six bosses par période, U_d = 1,35 · U_L.'),
   frage: N('Was passiert mit U_d, wenn ein Außenleiter ausfällt?', 'Que devient U_d si une phase est coupée ?'),
-  schaltung: S('B6', [B('g1', 'UW', 0, 140, 'G1', { U: 230, phi: 0 }), B('g2', 'UW', 80, 140, 'G2', { U: 230, phi: -120 }), B('g3', 'UW', 160, 140, 'G3', { U: 230, phi: -240 }),
-    B('v1', 'f7.B6', 320, 100, 'D1', { UF: 0 }), B('r1', 'R', 440, 120, 'R1', { R: 100 }, 90), M(0, 220)],
-  [D([0, 180], [0, 220], [160, 220]), D([80, 180], [80, 220]), D([160, 180], [160, 220]),
-    D([0, 100], [0, 20], [260, 20], [260, 60], [280, 60]), D([80, 100], [80, 40], [240, 40], [240, 100], [280, 100]), D([160, 100], [200, 100], [200, 140], [280, 140]),
-    D([360, 80], [440, 80]), D([360, 120], [400, 120], [400, 160], [440, 160])]),
+  schaltung: S('B6', [B('g1', 'UW', 0, 200, 'G1', { U: 230, phi: 0 }), B('g2', 'UW', 160, 200, 'G2', { U: 230, phi: -120 }), B('g3', 'UW', 320, 200, 'G3', { U: 230, phi: -240 }),
+    B('v1', 'f7.B6', 580, 140, 'D1', { UF: 0 }), B('r1', 'R', 720, 160, 'R1', { R: 100 }, 90), M(0, 280)],
+  [D([0, 240], [0, 280], [320, 280]), D([160, 240], [160, 280]), D([320, 240], [320, 280]),
+    D([0, 160], [0, 40], [500, 40], [500, 100], [540, 100]), D([160, 160], [160, 60], [480, 60], [480, 140], [540, 140]), D([320, 160], [320, 120], [460, 120], [460, 180], [540, 180]),
+    D([620, 120], [720, 120]), D([620, 160], [660, 160], [660, 240], [720, 240], [720, 200])]),
   sim: NETZ, dauer: 0.06, oszi: [{ name: 'R1', groesse: 'u' }, { name: 'G1', groesse: 'u' }],
   soll: [{ name: 'R1', groesse: 'Um', wert: 538.0 }, { name: 'R1', groesse: 'Im', wert: 5.380 }],
 });
@@ -228,7 +229,7 @@ beispiele.push({
 });
 
 // 14 Tiefsetzsteller (10 kHz, D = 0,5, Schottky U_F = 0,3 V, potentialgetrennte Gate-Ansteuerung G2 zwischen Gate und Source)
-// ΔI_L = (U − U_a) · D · T / L = 12 · 0,5 · 100 µs / 2 mH = 0,3 A < 2 · I_a → nicht lückender Betrieb
+// ΔI_L = (U − U_a) · D · T / L = 12 · 0,5 · 100 µs / 2 mH = 0,3 A < 2 · I_a → nicht lückender Betrieb; ΔU_a ≈ ΔI_L / (8 · f · C) = 0,3 / (8 · 10 kHz · 22 µF) = 0,17 V
 // U_a = D · U − (1 − D) · U_F = 0,5 · 24 − 0,5 · 0,3 = 11,85 V; I_a = 11,85 V / 10 Ω = 1,185 A
 beispiele.push({
   id: 'tiefsetzsteller', titel: N('Tiefsetzsteller mit MOSFET', 'Hacheur abaisseur (buck) avec MOSFET'),
@@ -237,11 +238,11 @@ beispiele.push({
   frage: N('Was passiert mit U_a, wenn du R1 auf 100 Ω erhöhst?', 'Que devient U_a si tu portes R1 à 100 Ω ?'),
   schaltung: S('Tiefsetzsteller', [B('g1', 'UQ', 0, 140, 'G1', { U: 24 }), B('t1', 'f7.NMOS', 140, 60, 'T1', { invers: false }, 270),
     B('g2', 'FG', 140, 160, 'G2', { form: 'pwm', Us: 10, f: 10000, tast: 0.5 }), B('d1', 'f7.Schottky', 220, 140, 'D1', {}, 270),
-    B('l1', 'L', 300, 40, 'L1', { L: 2e-3 }), B('c1', 'C', 420, 120, 'C1', { C: 100e-6, u0: 11.85 }, 90), B('r1', 'R', 500, 120, 'R1', { R: 10 }, 90), M(0, 240)],
+    B('l1', 'L', 300, 40, 'L1', { L: 2e-3 }), B('c1', 'C', 420, 120, 'C1', { C: 22e-6, u0: 11.85 }, 90), B('r1', 'R', 500, 120, 'R1', { R: 10 }, 90), M(0, 240)],
   [D([0, 100], [0, 40], [100, 40]), D([140, 100], [140, 120]), D([140, 200], [180, 200], [180, 40]), D([180, 40], [260, 40]), D([220, 40], [220, 100]),
     D([340, 40], [500, 40]), D([420, 40], [420, 80]), D([500, 40], [500, 80]),
     D([0, 180], [0, 240], [500, 240]), D([220, 180], [220, 240]), D([420, 160], [420, 240]), D([500, 160], [500, 240])]),
-  sim: { modus: 'zeit', dt: 1e-6, fenster: 2e-4 }, dauer: 0.02, oszi: [{ name: 'R1', groesse: 'u' }, { name: 'L1', groesse: 'i' }],
+  sim: { modus: 'zeit', dt: 1e-6, fenster: 1e-3 }, dauer: 0.02, oszi: [{ name: 'R1', groesse: 'u' }, { name: 'L1', groesse: 'i' }],
   soll: [{ name: 'R1', groesse: 'Um', wert: 11.85, tol: 0.02 }, { name: 'R1', groesse: 'Im', wert: 1.185, tol: 0.02 }],
 });
 
@@ -290,7 +291,7 @@ beispiele.push({
   schaltung: S('Phasenanschnitt', [B('g1', 'UW', 0, 140, 'G1', { U: 230 }), B('r1', 'R', 400, 80, 'R1', { R: 100 }, 90), B('v1', 'f7.TH', 400, 160, 'T1', {}, 90),
     B('g2', 'f7.Zuend', 300, 220, 'G2', { alpha: 90, breite: 20 }), M(0, 260)],
   [D([0, 100], [0, 40], [400, 40]), D([300, 180], [380, 180]), D([400, 200], [400, 260]), D([0, 180], [0, 260], [400, 260])]),
-  sim: NETZ, dauer: 0.06, oszi: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }, { name: 'G2', groesse: 'u' }],
+  sim: NETZ, dauer: 0.06, oszi: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }, { name: 'T1', groesse: 'u' }],
   soll: [{ name: 'R1', groesse: 'Um', wert: 51.75, tol: 0.02 }, { name: 'R1', groesse: 'U', wert: 115.0, tol: 0.02 }],
 });
 

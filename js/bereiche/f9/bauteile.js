@@ -172,21 +172,22 @@ const speicher = [
 // ------------------------------------------------------------------ Zähler und Register
 const ausN = (n) => ({ Q0: bits(n, 0), Q1: bits(n, 1), Q2: bits(n, 2), Q3: bits(n, 3) });
 const Q4 = [['Q0', -60, 'Q0'], ['Q1', -20, 'Q1'], ['Q2', 20, 'Q2'], ['Q3', 60, 'Q3']];
+const STAND = { takt: (b, w) => w?.z?.n ?? 0 };                     // Zählerstand als Stufenspur im Zeitablaufdiagramm
 const zaehler = [
   kasten({
     typ: 'f9.ZaehlerV', name: { de: '4-Bit-Vorwärtszähler', fr: 'Compteur 4 bits (comptage)' }, gruppe: G.zaehler, sb: 'f9.zaehlerV', w: 40, h: [-80, 80], symbol: 'CTR4',
-    ein: [['C', -40, 'C+', 'takt'], ['R', 40, 'R']], aus: Q4, init: () => ({ n: 0 }),
+    ein: [['C', -40, 'C+', 'takt'], ['R', 40, 'R']], aus: Q4, init: () => ({ n: 0 }), extra: STAND,
     schritt: (e, z, b, t) => { const f = flanke(z, e.C, t); if (e.R) z.n = 0; else if (f) z.n = (z.n + 1) % 16; return ausN(z.n); },
   }),
   kasten({
     typ: 'f9.ZaehlerR', name: { de: '4-Bit-Rückwärtszähler', fr: 'Compteur 4 bits (décomptage)' }, gruppe: G.zaehler, sb: 'f9.zaehlerR', w: 40, h: [-80, 80], symbol: 'CTR4',
-    ein: [['C', -40, 'C−', 'takt'], ['R', 40, 'R']], aus: Q4, init: () => ({ n: 0 }),
+    ein: [['C', -40, 'C−', 'takt'], ['R', 40, 'R']], aus: Q4, init: () => ({ n: 0 }), extra: STAND,
     schritt: (e, z, b, t) => { const f = flanke(z, e.C, t); if (e.R) z.n = 0; else if (f) z.n = (z.n + 15) % 16; return ausN(z.n); },
   }),
   kasten({
     typ: 'f9.ZaehlerVR', name: { de: '4-Bit-Vor-/Rückwärtszähler mit Laden', fr: 'Compteur-décompteur 4 bits avec chargement' }, gruppe: G.zaehler, sb: 'f9.zaehlerVR', w: 40, h: [-160, 160], symbol: 'CTR4',
     ein: [['C', -140, 'C', 'takt'], ['U', -100, 'V/~R'], ['L', -60, 'LD'], ['R', -20, 'R'], ['D0', 20, 'D0'], ['D1', 60, 'D1'], ['D2', 100, 'D2'], ['D3', 140, 'D3']],
-    aus: Q4, init: () => ({ n: 0 }),
+    aus: Q4, init: () => ({ n: 0 }), extra: STAND,
     // R vor LD (beide pegelgesteuert), sonst zählt die steigende Flanke auf (U = 1) oder ab (U = 0)
     schritt: (e, z, b, t) => {
       const f = flanke(z, e.C, t);
@@ -196,7 +197,7 @@ const zaehler = [
   }),
   kasten({
     typ: 'f9.Dekade', name: { de: 'Dekadenzähler (BCD) mit Übertrag', fr: 'Compteur décimal (DCB) avec retenue' }, gruppe: G.zaehler, sb: 'f9.dekade', w: 40, h: [-100, 100], symbol: 'CTRDIV10',
-    ein: [['C', -40, 'C+', 'takt'], ['E', 0, 'EN'], ['R', 40, 'R']], aus: [...Q4, ['CO', 80, 'CO']], init: () => ({ n: 0 }),
+    ein: [['C', -40, 'C+', 'takt'], ['E', 0, 'EN'], ['R', 40, 'R']], aus: [...Q4, ['CO', 80, 'CO']], init: () => ({ n: 0 }), extra: STAND,
     // zählt nur bei EN = 1; CO = 1 bei Zählerstand 9 und EN = 1 (synchrone Kaskade: CO an EN der nächsten Stelle)
     schritt: (e, z, b, t) => { const f = flanke(z, e.C, t); if (e.R) z.n = 0; else if (f && e.E) z.n = (z.n + 1) % 10; return { ...ausN(z.n), CO: bit(z.n === 9 && e.E) }; },
   }),
@@ -211,12 +212,12 @@ const zaehler = [
 // Segmente a…g je Ziffer 0…F
 const SEG = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg', 'abcefg', 'cdefg', 'adef', 'bcdeg', 'adefg', 'aefg'];
 function segmente(n, x0, y0) {
-  const an = n === null ? '' : SEG[n] ?? '', w = 18, h = 22, lage = {
+  const an = n === null ? '' : SEG[n] ?? '', w = 26, h = 32, lage = {
     a: [0, 0, w, 0], b: [w, 0, w, h], c: [w, h, w, 2 * h], d: [0, 2 * h, w, 2 * h], e: [0, h, 0, 2 * h], f: [0, 0, 0, h], g: [0, h, w, h] };
   let s = '';
   for (const k in lage) {
     const [a, b, c, d] = lage[k], ein = an.includes(k);
-    s += `<line x1="${x0 + a}" y1="${y0 + b}" x2="${x0 + c}" y2="${y0 + d}" stroke-width="4" stroke-linecap="round"${ein ? ' class="leucht" style="--hell:1"' : ' opacity="0.12"'}/>`;
+    s += `<line x1="${x0 + a}" y1="${y0 + b}" x2="${x0 + c}" y2="${y0 + d}" stroke-width="5" stroke-linecap="round"${ein ? ' class="leucht" style="--hell:1"' : ' opacity="0.12"'}/>`;
   }
   return s;
 }
@@ -228,13 +229,13 @@ const anzeigen = [
     ein: EIN4, aus: [], init: () => ({ n: 0 }),
     // Pseudotetraden 10…15 bleiben dunkel (z.n = −1)
     schritt: (e, z) => { const n = wert4(e); z.n = n <= 9 ? n : -1; return {}; },
-    bild: (b, lauf) => { const n = lauf?.w?.z?.n ?? 0; return segmente(n >= 0 ? n : null, -2, -42); },
+    bild: (b, lauf) => { const n = lauf?.w?.z?.n ?? 0; return segmente(n >= 0 ? n : null, -10, -40); },
   }),
   kasten({
     typ: 'f9.Hex', kb: 'P', name: { de: 'Hex-Anzeige 4 Bit', fr: 'Afficheur hexadécimal 4 bits' }, gruppe: G.anzeige, sb: 'f9.hex', w: 40, h: [-80, 80], symbol: 'HEX',
     ein: EIN4, aus: [], init: () => ({ n: 0 }),
     schritt: (e, z) => { z.n = wert4(e); return {}; },
-    bild: (b, lauf) => segmente(lauf?.w?.z?.n ?? 0, -2, -42),
+    bild: (b, lauf) => segmente(lauf?.w?.z?.n ?? 0, -10, -40),
   }),
   kasten({
     typ: 'f9.Dec24', name: { de: '2-zu-4-Decoder', fr: 'Décodeur 2 vers 4' }, gruppe: G.netz, sb: 'f9.dec24', w: 40, h: [-80, 80], symbol: 'X/Y',

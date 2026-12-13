@@ -7,20 +7,22 @@
 //   Stern: Strangspannung 230 V → I_Str = I_L = 230 V / 50 Ω = 4,6 A
 //   Dreieck: Strangspannung 400 V → I_Str = 400 V / 50 Ω = 8 A, I_L = √3 · 8 A = 13,86 A = 3 · 4,6 A
 //   Kontakte und Schalter haben 1 mΩ (geschlossen) → vernachlässigbar.
-import { plan, t } from './aufbau.js';
+import { plan, t, LEITER } from './aufbau.js';
 
 const N = (de, fr) => ({ de, fr });
 const DC = {};                                             // Spulen 24 V DC: Vorgaben des Bauteils
 const AC = { Un: 230, Rs: 4600, ac: true };                // Spulen 230 V AC
 const L24 = { Un: 24, Pn: 2 }, L230 = { Un: 230, Pn: 2 };
 
-// Wechselstrom-Steuerkreis aus L1 (nach F1) und N des Netzes: Steuersicherung F3, obere Schiene y0, untere yb.
-// x = Achse des Hauptstromkreises (L2), yAbgriff = Mitte der Lücke unter F1, xn = senkrechter N-Leiter, xe = Schienenende
+// Wechselstrom-Steuerkreis aus L1 (nach F1) und N des Netzes: Steuersicherung F3 links neben dem Hauptstromkreis,
+// obere Schiene y0, untere yb. x = Achse des Hauptstromkreises (L2), yAbgriff = Abgriff an L1 zwischen F1 und Q1,
+// xn = senkrechter N-Leiter rechts vom Hauptstromkreis, xe = Schienenende
 function steuerAC(a, x, yNetz, yAbgriff, xn, y0, yb, xe) {
-  a.teil('f8.Sicherung1', 'F3', x - 60, yAbgriff - 80, { In: 2 })
-    .draht([x - 20, yAbgriff], [x - 60, yAbgriff], [x - 60, yAbgriff - 60])
-    .draht([x - 60, yAbgriff - 100], [x - 60, y0], [xe, y0])
-    .draht([x + 60, yNetz], [xn, yNetz], [xn, yb], [xe, yb]);
+  const xf = x - 120;
+  a.teil('f8.Sicherung1', 'F3', xf, yAbgriff - 60, { In: 2 })
+    .draht([x - 40, yAbgriff], [xf, yAbgriff], [xf, yAbgriff - 40])
+    .draht([xf, yAbgriff - 80], [xf, y0], [xe, y0])
+    .draht([x + 100, yNetz], [xn, yNetz], [xn, yb], [xe, yb]);
 }
 
 // ------------------------------------------------------------------ 1 Tippbetrieb
@@ -74,21 +76,22 @@ function verriegelung() {
 }
 // ------------------------------------------------------------------ 7 Wendeschützschaltung
 function wende() {
-  const a = plan('Wendeschützschaltung mit Schütz- und Tasterverriegelung'), x = 100;
-  // Hauptstromkreis: Netz (100), F1 (180), Q1 | Q2 (320), F2 (440), M1 (540)
-  a.teil('f8.Netz', 'X1', x, 100).teil('f8.Sicherung3', 'F1', x, 180, { In: 16 });
-  for (const dx of [-20, 0, 20]) a.draht([x + dx, 140], [x + dx, 160]).draht([x + dx, 200], [x + dx, 300]);
-  a.teil('f8.Hauptkontakt', 'Q1', x, 320).teil('f8.Hauptkontakt', 'Q2', x + 80, 320);
-  a.draht([x - 20, 240], [x + 60, 240], [x + 60, 300]).draht([x, 260], [x + 80, 260], [x + 80, 300]).draht([x + 20, 280], [x + 100, 280], [x + 100, 300]);
-  for (const dx of [-20, 0, 20]) a.draht([x + dx, 340], [x + dx, 420]);
-  // Q2 tauscht L1 und L3: 2 → W, 4 → V, 6 → U
-  a.draht([x + 100, 340], [x + 100, 360], [x - 20, 360]).draht([x + 80, 340], [x + 80, 380], [x, 380]).draht([x + 60, 340], [x + 60, 400], [x + 20, 400]);
-  a.teil('f8.Motorschutz', 'F2', x, 440, { In: 6, T: 2 }).teil('f8.Ruecksteller', 'F2', x + 80, 440);
-  for (const dx of [-20, 0, 20]) a.draht([x + dx, 460], [x + dx, 500]);
-  a.teil('f8.Motor', 'M1', x, 540);
-  // Steuerstromkreis 230 V AC
-  const y0 = 40, yb = 600, xs = 320;
-  steuerAC(a, x, 100, 220, 260, y0, yb, xs + 160);
+  const a = plan('Wendeschützschaltung mit Schütz- und Tasterverriegelung'), x = 140, x2 = x + 160;
+  // Hauptstromkreis (L1 | L2 | L3 bei 100 | 140 | 180): Netz (100), F1 (200), Q1 | Q2 (340), F2 (500), M1 (600)
+  a.teil('f8.Netz', 'X1', x, 100).teil('f8.Sicherung3', 'F1', x, 200, { In: 16 });
+  for (const dx of LEITER) a.draht([x + dx, 140], [x + dx, 180]).draht([x + dx, 220], [x + dx, 320]);
+  a.teil('f8.Hauptkontakt', 'Q1', x, 340).teil('f8.Hauptkontakt', 'Q2', x2, 340);
+  // Abgriffe zu Q2: L1 → Q2.1 (y 240), L2 → Q2.3 (260), L3 → Q2.5 (280)
+  LEITER.forEach((dx, n) => a.draht([x + dx, 240 + 20 * n], [x2 + dx, 240 + 20 * n], [x2 + dx, 320]));
+  for (const dx of LEITER) a.draht([x + dx, 360], [x + dx, 480]);
+  // Q2 tauscht L1 und L3: Q2.6 → U (y 400), Q2.4 → V (420), Q2.2 → W (440)
+  a.draht([x2 + 40, 360], [x2 + 40, 400], [x - 40, 400]).draht([x2, 360], [x2, 420], [x, 420]).draht([x2 - 40, 360], [x2 - 40, 440], [x + 40, 440]);
+  a.teil('f8.Motorschutz', 'F2', x, 500, { In: 6, T: 2 }).teil('f8.Ruecksteller', 'F2', x + 100, 500);
+  for (const dx of LEITER) a.draht([x + dx, 520], [x + dx, 560]);
+  a.teil('f8.Motor', 'M1', x, 600);
+  // Steuerstromkreis 230 V AC, Strompfade bei 480 und 640
+  const y0 = 40, yb = 680, xs = 480;
+  steuerAC(a, x, 100, 240, 400, y0, yb, xs + 160);
   a.pfad(xs, y0, null, [t('Oeffner', 'F2'), t('TasterO', 'S0')]); a.draht([xs, 200], [xs + 160, 200]);
   a.pfad(xs, 200, yb, [{ par: [t('TasterS', 'S1'), t('Schliesser', 'Q1')] }, t('TasterO', 'S2'), t('Oeffner', 'Q2'), t('Schuetzspule', 'Q1', AC)]);
   a.pfad(xs + 160, 200, yb, [{ par: [t('TasterS', 'S2'), t('Schliesser', 'Q2')] }, t('TasterO', 'S1'), t('Oeffner', 'Q1'), t('Schuetzspule', 'Q2', AC)]);
@@ -96,23 +99,23 @@ function wende() {
 }
 // ------------------------------------------------------------------ 8 Stern-Dreieck
 function sternDreieck() {
-  const a = plan('Stern-Dreieck-Anlauf mit Zeitrelais'), x = 100, ym = 480;
-  // Netz (100), F1 (180), Q1 (260), F2 (340), Motor (480), Q2 Dreieck (220, 480), Q3 Stern (100, 620)
-  a.teil('f8.Netz', 'X1', x, 100).teil('f8.Sicherung3', 'F1', x, 180, { In: 16 }).teil('f8.Hauptkontakt', 'Q1', x, 260)
-    .teil('f8.Motorschutz', 'F2', x, 340, { In: 16, T: 5 }).teil('f8.Ruecksteller', 'F2', x + 80, 340);
-  for (const dx of [-20, 0, 20]) a.draht([x + dx, 140], [x + dx, 160]).draht([x + dx, 200], [x + dx, 240]).draht([x + dx, 280], [x + dx, 320]).draht([x + dx, 360], [x + dx, ym - 40]);
+  const a = plan('Stern-Dreieck-Anlauf mit Zeitrelais'), x = 140, ym = 540, xq = x + 200;
+  // Netz (100), F1 (200), Q1 (280), F2 (360), Motor (540), Q2 Dreieck (340 | 540), Q3 Stern (700)
+  a.teil('f8.Netz', 'X1', x, 100).teil('f8.Sicherung3', 'F1', x, 200, { In: 16 }).teil('f8.Hauptkontakt', 'Q1', x, 280)
+    .teil('f8.Motorschutz', 'F2', x, 360, { In: 16, T: 5 }).teil('f8.Ruecksteller', 'F2', x + 100, 360);
+  for (const dx of LEITER) a.draht([x + dx, 140], [x + dx, 180]).draht([x + dx, 220], [x + dx, 260]).draht([x + dx, 300], [x + dx, 340]).draht([x + dx, 380], [x + dx, ym - 40]);
   a.teil('f8.Motor6', 'M1', x, ym);
-  // Abgriffe für Q2 (Dreieck): L1 → Q2.1, L2 → Q2.3, L3 → Q2.5
-  a.teil('f8.Hauptkontakt', 'Q2', x + 120, ym);
-  a.draht([x - 20, ym - 100], [x + 100, ym - 100], [x + 100, ym - 20]).draht([x, ym - 80], [x + 120, ym - 80], [x + 120, ym - 20]).draht([x + 20, ym - 60], [x + 140, ym - 60], [x + 140, ym - 20]);
+  // Abgriffe für Q2 (Dreieck): L1 → Q2.1 (y 420), L2 → Q2.3 (440), L3 → Q2.5 (460)
+  a.teil('f8.Hauptkontakt', 'Q2', xq, ym);
+  LEITER.forEach((dx, n) => a.draht([x + dx, 420 + 20 * n], [xq + dx, 420 + 20 * n], [xq + dx, ym - 20]));
   // Dreieck: L1 → W2, L2 → U2, L3 → V2 (U1–W2, V1–U2, W1–V2)
-  a.draht([x + 100, ym + 20], [x + 100, ym + 60], [x + 20, ym + 60]).draht([x + 140, ym + 20], [x + 140, ym + 80], [x, ym + 80]).draht([x + 120, ym + 20], [x + 120, ym + 100], [x - 20, ym + 100]);
-  // Stern: U2, V2, W2 über Q3 verbunden
-  for (const dx of [-20, 0, 20]) a.draht([x + dx, ym + 40], [x + dx, ym + 120]);
-  a.teil('f8.Hauptkontakt', 'Q3', x, ym + 140).draht([x - 20, ym + 160], [x - 20, ym + 180], [x + 20, ym + 180], [x + 20, ym + 160]).draht([x, ym + 160], [x, ym + 180]);
-  // Steuerstromkreis 230 V AC
-  const y0 = 40, yb = 680, xs = 360;
-  steuerAC(a, x, 100, 220, 300, y0, yb, xs + 360);
+  a.draht([xq - 40, ym + 20], [xq - 40, ym + 60], [x + 40, ym + 60]).draht([xq + 40, ym + 20], [xq + 40, ym + 80], [x, ym + 80]).draht([xq, ym + 20], [xq, ym + 100], [x - 40, ym + 100]);
+  // Stern: U2, V2, W2 über Q3 verbunden (Brücke unter Q3)
+  for (const dx of LEITER) a.draht([x + dx, ym + 40], [x + dx, ym + 140]);
+  a.teil('f8.Hauptkontakt', 'Q3', x, ym + 160).draht([x - 40, ym + 180], [x - 40, ym + 200], [x + 40, ym + 200], [x + 40, ym + 180]).draht([x, ym + 180], [x, ym + 200]);
+  // Steuerstromkreis 230 V AC, Strompfade bei 500, 620, 740, 860
+  const y0 = 40, yb = 780, xs = 500;
+  steuerAC(a, x, 100, 240, 440, y0, yb, xs + 360);
   a.pfad(xs, y0, null, [t('Oeffner', 'F2'), t('TasterO', 'S0'), { par: [t('TasterS', 'S1'), t('Schliesser', 'Q1')] }]); a.draht([xs, 280], [xs + 360, 280]);
   a.pfad(xs, 280, yb, [t('Schuetzspule', 'Q1', AC)]);
   a.pfad(xs + 120, 280, yb, [t('ZeitAn', 'K1', { ...AC, T: 3 })]);
@@ -130,11 +133,11 @@ function anzug() {
 }
 function abfall() {
   const a = plan('Abfallverzögertes Ausschalten (Nachlauf Lüfter)');
-  a.steuerDC(40, 40, 280, 360);
+  a.steuerDC(40, 40, 280, 340);
   a.pfad(140, 40, null, [t('Rastschalter', 'S1')]); a.draht([140, 120], [240, 120]);
   a.pfad(140, 120, 280, [t('Leuchte', 'P1', L24)]);
   a.pfad(240, 120, 280, [t('ZeitAb', 'K1', { T: 5 })]);
-  a.pfad(360, 40, 280, [t('SchliesserZ', 'K1', { art: 'ab' }), t('Leuchte', 'P2', L24)]);
+  a.pfad(340, 40, 280, [t('SchliesserZ', 'K1', { art: 'ab' }), t('Leuchte', 'P2', L24)]);
   return a.s;
 }
 // ------------------------------------------------------------------ 11 Blinkschaltung
@@ -150,29 +153,30 @@ function blink() {
 // ------------------------------------------------------------------ 12 Stromstoß
 function stromstoss() {
   const a = plan('Stromstoßschaltung mit drei Tastern');
-  a.steuerDC(40, 40, 280, 320);
+  a.steuerDC(40, 40, 280, 380);
   a.pfad(140, 40, 280, [{ par: [t('TasterS', 'S1'), t('TasterS', 'S2'), t('TasterS', 'S3')] }, t('Stromstoss', 'K1', DC)]);
-  a.pfad(320, 40, 280, [t('Schliesser', 'K1'), t('Leuchte', 'P1', L24)]);
+  a.pfad(380, 40, 280, [t('Schliesser', 'K1'), t('Leuchte', 'P1', L24)]);
   return a.s;
 }
 // ------------------------------------------------------------------ 13 Treppenlicht
 function treppe() {
   const a = plan('Treppenlicht-Zeitschaltung');
-  a.steuerDC(40, 40, 280, 280);
+  a.steuerDC(40, 40, 280, 300);
   a.pfad(140, 40, 280, [{ par: [t('TasterS', 'S1'), t('TasterS', 'S2')] }, t('ZeitAb', 'K1', { T: 5 })]);
-  a.pfad(280, 40, 280, [t('SchliesserZ', 'K1', { art: 'ab' }), t('Leuchte', 'P1', L24)]);
+  a.pfad(300, 40, 280, [t('SchliesserZ', 'K1', { art: 'ab' }), t('Leuchte', 'P1', L24)]);
   return a.s;
 }
 // ------------------------------------------------------------------ 14 Motorschutz
 function motorschutz() {
-  const a = plan('Motorschutz löst bei Überlast aus'), x = 100;
+  const a = plan('Motorschutz löst bei Überlast aus'), x = 140;
+  // Netz (100), F1 (200), Q1 (280), F2 (360), M1 (460); Steuerkreis mit Strompfaden bei 360, 500, 640
   a.haupt(x, 100, [t('Sicherung3', 'F1', { In: 16 }), t('Hauptkontakt', 'Q1'), t('Motorschutz', 'F2', { In: 5, T: 2 })], t('Motor', 'M1'));
-  a.teil('f8.Ruecksteller', 'F2', x + 80, 340);
-  const y0 = 40, yb = 520, xs = 300;
-  steuerAC(a, x, 100, 220, 240, y0, yb, xs + 300);
+  a.teil('f8.Ruecksteller', 'F2', x + 100, 360);
+  const y0 = 40, yb = 520, xs = 360;
+  steuerAC(a, x, 100, 240, 300, y0, yb, xs + 280);
   a.pfad(xs, y0, yb, [t('Oeffner', 'F2'), t('TasterO', 'S0'), { par: [t('TasterS', 'S1'), t('Schliesser', 'Q1')] }, t('Schuetzspule', 'Q1', AC)]);
-  a.pfad(xs + 160, y0, yb, [t('Schliesser', 'Q1'), t('Leuchte', 'P1', L230)]);
-  a.pfad(xs + 300, y0, yb, [t('Schliesser', 'F2'), t('Leuchte', 'P2', L230)]);
+  a.pfad(xs + 140, y0, yb, [t('Schliesser', 'Q1'), t('Leuchte', 'P1', L230)]);
+  a.pfad(xs + 280, y0, yb, [t('Schliesser', 'F2'), t('Leuchte', 'P2', L230)]);
   return a.s;
 }
 // ------------------------------------------------------------------ 15 Not-Halt
@@ -185,23 +189,26 @@ function nothalt() {
 }
 // ------------------------------------------------------------------ 16 Meldeleuchten, gemischt 24 V DC / 400 V AC
 function meldung() {
-  const a = plan('Meldeleuchten Betrieb, Bereit und Störung'), x = 100;
+  const a = plan('Meldeleuchten Betrieb, Bereit und Störung'), x = 140;
   a.haupt(x, 100, [t('Sicherung3', 'F1', { In: 16 }), t('Hauptkontakt', 'Q1'), t('Motorschutz', 'F2', { In: 5, T: 2 })], t('Motor', 'M1'));
-  a.teil('f8.Ruecksteller', 'F2', x + 80, 340);
-  const y0 = 40, yb = 440, xs = 340;
-  a.steuerDC(240, y0, yb, xs + 340);
+  a.teil('f8.Ruecksteller', 'F2', x + 100, 360);
+  // Steuerkreis 24 V DC: Quelle bei 320, Strompfade bei 420 (Selbsthaltung), 560 und 640 (Wechsler Q1), 720 (Störung)
+  const y0 = 40, yb = 480, xs = 420;
+  a.steuerDC(320, y0, yb, xs + 300);
   a.pfad(xs, y0, yb, [t('Oeffner', 'F2'), t('TasterO', 'S0'), { par: [t('TasterS', 'S1'), t('Schliesser', 'Q1')] }, t('Schuetzspule', 'Q1', DC)]);
   // Wechsler Q1: Ruhe → P3 Bereit, Arbeit → P1 Betrieb
-  const xw = xs + 160;
+  const xw = xs + 140;
   a.draht([xw, y0], [xw, y0 + 20]).teil('f8.Wechsler', 'Q1', xw, y0 + 40)
     .draht([xw, y0 + 60], [xw, y0 + 100]).teil('f8.Leuchte', 'P3', xw, y0 + 120, L24).draht([xw, y0 + 140], [xw, yb])
     .draht([xw + 20, y0 + 60], [xw + 80, y0 + 60], [xw + 80, y0 + 100]).teil('f8.Leuchte', 'P1', xw + 80, y0 + 120, L24).draht([xw + 80, y0 + 140], [xw + 80, yb]);
-  a.pfad(xs + 340, y0, yb, [t('Schliesser', 'F2'), t('Leuchte', 'P2', L24)]);
+  a.pfad(xs + 300, y0, yb, [t('Schliesser', 'F2'), t('Leuchte', 'P2', L24)]);
   return a.s;
 }
 
+// Mit Hauptstromkreis zeigt das Oszilloskop den Strom im Außenleiter L1 (Motorschutzrelais F2) und die Netzspannung
 const bsp = (id, de, fr, textDe, textFr, frageDe, frageFr, schaltung, ablauf, dauer, soll) =>
-  ({ id, titel: N(de, fr), text: N(textDe, textFr), frage: N(frageDe, frageFr), schaltung, ablauf, dauer, soll });
+  ({ id, titel: N(de, fr), text: N(textDe, textFr), frage: N(frageDe, frageFr), schaltung, ablauf, dauer, soll,
+    ...(schaltung.bauteile.some((b) => b.typ === 'f8.Motorschutz') ? { oszi: [{ name: 'F2', groesse: 'i' }, { name: 'X1', groesse: 'u' }] } : {}) });
 const D = (t, name) => ({ t, name, aktion: 'druck' }), Lo = (t, name) => ({ t, name, aktion: 'los' }), Kl = (t, name) => ({ t, name, aktion: 'klick' });
 const sp = (name, typ) => ({ name, typ: 'f8.' + typ, groesse: 'an' });
 

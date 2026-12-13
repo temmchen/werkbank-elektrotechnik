@@ -18,11 +18,15 @@ const LED_UF = { rot: 1.8, gelb: 2.0, gruen: 2.2, blau: 3.0, weiss: 3.2 };
 const LED_WAHL = [{ w: 'rot', name: N('Rot (1,8 V)', 'Rouge (1,8 V)') }, { w: 'gelb', name: N('Gelb (2,0 V)', 'Jaune (2,0 V)') },
   { w: 'gruen', name: N('Grün (2,2 V)', 'Vert (2,2 V)') }, { w: 'blau', name: N('Blau (3,0 V)', 'Bleu (3,0 V)') }, { w: 'weiss', name: N('Weiß (3,2 V)', 'Blanc (3,2 V)') }];
 
-// Gleichrichterblock: Quadrat mit Diagonale, ~ und = (EN 60617), leuchtet, sobald eine Diode leitet
+// Gleichrichterblock: Rechteck mit Diagonale, ~ oben links und = unten rechts (EN 60617), leuchtet, sobald eine Diode leitet.
+// Die Bauform (M1, B2, B6) steht klein unter dem =; die Anschlüsse beschriften ~, + und − außen an den Zuleitungen.
 const blockBild = (b, lauf, ids, h, text) => {
   const an = !!lauf && ids.some((x) => lauf.sim.wert(x ? b.id + '.' + x : b.id)?.zust === 'durch');
-  return R(-20, -h, 40, 2 * h, kl(an)) + L(-20, h, 20, -h) + T(-9, -h + 13, '~', { gr: 13 }) + T(10, h - 4, '=', { gr: 13 }) + T(-11, h - 4, text, { gr: 8 });
+  return R(-22, -h, 44, 2 * h, kl(an)) + L(-22, h, 22, -h) + T(-10, -h + 15, '~', { gr: 16 }) + T(11, h - 15, '=', { gr: 16 }) + T(11, h - 3, text, { gr: 8 });
 };
+const anschluss = (x, y, z) => T(x, y - 4, z, { gr: 11 });          // Kennzeichen über der Zuleitung
+const wechselPins = (...ys) => ys.map((y) => anschluss(-32, y, '~')).join('');
+const plusMinus = (yp, yn) => anschluss(32, yp, '+') + anschluss(32, yn, '−');
 
 // Bipolartransistor: Basis (-40,0), oben/unten (20,∓40); bei NPN Emitter unten, bei PNP Emitter oben
 const bipolarBild = (pnp, an) => {
@@ -80,23 +84,23 @@ const bauteile = [
   { typ: 'f7.M1', kb: 'D', name: N('Einweggleichrichter M1', 'Redresseur simple alternance M1'), gruppe: 'gleichrichter', steckbrief: 'f7.einweg',
     pins: [{ id: 'w', x: -40, y: 0 }, { id: 'p', x: 40, y: 0 }], box: [-40, -20, 40, 20], param: [pUF(0.7)],
     netz: (b, k) => [{ art: 'D', a: k('w'), k: k('p'), UF: b.p.UF, rF: 0.01 }],
-    zeichne: (b, lauf) => L(-40, 0, -20, 0) + L(20, 0, 40, 0) + blockBild(b, lauf, [null], 20, 'M1') },
+    zeichne: (b, lauf) => L(-40, 0, -22, 0) + L(22, 0, 40, 0) + blockBild(b, lauf, [null], 20, 'M1') + wechselPins(0) + anschluss(32, 0, '+') },
   { typ: 'f7.M2', kb: 'D', name: N('Mittelpunktgleichrichter M2', 'Redresseur à point milieu M2'), gruppe: 'gleichrichter', steckbrief: 'f7.mittelpunkt',
     pins: [{ id: 'u1', x: -40, y: -40 }, { id: 'm', x: -40, y: 0 }, { id: 'u2', x: -40, y: 40 }, { id: 'p', x: 40, y: -20 }, { id: 'n', x: 40, y: 20 }],
     box: [-40, -50, 40, 50], param: [pUF(0.7)],
     // n ist innen mit der Mittelanzapfung m verbunden (sehr kleiner Widerstand, damit ein äußerer Draht m–n nichts stört)
     netz: (b, k) => [{ art: 'D', a: k('u1'), k: k('p'), UF: b.p.UF, rF: 0.01 }, { id: 'd2', art: 'D', a: k('u2'), k: k('p'), UF: b.p.UF, rF: 0.01 },
       { id: 'm', art: 'R', a: k('m'), b: k('n'), R: 1e-4 }],
-    zeichne: (b, lauf) => L(-40, -40, -20, -40) + L(-40, 0, -20, 0) + L(-40, 40, -20, 40) + L(20, -20, 40, -20) + L(20, 20, 40, 20)
-      + blockBild(b, lauf, [null, 'd2'], 50, 'M2') + T(28, -24, '+', { gr: 10 }) + T(28, 16, '−', { gr: 10 }) },
+    zeichne: (b, lauf) => L(-40, -40, -22, -40) + L(-40, 0, -22, 0) + L(-40, 40, -22, 40) + L(22, -20, 40, -20) + L(22, 20, 40, 20)
+      + blockBild(b, lauf, [null, 'd2'], 50, 'M2') + wechselPins(-40, 40) + anschluss(-32, 0, 'M') + plusMinus(-20, 20) },
   { typ: 'f7.B2', kb: 'D', name: N('Brückengleichrichter B2', 'Pont redresseur B2'), gruppe: 'gleichrichter', steckbrief: 'f7.bruecke',
     pins: [{ id: 'w1', x: -40, y: -20 }, { id: 'w2', x: -40, y: 20 }, { id: 'p', x: 40, y: -20 }, { id: 'n', x: 40, y: 20 }], box: [-40, -30, 40, 30], param: [pUF(0.7)],
     netz: (b, k) => {
       const d = (id, a, kk) => ({ id, art: 'D', a: k(a), k: k(kk), UF: b.p.UF, rF: 0.01 });
       return [d(undefined, 'w1', 'p'), d('d2', 'w2', 'p'), d('d3', 'n', 'w1'), d('d4', 'n', 'w2')];
     },
-    zeichne: (b, lauf) => L(-40, -20, -20, -20) + L(-40, 20, -20, 20) + L(20, -20, 40, -20) + L(20, 20, 40, 20)
-      + blockBild(b, lauf, [null, 'd2', 'd3', 'd4'], 30, 'B2') + T(28, -24, '+', { gr: 10 }) + T(28, 16, '−', { gr: 10 }) },
+    zeichne: (b, lauf) => L(-40, -20, -22, -20) + L(-40, 20, -22, 20) + L(22, -20, 40, -20) + L(22, 20, 40, 20)
+      + blockBild(b, lauf, [null, 'd2', 'd3', 'd4'], 30, 'B2') + wechselPins(-20, 20) + plusMinus(-20, 20) },
   { typ: 'f7.B6', kb: 'D', name: N('Drehstrom-Brückengleichrichter B6', 'Pont redresseur triphasé B6'), gruppe: 'gleichrichter', steckbrief: 'f7.b6',
     pins: [{ id: 'l1', x: -40, y: -40 }, { id: 'l2', x: -40, y: 0 }, { id: 'l3', x: -40, y: 40 }, { id: 'p', x: 40, y: -20 }, { id: 'n', x: 40, y: 20 }],
     box: [-40, -50, 40, 50], param: [pUF(0.7)],
@@ -104,8 +108,9 @@ const bauteile = [
       const d = (id, a, kk) => ({ id, art: 'D', a: k(a), k: k(kk), UF: b.p.UF, rF: 0.01 });
       return [d(undefined, 'l1', 'p'), d('d2', 'l2', 'p'), d('d3', 'l3', 'p'), d('d4', 'n', 'l1'), d('d5', 'n', 'l2'), d('d6', 'n', 'l3')];
     },
-    zeichne: (b, lauf) => L(-40, -40, -20, -40) + L(-40, 0, -20, 0) + L(-40, 40, -20, 40) + L(20, -20, 40, -20) + L(20, 20, 40, 20)
-      + blockBild(b, lauf, [null, 'd2', 'd3', 'd4', 'd5', 'd6'], 50, 'B6') + T(28, -24, '+', { gr: 10 }) + T(28, 16, '−', { gr: 10 }) },
+    zeichne: (b, lauf) => L(-40, -40, -22, -40) + L(-40, 0, -22, 0) + L(-40, 40, -22, 40) + L(22, -20, 40, -20) + L(22, 20, 40, 20)
+      + blockBild(b, lauf, [null, 'd2', 'd3', 'd4', 'd5', 'd6'], 50, 'B6')
+      + anschluss(-32, -40, 'L1') + anschluss(-32, 0, 'L2') + anschluss(-32, 40, 'L3') + plusMinus(-20, 20) },
 
   // ------------------------------------------------------------ Transistoren
   { typ: 'f7.NPN', kb: 'T', name: N('Transistor NPN', 'Transistor NPN'), gruppe: 'transistoren', steckbrief: 'f7.npn',

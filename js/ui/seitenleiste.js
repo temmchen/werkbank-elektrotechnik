@@ -7,6 +7,7 @@ import { schuetze, formel } from './formel.js';
 import { zeile, zeigtWerte } from './messwerte.js';
 import { drehe, spiegle, loesche, kopiere, insOszi, insZeiger, gewaehlteBauteile } from './aktionen.js';
 import { ladeBeispiel } from './datei.js';
+import { groesstwerte, istRest } from './zeichnen.js';
 import { symbol } from './symbole.js';
 
 const REITER = ['eigenschaften', 'messwerte', 'steckbrief', 'beispiele'];
@@ -25,6 +26,7 @@ export function baueSeitenleiste(wurzel) {
   an('schaltung', ({ neu } = {}) => { if (!el.eigenschaften.contains(document.activeElement)) eigenschaften(); if (neu) beispiele(); messwerte(); });
   an('lauf', () => { eigenschaften(); messwerte(); });
   an('bild', () => { const j = performance.now(); if (j - letzteTabelle > 250) { letzteTabelle = j; messwerte(); } });
+  an('steckbrief', (k) => { zeigeSteckbrief(k); });
   an('sprache', () => { wurzel.querySelectorAll('[data-reiter]').forEach((k) => { k.textContent = t(k.dataset.reiter); }); alles(); });
   zeigeReiter(Z.reiter);
   alles();
@@ -145,7 +147,8 @@ function messwerte() {
 export function messwertTabelle() {
   const sim = Z.sim, sp = aktuelleSprache();
   if (!sim) return `<p class="leise">${t('keineMesswerte')}</p>`;
-  const wechsel = sim.modus === 'wechsel', f = (v, e) => (v == null ? '–' : fmt(v, e, 3, sp));
+  const max = groesstwerte(sim, Z.s, katalog);
+  const wechsel = sim.modus === 'wechsel', f = (v, e, g) => (v == null ? '–' : fmt(istRest(v, max[g]) ? 0 : v, e, 3, sp));
   // Wechselstrom: zwei schmale Tabellen (Spannung, Strom, Winkel | Leistungen), damit nichts abgeschnitten wird
   const spalten = wechsel ? [[['U', 'U', 'V'], ['I', 'I', 'A'], ['φ', 'phi', '°']], [['P', 'P', 'W'], ['Q', 'Q', 'var'], ['S', 'S', 'VA'], ['cos φ', 'cos', '']]] : [[['U', 'U', 'V'], ['I', 'I', 'A'], ['P', 'P', 'W']]];
   const daten = []; let quelle = false, art = 'gleich';
@@ -156,19 +159,64 @@ export function messwertTabelle() {
   }
   if (!daten.length) return `<p class="leise">${t('keineMesswerte')}</p>`;
   const tabellen = spalten.map((sp_) => `<div class="tabelle-huelle"><table class="messwerte"><thead><tr><th>${t('mwBauteil')}</th>${sp_.map(([k]) => `<th>${k}</th>`).join('')}</tr></thead><tbody>`
-    + daten.map(({ b, z }) => `<tr data-id="${b.id}"${Z.auswahl.has(b.id) ? ' class="gewaehlt"' : ''}><th>${schuetze(b.name ?? '')}</th>${sp_.map(([, g, e]) => `<td>${g === 'cos' ? (z.cos == null ? '–' : fmt(z.cos, '', 3, sp)) : f(z[g], e)}</td>`).join('')}</tr>`).join('')
+    + daten.map(({ b, z }) => `<tr data-id="${b.id}"${Z.auswahl.has(b.id) ? ' class="gewaehlt"' : ''}><th>${schuetze(b.name ?? '')}</th>${sp_.map(([, g, e]) => `<td>${g === 'cos' ? (z.cos == null ? '–' : fmt(z.cos, '', 3, sp)) : f(z[g], e, g)}</td>`).join('')}</tr>`).join('')
     + '</tbody></table></div>').join('');
   return tabellen + `<p class="leise klein">${art === 'eff' ? t('mwEff') : art === 'augen' ? t('mwAugen') : ''} ${quelle ? t('mwHinweisQuelle') : ''}</p>`;
 }
 
 // ------------------------------------------------------------ Steckbrief
+// Oben der aktuelle Steckbrief (gewähltes Bauteil, sonst Thema des geladenen Beispiels oder Wahl aus der Liste),
+// darunter alle Steckbriefe nach Bereich gegliedert und durchsuchbar – auch Themen ohne eigenes Bauteil.
+let sbAktuell = null, sbSuche = '';
+const bauteilSteckbriefe = () => new Set(Object.values(katalog).map((d) => d.steckbrief).filter(Boolean));
+const sbText = (x) => x?.[aktuelleSprache()] ?? x?.de;
+export function zeigeSteckbrief(schluessel) { if (schluessel && steckbriefe[schluessel]) { sbAktuell = schluessel; steckbrief(); } }
+
+function steckbriefArtikel(k, ersatzTitel = '') {
+  const x = sbText(steckbriefe[k]); if (!x) return '';
+  const teil = (f, titel, kl = '') => (x[f] ? `<h4>${t(titel)}</h4><p class="${kl}">${formel(x[f])}</p>` : '');
+  return `<article class="steckbrief"><h3>${formel(x.titel ?? ersatzTitel)}</h3>${teil('was', 'sbWas')}${teil('formel', 'sbFormel', 'formel')}${teil('verhalten', 'sbVerhalten')}${teil('einsatz', 'sbEinsatz')}${teil('fehler', 'sbFehler')}</article>`;
+}
 function steckbrief() {
   const f = el.steckbrief, b = gewaehlteBauteile()[0], def = b && katalog[b.typ];
-  if (!def) { f.innerHTML = `<p class="leise">${t('steckbriefWaehlen')}</p>`; return; }
-  const sb = steckbriefe[def.steckbrief], x = sb?.[aktuelleSprache()] ?? sb?.de;
-  if (!x) { f.innerHTML = `<h3>${schuetze(nam(def.name))}</h3><p class="leise">${t('keinSteckbrief')}</p>`; return; }
-  const teil = (k, titel, kl = '') => (x[k] ? `<h4>${t(titel)}</h4><p class="${kl}">${formel(x[k])}</p>` : '');
-  f.innerHTML = `<article class="steckbrief"><h3>${formel(x.titel ?? nam(def.name))}</h3>${teil('was', 'sbWas')}${teil('formel', 'sbFormel', 'formel')}${teil('verhalten', 'sbVerhalten')}${teil('einsatz', 'sbEinsatz')}${teil('fehler', 'sbFehler')}</article>`;
+  let oben = '';
+  if (def && def.steckbrief && steckbriefe[def.steckbrief]) { sbAktuell = def.steckbrief; oben = steckbriefArtikel(def.steckbrief, nam(def.name)); }
+  else if (def) oben = `<h3>${schuetze(nam(def.name))}</h3><p class="leise">${t('keinSteckbrief')}</p>`;
+  else if (sbAktuell && steckbriefe[sbAktuell]) oben = steckbriefArtikel(sbAktuell);
+  else oben = `<p class="leise">${t('steckbriefWaehlen')}</p>`;
+  const suche = f.querySelector('.sb-suche');
+  const offen = new Set([...f.querySelectorAll('details.bereich[open]')].map((d) => d.dataset.ber));
+  f.innerHTML = `<div class="sb-oben">${oben}</div><h3 class="sb-alle">${t('sbAlle')}</h3>
+    <input type="search" class="sb-suche" placeholder="${t('sbSuche')}" aria-label="${t('sbSuche')}" value="${schuetze(sbSuche)}" autocomplete="off" spellcheck="false">
+    <div class="sb-liste"></div>`;
+  const inp = f.querySelector('.sb-suche');
+  inp.addEventListener('input', () => {
+    sbSuche = inp.value; sbListe(f.querySelector('.sb-liste'), offen);
+    // Treffer sichtbar machen: Suchfeld an den oberen Rand der Seitenleiste rollen
+    if (sbSuche.trim()) f.querySelector('.sb-alle')?.scrollIntoView({ block: 'start' });
+  });
+  if (suche && document.activeElement === suche) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+  sbListe(f.querySelector('.sb-liste'), offen);
+}
+function sbListe(ziel, offen = new Set()) {
+  const mitBauteil = bauteilSteckbriefe(), q = sbSuche.trim().toLowerCase();
+  const passt = (k) => { if (!q) return true; const x = sbText(steckbriefe[k]) ?? {}; return [x.titel, x.was, x.formel, x.verhalten, x.einsatz, k].join(' ').toLowerCase().includes(q); };
+  let html = '';
+  for (const ber of bereiche) {
+    const ks = Object.keys(ber.steckbriefe ?? {}).filter(passt); if (!ks.length) continue;
+    const eintrag = (k) => `<li><button type="button" class="sb-eintrag${k === sbAktuell ? ' aktuell' : ''}" data-sb="${schuetze(k)}">${formel(sbText(steckbriefe[k])?.titel ?? k)}</button></li>`;
+    const themen = ks.filter((k) => !mitBauteil.has(k)), teile = ks.filter((k) => mitBauteil.has(k));
+    const auf = q || offen.has(ber.id) || ks.includes(sbAktuell);
+    html += `<details class="bereich" data-ber="${ber.id}"${auf ? ' open' : ''}><summary>${schuetze(nam(ber.name))} <span class="zahl">${ks.length}</span></summary>`
+      + (themen.length ? `<h5>${t('sbThemen')}</h5><ul class="sb-gruppe">${themen.map(eintrag).join('')}</ul>` : '')
+      + (teile.length ? `<h5>${t('sbBauteile')}</h5><ul class="sb-gruppe">${teile.map(eintrag).join('')}</ul>` : '') + '</details>';
+  }
+  ziel.innerHTML = html || `<p class="leise">${t('sbKeineTreffer')}</p>`;
+  ziel.querySelectorAll('[data-sb]').forEach((k) => k.addEventListener('click', () => {
+    sbAktuell = k.dataset.sb;
+    if (gewaehlteBauteile().length) waehle([]); else steckbrief();
+    el.steckbrief.scrollTop = 0;
+  }));
 }
 
 // ------------------------------------------------------------ Beispiele
@@ -178,6 +226,8 @@ function beispiele() {
   f.innerHTML = mit.map((ber) => `<details class="bereich"><summary>${schuetze(nam(ber.name))} <span class="zahl">${ber.beispiele.length}</span></summary>`
     + ber.beispiele.map((bsp) => `<div class="beispiel"><h4>${schuetze(nam(bsp.titel))}</h4>${bsp.text ? `<p>${formel(nam(bsp.text))}</p>` : ''}`
       + `${bsp.frage ? `<p class="frage"><strong>${t('frage')}:</strong> ${formel(nam(bsp.frage))}</p>` : ''}`
-      + `<button type="button" class="knopf" data-ber="${ber.id}" data-bsp="${schuetze(bsp.id)}">${t('bspLaden')}</button></div>`).join('') + '</details>').join('');
+      + `<div class="knopfreihe"><button type="button" class="knopf" data-ber="${ber.id}" data-bsp="${schuetze(bsp.id)}">${t('bspLaden')}</button>`
+      + (bsp.steckbrief && steckbriefe[bsp.steckbrief] ? `<button type="button" class="knopf" data-zeige-sb="${schuetze(bsp.steckbrief)}">${t('steckbrief')}</button>` : '') + '</div></div>').join('') + '</details>').join('');
+  f.querySelectorAll('[data-zeige-sb]').forEach((k) => k.addEventListener('click', () => { if (gewaehlteBauteile().length) waehle([]); zeigeSteckbrief(k.dataset.zeigeSb); zeigeReiter('steckbrief'); }));
   f.querySelectorAll('[data-bsp]').forEach((k) => k.addEventListener('click', () => { if (ladeBeispiel(k.dataset.ber, k.dataset.bsp)) document.documentElement.removeAttribute('data-schublade'); }));
 }

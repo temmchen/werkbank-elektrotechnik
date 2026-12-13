@@ -87,7 +87,10 @@ export function zoome(f, sx, sy) {
 }
 export function einpassen() {
   const r = el.svg.getBoundingClientRect(); if (!r.width || !r.height) return;
-  const [x1, y1, x2, y2] = grenzen(Z.s, katalog, 60);
+  let [x1, y1, x2, y2] = grenzen(Z.s, katalog, 30);
+  // Beschriftungen gehören mit ins Bild
+  const rb = beschriftungsRahmen; if (rb) { x1 = Math.min(x1, rb[0]); y1 = Math.min(y1, rb[1]); x2 = Math.max(x2, rb[2]); y2 = Math.max(y2, rb[3]); }
+  x1 -= 30; y1 -= 30; x2 += 30; y2 += 30;
   if (!Z.s.bauteile.length && !Z.s.draehte.length) { ansicht.z = 1; ansicht.x = r.width / 2; ansicht.y = r.height / 2; setzeAnsicht(); return; }
   const z = Math.min(Math.max(1.6, r.width / 1100), Math.max(0.2, Math.min(r.width / (x2 - x1), r.height / (y2 - y1))));
   ansicht.z = z; ansicht.x = r.width / 2 - ((x1 + x2) / 2) * z; ansicht.y = r.height / 2 - ((y1 + y2) / 2) * z; setzeAnsicht();
@@ -318,13 +321,16 @@ function potentialFarben() {
   return r;
 }
 
+let beschriftungsRahmen = null;
+const schriftGroesse = () => parseFloat(getComputedStyle(el.svg).getPropertyValue('--bez')) || 13;
 export function zeichne() {
   if (!el.svg) return;
   const aktivB = Z.sim ? aktiveBauteile() : new Set();
   const teile = schaltungSvg(Z.s, katalog, {
     sim: Z.sim, sprache: aktuelleSprache(), auswahl: Z.auswahl, aktivB, aktivD: aktiveDraehte(aktivB), farbeD: potentialFarben(),
-    offen: new Set(offenePins(Z.s, katalog)), pins: true,
+    offen: new Set(offenePins(Z.s, katalog)), pins: true, schrift: schriftGroesse(),
   });
+  beschriftungsRahmen = teile.rahmen;
   el.draehte.innerHTML = teile.draehte; el.bauteile.innerHTML = teile.bauteile; el.punkte.innerHTML = teile.punkte; el.pins.innerHTML = teile.pins;
   zeichneOben(); zeigeMeldungen();
 }

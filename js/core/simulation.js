@@ -130,8 +130,10 @@ export class Simulation {
     this.tb[this.kopf] = this.t; this.kopf = (this.kopf + 1) % PUFFER; this.zahl = Math.min(this.zahl + 1, PUFFER);
   }
   schreibe() {
+    const schon = new Set();                                   // gleichnamige Teile (zwei Kontakte eines Tasters) nur einmal
     for (const b of this.s.bauteile) {
       const def = this.kat[b.typ]; if (!def?.takt) continue;
+      if (b.name) { if (schon.has(b.name)) continue; schon.add(b.name); }
       const v = def.takt(b, this.wert(b.id), this);
       if (v !== undefined && v !== null) this.schreiber.notiere(b.id, b.name ?? b.id, this.t, +v);
     }

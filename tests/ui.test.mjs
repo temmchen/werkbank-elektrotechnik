@@ -110,3 +110,30 @@ test('ui: Texte in beiden Sprachen vollständig', () => {
   for (const k of Object.keys(TEXTE.de)) assert.ok(TEXTE.fr[k], 'fr fehlt: ' + k);
   for (const k of Object.keys(TEXTE.fr)) assert.ok(TEXTE.de[k], 'de fehlt: ' + k);
 });
+
+test('ui: Texte in gedrehten Zeichen bleiben aufrecht', async () => {
+  const { aufrecht } = await import('../js/ui/zeichnen.js');
+  const svg = '<text x="0" y="5" text-anchor="middle" font-size="15" class="tx">V</text><text x="4" y="0" class="bez">x</text>';
+  assert.equal(aufrecht(svg, { dreh: 0 }), svg, 'ungedreht unverändert');
+  const r = aufrecht(svg, { dreh: 90 });
+  assert.ok(r.includes('rotate(-90)') && r.includes('translate(0 -0.25)'), r);
+  assert.ok(r.includes('<text x="4" y="0" class="bez">x</text>'), 'nur Klasse tx wird gegengedreht');
+  const g = aufrecht('<text x="10" y="0" text-anchor="start" font-size="10" class="tx">L1</text>', { dreh: 0, spiegel: true });
+  assert.ok(g.includes('scale(-1 1)') && g.includes('text-anchor="end"'), g);
+});
+
+test('ui: Beschriftung weicht Drähten aus, Rechenreste werden 0', async () => {
+  const { anzeigeOhneRest } = await import('../js/ui/zeichnen.js');
+  // senkrechter Widerstand, rechts daneben läuft ein Draht durch die übliche Schriftlage → Schrift links
+  const s = { format: 'wbe', version: 1, bauteile: [{ id: 'r', typ: 'R', x: 100, y: 100, dreh: 90, name: 'R1', p: { R: 1000 } }],
+    draehte: [{ id: 'd', punkte: [[100, 140], [100, 160]] }, { id: 'q', punkte: [[110, 70], [200, 70], [200, 130], [110, 130]] }, { id: 'w', punkte: [[110, 100], [200, 100]] }] };
+  const z = schaltungSvg(s, katalog, {});
+  const m = z.bauteile.match(/class="bez name" x="([-\d.]+)"[^>]*text-anchor="(\w+)"/);
+  assert.ok(m && +m[1] < 100 && m[2] === 'end', 'Name links vom Zeichen: ' + (m && m.slice(1).join(' ')));
+  assert.ok(z.rahmen && z.rahmen[0] < 90, 'Rahmen der Beschriftung');
+  const max = { U: 12, I: 2.3, P: 30 };
+  assert.equal(anzeigeOhneRest('0,00 pA', max), '0 A');
+  assert.equal(anzeigeOhneRest('1,00 fA', max), '0 A');
+  assert.equal(anzeigeOhneRest('23,0 µA', max), '23,0 µA');
+  assert.equal(anzeigeOhneRest('1,99', max), '1,99');
+});

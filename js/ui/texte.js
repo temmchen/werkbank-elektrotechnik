@@ -60,6 +60,20 @@ export const TEXTE = {
     beispielFehlt: 'Beispiel nicht gefunden: {0}', unbenannt: 'Schaltung',
     druckTitel: 'Schaltung', druckMesswerte: 'Messwerte', druckDiagramme: 'Diagramme', druckStand: 'Stand der Simulation: t = {0}, Betriebsart: {1}',
     kontext: 'Aktionen', schliessen: 'Schließen',
+    // Steckbriefe als Liste, Hilfe
+    sbSuche: 'Steckbrief suchen …', sbAlle: 'Alle Steckbriefe', sbKeineTreffer: 'Kein Steckbrief gefunden.', sbBauteile: 'Bauteile', sbThemen: 'Themen',
+    hilfe: 'Hilfe', hilfeTitel: 'Kurzanleitung', kuerzel: 'Tastenkürzel',
+    hilfeZeilen: 'Bauteil aus der linken Leiste auf die Fläche ziehen oder antippen und dann auf die Fläche tippen.|'
+      + 'Draht: an einem Anschluss ziehen; oder Anschluss antippen und Punkt für Punkt weitertippen (Doppeltippen beendet).|'
+      + 'Auswählen: Bauteil antippen; mehrere mit Rahmen oder Umschalttaste. Verschieben durch Ziehen.|'
+      + 'Werte ändern: Bauteil wählen, rechts unter „Eigenschaften“ eintragen (z. B. 4k7, 10m, 2,2µ).|'
+      + 'Start (↵) rechnet die Schaltung; Taster und Schalter im Lauf antippen.|'
+      + 'Messwerte stehen rechts; Oszilloskop und Zeigerdiagramm unten (Kanäle über das Bauteil hinzufügen).|'
+      + 'Langes Drücken oder Rechtsklick auf ein Bauteil öffnet das Menü (Drehen, Spiegeln, Kanäle).|'
+      + 'Ansicht: Zoomen mit zwei Fingern, Rad oder +/−; „Einpassen“ (0) zeigt die ganze Schaltung.|'
+      + 'Beispiele und Steckbriefe findest du in den Reitern rechts.|'
+      + 'Datei: Speichern legt eine .wbe-Datei ab; die letzte Sitzung bleibt im Browser erhalten.',
+    hilfeKuerzel: '↵|Start / Pause;.|Ein Schritt;R|Drehen;M|Spiegeln;W|Draht ein/aus;Entf|Löschen;⌘Z / ⇧⌘Z|Rückgängig / Wiederholen;⌘C / ⌘V|Kopieren / Einfügen;⌘S / ⌘O|Speichern / Öffnen;0|Einpassen;+ / −|Zoomen;Leertaste|Fläche verschieben;Esc|Abbrechen',
   },
   fr: {
     titel: 'Atelier d’électrotechnique',
@@ -112,6 +126,20 @@ export const TEXTE = {
     beispielFehlt: 'Exemple introuvable : {0}', unbenannt: 'Schéma',
     druckTitel: 'Schéma', druckMesswerte: 'Mesures', druckDiagramme: 'Diagrammes', druckStand: 'État de la simulation : t = {0}, mode : {1}',
     kontext: 'Actions', schliessen: 'Fermer',
+    // Fiches en liste, aide
+    sbSuche: 'Chercher une fiche …', sbAlle: 'Toutes les fiches', sbKeineTreffer: 'Aucune fiche trouvée.', sbBauteile: 'Composants', sbThemen: 'Thèmes',
+    hilfe: 'Aide', hilfeTitel: 'Mode d’emploi', kuerzel: 'Raccourcis clavier',
+    hilfeZeilen: 'Faire glisser un composant de la barre de gauche sur la surface, ou le toucher puis toucher la surface.|'
+      + 'Fil : tirer depuis une borne ; ou toucher une borne puis poser point par point (double toucher pour terminer).|'
+      + 'Sélectionner : toucher le composant ; plusieurs avec un cadre ou la touche Maj. Déplacer en faisant glisser.|'
+      + 'Modifier une valeur : sélectionner le composant et saisir à droite sous « Propriétés » (p. ex. 4k7, 10m, 2,2µ).|'
+      + 'Démarrer (↵) calcule le circuit ; toucher boutons-poussoirs et interrupteurs pendant la simulation.|'
+      + 'Les mesures sont à droite ; oscilloscope et diagramme vectoriel en bas (ajouter des voies depuis le composant).|'
+      + 'Appui long ou clic droit sur un composant : menu (tourner, retourner, voies).|'
+      + 'Vue : zoomer à deux doigts, avec la molette ou +/− ; « Ajuster » (0) montre tout le schéma.|'
+      + 'Exemples et fiches se trouvent dans les onglets à droite.|'
+      + 'Fichier : Enregistrer crée un fichier .wbe ; la dernière session reste dans le navigateur.',
+    hilfeKuerzel: '↵|Démarrer / Pause;.|Un pas;R|Tourner;M|Retourner;W|Fil oui/non;Suppr|Supprimer;⌘Z / ⇧⌘Z|Annuler / Rétablir;⌘C / ⌘V|Copier / Coller;⌘S / ⌘O|Enregistrer / Ouvrir;0|Ajuster;+ / −|Zoomer;Espace|Déplacer la surface;Échap|Annuler',
   },
 };
 

@@ -30,9 +30,10 @@ const bauteile = [
     netz: (b, k) => [{ art: 'U', a: k('L1'), b: k('N'), U: b.p.U, form: 'sin', f: b.p.f, phi: 0 },
       { id: 'u2', art: 'U', a: k('L2'), b: k('N'), U: b.p.U, form: 'sin', f: b.p.f, phi: -120 },
       { id: 'u3', art: 'U', a: k('L3'), b: k('N'), U: b.p.U, form: 'sin', f: b.p.f, phi: 120 }],
-    zeichne: () => R(-30, -80, 50, 160) + L(20, -60, 40, -60) + L(20, -20, 40, -20) + L(20, 20, 40, 20) + L(20, 60, 40, 60)
-      + K(-5, -30, 14) + P('M-14 -30 Q-9.5 -40 -5 -30 T4 -30') + T(-5, 0, '3~', { gr: 14 }) + T(-5, 16, '50 Hz', { gr: 9 })
-      + beschr(8, -56, 'L1') + beschr(8, -16, 'L2') + beschr(8, 24, 'L3') + beschr(8, 64, 'N') },
+    // Kreis mit Sinus, „3~“ und Frequenz links im Kasten, Leiterbezeichnungen rechtsbündig an den Anschlüssen
+    zeichne: (b) => R(-30, -80, 50, 160) + L(20, -60, 40, -60) + L(20, -20, 40, -20) + L(20, 20, 40, 20) + L(20, 60, 40, 60)
+      + K(-10, -34, 12) + P('M-18 -34 Q-14 -43 -10 -34 T-2 -34') + T(-10, -2, '3~', { gr: 13 }) + T(-10, 14, `${String(+(b.p?.f ?? 50).toPrecision(3)).replace('.', ',')} Hz`, { gr: 9 })
+      + [['L1', -56], ['L2', -16], ['L3', 24], ['N', 64]].map(([n, y]) => T(17, y, n, { gr: 10, anker: 'end' })).join('') },
   { typ: 'f5.Stern', kb: 'E', name: N('Symmetrische Last in Stern', 'Charge équilibrée en étoile'), gruppe: 'f5.lasten', steckbrief: 'f5.stern',
     pins: [{ id: 'U', x: -40, y: -80 }, { id: 'V', x: 0, y: -80 }, { id: 'W', x: 40, y: -80 }, { id: 'N', x: 80, y: -80 }], box: [-50, -80, 90, 30],
     param: STRANG, klemmen: { a: 'U', b: 'N', i: 'r1' },        // Anzeige: Strang U (U_1N, I_1)
@@ -97,9 +98,10 @@ const beispiele = [
     text: N('Drei gleiche Widerstände liegen in Stern am Netz 230/400 V. Vergleiche die Anzeigen von P1 (Leiterspannung) und P2 (Strangspannung) und lies den Strom im Neutralleiter ab.',
       'Trois résistances égales sont couplées en étoile sur le réseau 230/400 V. Compare les indications de P1 (tension composée) et P2 (tension simple) et lis le courant dans le neutre.'),
     frage: N('Was passiert, wenn du den Neutralleiter auftrennst?', 'Que se passe-t-il si tu coupes le neutre ?'),
-    schaltung: sch('Sternlast ohmsch', [G1(), B('e1', 'f5.Stern', 360, 420, 'E1', { art: 'R', R: 100 }), B('p1', 'VM', 640, 180, 'P1', {}, 90), B('p2', 'VM', 700, 220, 'P2', {}, 90), B('p3', 'AM', 200, 260, 'P3')],
-      [...leiter('L1', 700), ...leiter('L2', 600), ...leiter('L3', 640), ...leiter('N', 700, [[160, 240]]), [[700, 140], [700, 180]],
-        ab(320, 'L1', 340), ab(360, 'L2', 340), ab(400, 'L3', 340), ab(440, 'N', 340)]),
+    schaltung: sch('Sternlast ohmsch', [G1(), B('e1', 'f5.Stern', 360, 420, 'E1', { art: 'R', R: 100 }), B('p1', 'VM', 640, 180, 'P1', {}, 90), B('p2', 'VM', 700, 220, 'P2', {}, 90), B('p3', 'AM', 440, 300, 'P3', {}, 90)],
+      // P3 liegt in der Sternpunktleitung der Last: er misst nur deren Neutralleiterstrom (ohne den Strom des Spannungsmessers P2)
+      [...leiter('L1', 700), ...leiter('L2', 600), ...leiter('L3', 640), ...leiter('N', 700), [[700, 140], [700, 180]],
+        ab(320, 'L1', 340), ab(360, 'L2', 340), ab(400, 'L3', 340)]),
     soll: [{ name: 'E1', groesse: 'i', wert: 2.3 }, { name: 'E1', groesse: 'p', wert: 529 }, { name: 'P1', groesse: 'u', wert: 398.37 }, { name: 'P2', groesse: 'u', wert: 230 }, { name: 'P3', groesse: 'i', wert: 0, abs: 1e-4 }] },
 
   // Dreieck, R = 100 Ω: U_Str = U_L = 398,37 V; I_Str = 398,37/100 = 3,984 A; I_L = √3·3,984 = 6,90 A;
@@ -157,10 +159,12 @@ const beispiele = [
     text: N('Drei verschiedene Widerstände bilden ein Dreieck. Jeder Strang liegt an seiner Leiterspannung; die Außenleiterströme sind die Differenz zweier Strangströme.',
       'Trois résistances différentes forment un triangle. Chaque branche est sous sa tension composée ; les courants de ligne sont la différence de deux courants de branche.'),
     frage: N('Gilt hier noch I_L = √3 · I_Str?', 'La relation I_L = √3 · I_branche est-elle encore valable ?'),
-    schaltung: sch('Dreieck unsymmetrisch', [G1(), B('p1', 'AM', 200, 140, 'P1'), B('p2', 'AM', 200, 180, 'P2'), B('p3', 'AM', 200, 220, 'P3'),
-      B('r12', 'R', 320, 340, 'R1', { R: 100 }), B('r23', 'R', 400, 340, 'R2', { R: 50 }), B('r31', 'R', 360, 420, 'R3', { R: 200 })],
-    [...leiter('L1', 520, [[160, 240]]), ...leiter('L2', 520, [[160, 240]]), ...leiter('L3', 520, [[160, 240]]), ...leiter('N', 520),
-      ab(280, 'L1', 340), ab(360, 'L2', 340), ab(440, 'L3', 340), [[280, 340], [280, 420], [320, 420]], [[400, 420], [440, 420], [440, 340]]]),
+    // Strommesser in den Abzweigen unterhalb von N (jeder Abzweig führt den Außenleiterstrom), damit Namen und Anzeigen Platz haben
+    schaltung: sch('Dreieck unsymmetrisch', [G1(), B('p1', 'AM', 280, 340, 'P1', {}, 90), B('p2', 'AM', 360, 340, 'P2', {}, 90), B('p3', 'AM', 440, 340, 'P3', {}, 90),
+      B('r12', 'R', 320, 420, 'R1', { R: 100 }), B('r23', 'R', 400, 420, 'R2', { R: 50 }), B('r31', 'R', 360, 500, 'R3', { R: 200 })],
+    [...leiter('L1', 520), ...leiter('L2', 520), ...leiter('L3', 520), ...leiter('N', 520),
+      ab(280, 'L1', 300), ab(360, 'L2', 300), ab(440, 'L3', 300), [[280, 380], [280, 420]], [[360, 380], [360, 420]], [[440, 380], [440, 420]],
+      [[280, 420], [280, 500], [320, 500]], [[400, 500], [440, 500], [440, 420]]]),
     soll: [{ name: 'P1', groesse: 'i', wert: 5.270 }, { name: 'P2', groesse: 'i', wert: 10.54 }, { name: 'P3', groesse: 'i', wert: 9.128 }, { name: 'R2', groesse: 'i', wert: 7.967 }, { name: 'R3', groesse: 'p', wert: 793.5 }] },
 
   // Leiterbruch L1 (S1 offen), N vorhanden, R = 100 Ω: Stränge V und W bleiben an 230 V → I_2 = I_3 = 2,30 A;
@@ -263,6 +267,12 @@ const steckbriefe = {
     formel: 'Stern ohne N, Bruch L1: I = U_23/(2 · Z); Dreieck, Bruch L1: P = P_normal/2', verhalten: 'Mit N laufen die übrigen Stränge normal weiter; ohne N liegen zwei Stränge in Reihe an der Leiterspannung.',
     einsatz: 'Fehlersuche, Begründung für Phasenausfallschutz bei Motoren.', fehler: 'Annehmen, dass ohne N die übrigen Stränge weiter 230 V bekommen.' } },
 };
+
+// Themen-Steckbrief je Beispiel (erscheint beim Laden im Reiter Steckbrief)
+const THEMA = { 'stern-ohmsch': 'f5.sternschaltung', 'dreieck-ohmsch': 'f5.dreieckschaltung', 'stern-rl': 'f5.sternschaltung', 'stern-unsym-n': 'f5.neutralleiter',
+  'stern-unsym-ohne-n': 'f5.neutralleiter', 'dreieck-unsym': 'f5.dreieckschaltung', 'leiterbruch-stern-n': 'f5.leiterbruch', 'leiterbruch-stern-ohne-n': 'f5.leiterbruch',
+  'leiterbruch-dreieck': 'f5.leiterbruch', 'motor-dreieck': 'f5.motor', 'motor-stern': 'f5.motor', 'leistung-3wm': 'f5.sternschaltung' };
+for (const b of beispiele) b.steckbrief ??= THEMA[b.id];
 
 export default {
   id: 'f5', name: N('Drehstrom', 'Courant triphasé'),

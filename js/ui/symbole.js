@@ -29,5 +29,6 @@ const FORMEN = {
   zeiger: '<circle cx="12" cy="12" r="8" stroke-dasharray="2 2.5"/>' + P('M12 12l6-5M14 7h4v4'),
   zu: P('M6 6l12 12M18 6L6 18'),
   ab: P('M6 9l6 6 6-6'), auf: P('M6 15l6-6 6 6'),
+  hilfe: '<circle cx="12" cy="12" r="9"/>' + P('M9.3 9.4a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.3-2.7 4') + '<circle cx="12" cy="17.6" r="0.9" fill="currentColor" stroke="none"/>',
 };
 export const symbol = (name) => `<svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FORMEN[name] ?? ''}</svg>`;

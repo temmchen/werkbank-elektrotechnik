@@ -8,6 +8,7 @@ import { schuetze } from './formel.js';
 import { verlaufVon, einheitVon } from './messwerte.js';
 import { ausOszi } from './aktionen.js';
 import { farben, bereite, schoen, textMitIndex } from './diagramm.js';
+import { groesstwerte } from './zeichnen.js';
 
 const TEIL_X = 10, TEIL_Y = 8;
 let el = {}, standbild = null;
@@ -78,7 +79,14 @@ function kopf() {
 
 function daten() {
   const sim = Z.sim; if (!sim) return null;
-  const k = Z.oszi.map((kn) => { const b = bauteil(kn.bid); if (!b) return null; return { ...kn, v: verlaufVon(sim, b, katalog[b.typ], kn.groesse, 600) }; }).filter(Boolean);
+  // Rechenreste (z. B. pA in einem offenen Leiter) als 0 zeichnen statt sie auf volle Höhe zu skalieren
+  const max = groesstwerte(sim, Z.s, katalog), G = { u: 'U', i: 'I', p: 'P' };
+  const k = Z.oszi.map((kn) => {
+    const b = bauteil(kn.bid); if (!b) return null;
+    const v = verlaufVon(sim, b, katalog[b.typ], kn.groesse, 600), gm = max[G[kn.groesse]] ?? 0;
+    const rest = gm > 0 && v.y.every((y) => Math.abs(y) < gm * 1e-9);
+    return { ...kn, v: rest ? { t: v.t, y: v.y.map(() => 0) } : v };
+  }).filter(Boolean);
   return { kanaele: k, tEnde: sim.t, fenster: sim.fenster, f: sim.f };
 }
 function schnappschuss() { const d = daten(); return d && JSON.parse(JSON.stringify(d)); }
@@ -118,7 +126,7 @@ export function zeichneOszi() {
   const teilung = {};
   for (const a of ['l', 'r', 'x']) {
     let m = 0; for (const k of d.kanaele) if (achse(k) === a) for (const y of k.v.y) m = Math.max(m, Math.abs(y));
-    teilung[a] = a !== 'x' && !skala[a].auto ? skala[a].wert : m > 1e-12 ? schoen(m / (TEIL_Y / 2) * 1.02) : (skala[a]?.wert ?? 1);
+    teilung[a] = a !== 'x' && !skala[a].auto ? skala[a].wert : m > 1e-12 ? schoen(m / (TEIL_Y / 2) * 1.12) : (skala[a]?.wert ?? 1);
     if (a !== 'x' && skala[a].auto && teilung[a] !== skala[a].wert) {
       skala[a].wert = teilung[a];
       const inp = el.wurzel.querySelector(`[data-skala="${a}"]`);
@@ -130,11 +138,13 @@ export function zeichneOszi() {
   ctx.fillStyle = f.leise; ctx.font = `${gr}px system-ui, sans-serif`; ctx.textBaseline = 'middle';
   for (let i = 0; i <= TEIL_Y; i += 2) {
     const v = ((TEIL_Y / 2 - i) * 1), y = y0 + (bh * i) / TEIL_Y;
+    // oberste und unterste Marke nach innen, damit sie nicht an die Zeitachse stoßen
+    ctx.textBaseline = i === 0 ? 'top' : i === TEIL_Y ? 'bottom' : 'middle';
     ctx.textAlign = 'right'; ctx.fillText(fmt(v * teilung.l, l, 2, sp), x0 - 4, y);
     if (r) { ctx.textAlign = 'left'; ctx.fillText(fmt(v * teilung.r, r, 2, sp), x1 + 4, y); }
   }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  for (let i = 0; i <= TEIL_X; i += 2) ctx.fillText(fmt(ta + (d.fenster * i) / TEIL_X, 's', 3, sp), x0 + (bw * i) / TEIL_X, y1 + 5);
+  ctx.textBaseline = 'top';
+  for (let i = 0; i <= TEIL_X; i += 2) { ctx.textAlign = i === 0 ? 'left' : i === TEIL_X ? 'right' : 'center'; ctx.fillText(fmt(ta + (d.fenster * i) / TEIL_X, 's', 3, sp), x0 + (bw * i) / TEIL_X, y1 + 5); }
   // Kurven
   ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, bw, bh); ctx.clip();
   ctx.lineWidth = f.linie; ctx.lineJoin = 'round';
@@ -163,7 +173,13 @@ export function zeichneOszi() {
   if (el.ablesung.innerHTML !== html) el.ablesung.innerHTML = html;
   // Kanalnamen in der Ecke
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  let lx = x0 + 6;
-  d.kanaele.forEach((k, i) => { ctx.fillStyle = f.kanal[i]; lx += textMitIndex(ctx, kanalName(k), lx, y0 + gr + 4, gr) + 12; });
+  // auf hinterlegtem Feld, damit Kurven am oberen Rand die Namen nicht verdecken
+  let lx = x0 + 6, breite = 0;
+  ctx.font = `${gr}px system-ui, sans-serif`;
+  // Kanäle ohne eigene Achse (dritte Einheit, z. B. W neben V und A) nennen ihren Maßstab in der Legende
+  const legende = (k) => kanalName(k) + (achse(k) === 'x' ? ` (${fmt(teilung.x, einheitVon(k.groesse) + '/div', 3, sp)})` : '');
+  for (const k of d.kanaele) breite += ctx.measureText(legende(k).replace(/_\{(.*)\}/, '$1')).width + 12;
+  ctx.globalAlpha = 0.85; ctx.fillStyle = f.grund; ctx.fillRect(x0 + 2, y0 + 2, breite + 4, gr * 1.6); ctx.globalAlpha = 1;
+  d.kanaele.forEach((k, i) => { ctx.fillStyle = f.kanal[Z.oszi.findIndex((q) => q.bid === k.bid && q.groesse === k.groesse)] ?? f.kanal[i]; lx += textMitIndex(ctx, legende(k), lx, y0 + gr + 4, gr) + 12; });
 }
 export const oszilloskopBild = () => el.canvas;

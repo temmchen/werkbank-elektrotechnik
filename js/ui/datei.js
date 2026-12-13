@@ -62,6 +62,7 @@ export function ladeBeispiel(berId, id, { fragen = true, lauf = true } = {}) {
   if (fragen && !darfVerwerfen()) return false;
   const s = structuredClone(bsp.schaltung); s.titel ||= nam(bsp.titel);
   uebernimm(s, { oszi: bsp.oszi ?? [], zeiger: bsp.zeiger ?? [], sim: bsp.sim ?? {} });
+  if (bsp.steckbrief) melde('steckbrief', bsp.steckbrief);      // Themen-Steckbrief des Beispiels im Reiter Steckbrief
   if (!Z.oszi.length || !Z.zeigerWahl.length) vorgabeKanaele();
   if (lauf) { starte(); passeAnsichtenAn(); }
   return true;

@@ -8,7 +8,7 @@ const S = [{ id: 'a', x: 0, y: -40 }, { id: 'b', x: 0, y: 40 }];          // sen
 const senk = L(0, -40, 0, -16) + L(0, 16, 0, 40);
 const N = (de, fr) => ({ de, fr });
 const eff = (b, sim, g) => { const w = sim.wert(b.id); if (!w) return null; if (sim.modus === 'zeit' && sim.f) { const k = sim.kennwerte(b.id); return k ? k[g.toUpperCase()] : null; } return Math.abs(w[g]); };
-const schalterBild = (zu) => L(-40, 0, -14, 0) + L(14, 0, 40, 0) + K(-14, 0, 2, 'fl') + K(14, 0, 2, 'fl') + (zu ? L(-14, 0, 14, 0, 'aktiv') : L(-14, 0, 12, -12));
+const schalterBild = (zu) => L(-40, 0, -14, 0) + L(14, 0, 40, 0) + K(-14, 0, 2, 'fl') + K(14, 0, 2, 'fl') + (zu ? L(-14, 0, 15, -3, 'aktiv') + L(14, -6, 14, 0) : L(-14, 0, 12, -12));
 
 const bauteile = [
   { typ: 'Masse', kb: 'GND', name: N('Bezugspunkt (Masse)', 'Masse (référence)'), gruppe: 'quellen', masse: true, ohneName: true, steckbrief: 'masse',
@@ -31,7 +31,7 @@ const bauteile = [
       { id: 'Us', name: N('Scheitelwert Û', 'Valeur de crête Û'), einheit: 'V', std: 5, lauf: true }, { id: 'f', name: N('Frequenz', 'Fréquence'), einheit: 'Hz', std: 100, min: 0.001, lauf: true },
       { id: 'offset', name: N('Gleichanteil', 'Composante continue'), einheit: 'V', std: 0 }, { id: 'tast', name: N('Tastgrad', 'Rapport cyclique'), einheit: '', std: 0.5, min: 0, max: 1, lauf: true }],
     netz: (b, k) => [{ art: 'U', a: k('a'), b: k('b'), U: b.p.form === 'sin' ? b.p.Us / Math.SQRT2 : b.p.Us, form: b.p.form, f: b.p.f, offset: b.p.offset, tast: b.p.tast }],
-    zeichne: () => senk + R(-16, -16, 32, 32) + P('M-10 6 V-6 H0 V6 H10 V-6') },
+    zeichne: (b) => senk + R(-16, -16, 32, 32) + P(b.p?.form === 'sin' ? 'M-10 0 Q-5 -12 0 0 T10 0' : b.p?.form === 'dreieck' ? 'M-10 6 L-5 -6 L0 6 L5 -6 L10 6' : b.p?.form === 'pwm' ? 'M-10 6 V-6 H-5 V6 H2 V-6 H7 V6 H10' : 'M-10 6 V-6 H0 V6 H10 V-6') },
   { typ: 'IQ', kb: 'G', name: N('Gleichstromquelle', 'Source de courant continu'), gruppe: 'quellen', quelle: true, steckbrief: 'stromquelle',
     pins: S, box: [-20, -40, 20, 40], param: [{ id: 'I', name: N('Quellenstrom', 'Courant de source'), einheit: 'A', std: 0.1, lauf: true }],
     netz: (b, k) => [{ art: 'I', a: k('b'), b: k('a'), I: b.p.I }],

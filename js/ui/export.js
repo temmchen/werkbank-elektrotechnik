@@ -3,8 +3,8 @@ import { katalog } from '../bereiche/index.js';
 import { fmt } from '../core/einheit.js';
 import { Z, melde } from './zustand.js';
 import { t, aktuelleSprache } from './texte.js';
-import { svgDatei, wertText } from './zeichnen.js';
-import { grenzen, weltBox } from './geometrie.js';
+import { svgDatei, schaltungSvg } from './zeichnen.js';
+import { grenzen } from './geometrie.js';
 import { schuetze } from './formel.js';
 import { laden, dateiname } from './datei.js';
 import { messwertTabelle } from './seitenleiste.js';
@@ -13,15 +13,11 @@ import { zeigerBild } from './zeigerbild.js';
 import { taktplanBild } from './taktplan.js';
 import { sprungBild } from './sprung.js';
 
-// Grenzen samt Beschriftung (Name, Wert, Anzeige rechts bzw. ober- und unterhalb der Zeichen)
+// Grenzen samt Beschriftung (Lage der Namen, Werte und Anzeigen wie auf der Arbeitsfläche)
 function exportGrenzen() {
-  const g = grenzen(Z.s, katalog, 24), sp = aktuelleSprache();
-  for (const b of Z.s.bauteile) {
-    const def = katalog[b.typ]; if (!def) continue;
-    const bx = weltBox(b, def), laenge = Math.max((b.name ?? '').length, wertText(b, def, sp).length, def.anzeige ? 9 : 0);
-    g[0] = Math.min(g[0], (bx[0] + bx[2]) / 2 - laenge * 4.2 - 8); g[1] = Math.min(g[1], bx[1] - 26);
-    g[2] = Math.max(g[2], bx[2] + 12 + laenge * 8); g[3] = Math.max(g[3], bx[3] + 44);
-  }
+  const g = grenzen(Z.s, katalog, 24);
+  const r = schaltungSvg(Z.s, katalog, { sim: Z.sim, sprache: aktuelleSprache(), exportiert: true }).rahmen;
+  if (r) { g[0] = Math.min(g[0], r[0] - 12); g[1] = Math.min(g[1], r[1] - 12); g[2] = Math.max(g[2], r[2] + 12); g[3] = Math.max(g[3], r[3] + 12); }
   return g;
 }
 const svgText = () => svgDatei(Z.s, katalog, exportGrenzen(), { sim: Z.sim, sprache: aktuelleSprache() });

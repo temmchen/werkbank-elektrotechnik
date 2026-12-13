@@ -21,7 +21,7 @@ const bauteile = [
     netz: (b, k) => [{ art: 'TR', p1: k('p1'), p2: k('p2'), s1: k('s1'), s2: k('s2'), ue: b.p.N1 / b.p.N2 }],
     zeichne: (b) => trafoBild(b) },
   { typ: 'f6.TrafoReal', kb: 'T', name: N('Realer Transformator (Ersatzschaltbild)', 'Transformateur réel (schéma équivalent)'), gruppe: 'f6.trafo', steckbrief: 'f6.trafoReal',
-    pins: PINS, box: [-40, -56, 40, 44],
+    pins: PINS, box: [-40, -56, 40, 44], wert: false,      // Windungszahlen stehen im Zeichen; R1 neben dem Zeichen wäre irreführend
     // Vorgabe: Kleintransformator 230 V / 24 V, 100 VA (N1/N2 = 960/105 ≈ 9,14, Leerlauf ≈ 25 V, unter Bemessungslast ≈ 23 V)
     param: [{ ...WINDUNGEN[0], std: 960 }, { ...WINDUNGEN[1], std: 105 },
       { id: 'R1', name: N('Wicklungswiderstand primär R1', 'Résistance primaire R1'), einheit: 'Ω', std: 21, min: 1e-6 },
@@ -157,6 +157,11 @@ const steckbriefe = {
     formel: 'u_k = U_k/U_1n · 100 %; P_k ≈ P_Cu = I_1n² · (R1 + R2′); Z_k = U_k/I_1n', verhalten: 'Wegen der kleinen Spannung ist der Eisenverlust vernachlässigbar; gemessen werden nur die Kupferverluste.',
     einsatz: 'Bestimmen von u_k, Kupferverlusten und Kurzschlussstrom I_k = I_n · 100 %/u_k.', fehler: 'Den Versuch mit voller Spannung beginnen: Der Kurzschlussstrom zerstört die Wicklung.' } },
 };
+
+// Themen-Steckbrief je Beispiel (erscheint beim Laden im Reiter Steckbrief)
+const THEMA = { 'ideal-ohmsch': 'f6.uebersetzung', widerstandstransformation: 'f6.uebersetzung', leerlauf: 'f6.leerlauf', kurzschluss: 'f6.kurzschluss',
+  'real-last': 'f6.trafoReal', trenntransformator: 'f6.trafo', lautsprecher: 'f6.uebersetzung', klingeltrafo: 'f6.trafoReal' };
+for (const b of beispiele) b.steckbrief ??= THEMA[b.id];
 
 export default {
   id: 'f6', name: N('Transformator', 'Transformateur'),

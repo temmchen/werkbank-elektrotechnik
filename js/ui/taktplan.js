@@ -28,7 +28,7 @@ export function zeichneTaktplan() {
   // Zeitachse
   const d = schoen(T / 8);
   ctx.strokeStyle = f.gitter; ctx.fillStyle = f.leise; ctx.font = `${gr}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineWidth = 1;
-  for (let tt = Math.ceil(tA / d) * d; tt <= tE + 1e-12; tt += d) { const x = X(tt); ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x, h - unten); ctx.stroke(); ctx.fillText(fmt(tt, 's', 3, sp), x, h - unten + 4); }
+  for (let tt = Math.ceil(tA / d) * d; tt <= tE + 1e-12; tt += d) { const x = X(tt); ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x, h - unten); ctx.stroke(); ctx.textAlign = x > w - 30 ? 'right' : 'center'; ctx.fillText(fmt(tt, 's', 3, sp), Math.min(x, w - 2), h - unten + 4); }
   spuren.forEach((s, i) => {
     const yo = 6 + i * hoehe, yu = yo + hoehe - 6;
     const max = Math.max(1, ...s.punkte.map((p) => p[1]));

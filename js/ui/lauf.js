@@ -3,6 +3,7 @@ import { Simulation } from '../core/simulation.js';
 import { katalog } from '../bereiche/index.js';
 import { Z, an, melde } from './zustand.js';
 import { offenePins } from './geometrie.js';
+import { aktuelleSprache } from './texte.js';
 import { vorgabeKanaele } from './aktionen.js';
 
 export const TEMPI = [0.1, 0.25, 0.5, 1, 2, 5, 10];
@@ -49,20 +50,36 @@ export function zuruecksetzen() {
 }
 export function stoppe() { halte(); Z.sim = null; for (const b of Z.s.bauteile) b.z = {}; amp.clear(); melde('lauf'); melde('bild'); }
 
-// Rechnen mit Zeitbudget: bleibt die Rechnung hinter der Echtzeit, läuft die Simulation langsamer statt zu ruckeln
+// Rechnen mit Zeitbudget: bleibt die Rechnung hinter der Echtzeit, läuft die Simulation langsamer statt zu ruckeln.
+// Die Stücke werden nach der gemessenen Rechenzeit je Zeitschritt bemessen, damit kein einzelner Aufruf von
+// sim.weiter die Seite blockiert (wichtig bei kleinem dt oder langsamen Geräten).
+const BUDGET = 12, STUECK_MS = 4;
+let msJeSchritt = 0.02;
 function rechne(dT) {
-  const sim = Z.sim, t0 = performance.now(), stueck = Math.max(sim.dt * 40, dT / 20);
+  const sim = Z.sim, t0 = performance.now(), dt = sim.dt > 0 ? sim.dt : dT;
   let rest = dT;
-  while (rest > 1e-15 && performance.now() - t0 < 14) { const d = Math.min(stueck, rest); sim.weiter(d); rest -= d; }
+  while (rest > 1e-15) {
+    const vergangen = performance.now() - t0; if (vergangen >= BUDGET) break;
+    const schritte = Math.max(1, Math.floor(Math.min(STUECK_MS, BUDGET - vergangen) / msJeSchritt));
+    const d = Math.min(rest, dt * schritte), a = performance.now();
+    sim.weiter(d); rest -= d;
+    const n = Math.max(1, d / dt), je = (performance.now() - a) / n;
+    if (Number.isFinite(je)) msJeSchritt = Math.min(50, Math.max(1e-4, 0.7 * msJeSchritt + 0.3 * je));
+  }
   merkeStrom();
 }
+// Je Bild höchstens 0,1 s Echtzeit nachholen (Hintergrund-Tab, langsames Gerät): die Simulation hinkt dann nach,
+// statt nach einer Pause einen großen Zeitsprung in einem Stück zu rechnen.
 function bild(ts) {
   if (!Z.laeuft || !Z.sim) return;
-  const dt = letzt == null ? 1 / 60 : Math.min(0.1, (ts - letzt) / 1000); letzt = ts;
-  rechne(Math.min(dt * massstab(Z.sim) * Z.einst.tempo, Z.sim.fenster / 2));
+  const dt = letzt == null ? 1 / 60 : Math.min(0.1, Math.max(0, (ts - letzt) / 1000)); letzt = ts;
+  try { rechne(Math.min(dt * massstab(Z.sim) * Z.einst.tempo, Z.sim.fenster / 2)); }
+  catch (e) { console.warn(e); Z.meldungLauf = [{ art: 'unbekannt', text: e.message }]; halte(); }
   melde('bild');
-  rahmen = requestAnimationFrame(bild);
+  if (Z.laeuft) rahmen = requestAnimationFrame(bild);
 }
+// Sichtbarkeit: nach Rückkehr in den Tab nicht die verpasste Zeit nachrechnen
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { letzt = null; });
 
 function merkeStrom() {
   const sim = Z.sim; if (!sim) return;
@@ -97,7 +114,9 @@ export function meldungen() {
   const m = [...(Z.sim?.meldungen ?? []), ...Z.meldungLauf];
   const offen = offenePins(Z.s, katalog);
   if (offen.length) {
-    const namen = offen.map((k) => { const [bid, pin] = k.split('.'); const b = Z.s.bauteile.find((x) => x.id === bid); return (b?.name ?? b?.typ ?? bid) + '.' + pin; });
+    // Bauteile ohne Namen (z. B. Masse) erscheinen mit ihrer Bezeichnung statt als „.a“
+    const sp = aktuelleSprache(), bez = (d) => (typeof d?.name === 'object' ? d.name[sp] ?? d.name.de : d?.name);
+    const namen = [...new Set(offen.map((k) => { const [bid, pin] = k.split('.'); const b = Z.s.bauteile.find((x) => x.id === bid); return b?.name ? b.name + '.' + pin : (bez(katalog[b?.typ]) ?? b?.typ ?? bid); }))];
     m.push({ art: 'offenPins', wer: namen });
   }
   return m;

@@ -9,6 +9,7 @@ import { zeigerVon, polar, leistung, normWinkel } from './messwerte.js';
 import { ausZeiger } from './aktionen.js';
 import { farben, bereite, schoenFein, textMitIndex, pfeilCanvas } from './diagramm.js';
 import { zeigerZeit } from './oszi.js';
+import { groesstwerte, istRest } from './zeichnen.js';
 
 let el = {};
 
@@ -56,10 +57,12 @@ export function zeichneZeiger() {
   const dreieck = Z.dreieck ? leistung(sim, Z.s, katalog, Z.dreieck === 'gesamt' ? null : Z.dreieck) : null;
   const bz = dreieck ? Math.max(160, w * 0.38) : 0, zw = w - bz;
   // Zeiger sammeln
-  const liste = [];
+  const liste = [], max = groesstwerte(sim, Z.s, katalog);
   Z.zeigerWahl.forEach((k, i) => {
     const b = bauteil(k.bid), z = b && zeigerVon(sim, b, katalog[b.typ]); if (!z) return;
-    liste.push({ k, i, name: `${k.groesse.toUpperCase()}_{${b.name ?? ''}}`, z: k.groesse === 'u' ? z.u : z.i, farbe: f.kanal[i % f.kanal.length] });
+    let w = k.groesse === 'u' ? z.u : z.i;
+    if (istRest(Math.hypot(w.re, w.im), max[k.groesse === 'u' ? 'U' : 'I'])) w = { re: 0, im: 0 };      // Rechenrest → 0
+    liste.push({ k, i, name: `${k.groesse.toUpperCase()}_{${b.name ?? ''}}`, z: w, farbe: f.kanal[i % f.kanal.length] });
   });
   // Drehung: Bezugszeiger auf 0°, oder drehend mit ω·t (ohne Bezug)
   let dreh = 0;
@@ -67,7 +70,8 @@ export function zeichneZeiger() {
   else if (Z.bezug) { const r = liste.find((x) => x.k.bid + ':' + x.k.groesse === Z.bezug); if (r) dreh = -Math.atan2(r.z.im, r.z.re); }
   const maxU = Math.max(0, ...liste.filter((x) => x.k.groesse === 'u').map((x) => Math.hypot(x.z.re, x.z.im)));
   const maxI = Math.max(0, ...liste.filter((x) => x.k.groesse === 'i').map((x) => Math.hypot(x.z.re, x.z.im)));
-  const cx = zw / 2, cy = h / 2, rad = Math.max(20, Math.min(zw, h) / 2 - 34);
+  // Kreis so groß wie möglich; rechts und links bleibt Platz für die Beschriftungen
+  const rad = Math.max(20, Math.min(zw / 2 - 150, h / 2 - 18)), cx = zw / 2, cy = h / 2;
   const mU = schoenFein((maxU || 1) * 1.05), mI = schoenFein((maxI || 1) * 1.05);           // Wert, der dem Radius entspricht
   // Achsen und Kreis
   ctx.strokeStyle = f.gitter; ctx.lineWidth = 1;

@@ -141,7 +141,7 @@ input.fehler { border-color: var(--gefahr); box-shadow: inset 0 0 0 1px var(--ge
 #zeichnung .pin { fill: var(--arbeitsflaeche); stroke: var(--schrift-leise); stroke-width: 1.2; pointer-events: none; }
 .laeuft #zeichnung .pin:not(.offen) { display: none; }
 #zeichnung .pin.offen { stroke: var(--gefahr); stroke-width: 2; }
-#zeichnung .bez { font-size: var(--bez); pointer-events: none; }
+#zeichnung .bez { font-size: var(--bez); pointer-events: none; paint-order: stroke; stroke: var(--arbeitsflaeche); stroke-width: 3px; stroke-linejoin: round; }
 #zeichnung .bez.name { font-weight: 650; }
 #zeichnung .bez.wert { fill: var(--schrift-leise); }
 #zeichnung .bez.anzeige { font-weight: 700; fill: var(--akzent); font-variant-numeric: tabular-nums; }
@@ -190,6 +190,25 @@ table.messwerte tr.gewaehlt { background: color-mix(in srgb, var(--akzent) 14%, 
 .beispiel .frage { color: var(--schrift-leise); }
 .beispiel .knopf { margin-top: 6px; }
 .zahl { background: var(--flaeche-2); border-radius: 999px; padding: 0 8px; font-size: 0.8em; font-weight: 500; }
+.beispiel .knopfreihe { margin: 6px 0 2px; }
+.sb-oben { margin-bottom: 14px; }
+.sb-alle { border-top: 1px solid var(--rand); padding-top: 12px; font-size: 1em; }
+.sb-suche { margin: 4px 0 8px; }
+.sb-liste h5 { margin: 6px 0 2px; font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--schrift-leise); }
+.sb-gruppe { list-style: none; margin: 0 0 6px; padding: 0; }
+.sb-eintrag { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 6px 8px; border-radius: 8px; min-height: 36px; color: inherit; font: inherit; cursor: pointer; }
+.sb-eintrag:hover { background: var(--flaeche-2); }
+.sb-eintrag.aktuell { background: color-mix(in srgb, var(--akzent) 14%, transparent); font-weight: 600; }
+/* Hilfe */
+.hilfe-schleier { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 50; display: grid; place-items: center; padding: 16px; }
+.hilfe { background: var(--flaeche); color: var(--schrift); border-radius: var(--radius); box-shadow: var(--schatten); max-width: 680px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 16px 20px 20px; position: relative; }
+.hilfe h2 { margin: 0 0 10px; font-size: 1.25em; }
+.hilfe h3 { margin: 16px 0 6px; font-size: 1em; }
+.hilfe ol { margin: 0; padding-left: 1.4em; } .hilfe li { margin: 4px 0; }
+.hilfe table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+.hilfe td { padding: 4px 6px; border-bottom: 1px solid var(--rand); vertical-align: top; }
+.hilfe td:first-child { white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; width: 1%; }
+.hilfe .zu { position: absolute; top: 10px; right: 10px; }
 
 /* Untere Leiste */
 .unten { position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--flaeche); }

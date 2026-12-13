@@ -117,7 +117,11 @@ export function offenePins(s, katalog) {
 // Drähte nachziehen, wenn Anschlüsse sich bewegen. lagen: Map 'x,y' (alt) → [x,y] (neu).
 // Drahtenden auf einer alten Lage wandern mit; ein Knick hält den Draht rechtwinklig.
 // mitbewegt: Set von Draht-ids, die als Ganzes verschoben werden (dx, dy).
-export function ziehNach(draehte, lagen, mitbewegt = new Set(), dx = 0, dy = 0) {
+// meiden: Umrisse [x1,y1,x2,y2] (z. B. der gedrehten Bauteile); ein Knick, der quer durch ein Zeichen führen würde,
+// wird auf die andere Ecke gelegt.
+const durchBox = (a, b, bx) => { const x1 = Math.min(a[0], b[0]), x2 = Math.max(a[0], b[0]), y1 = Math.min(a[1], b[1]), y2 = Math.max(a[1], b[1]);
+  return x1 < bx[2] - 2 && x2 > bx[0] + 2 && y1 < bx[3] - 2 && y2 > bx[1] + 2; };
+export function ziehNach(draehte, lagen, mitbewegt = new Set(), dx = 0, dy = 0, meiden = []) {
   for (const d of draehte) {
     if (mitbewegt.has(d.id)) { d.punkte = d.punkte.map(([x, y]) => [x + dx, y + dy]); continue; }
     let p = d.punkte.map((q) => [q[0], q[1]]), neu = false;
@@ -132,7 +136,10 @@ export function ziehNach(draehte, lagen, mitbewegt = new Set(), dx = 0, dy = 0) 
       const waag = alt[1] === altNb[1] && alt[0] !== altNb[0];
       p[iEnde] = n;
       if (n[0] !== nachbar[0] && n[1] !== nachbar[1]) {
-        const knick = waag ? [n[0], nachbar[1]] : [nachbar[0], n[1]];
+        let knick = waag ? [n[0], nachbar[1]] : [nachbar[0], n[1]];
+        const anders = waag ? [nachbar[0], n[1]] : [n[0], nachbar[1]];
+        const stoesst = (k) => meiden.some((bx) => durchBox(n, k, bx) || durchBox(k, nachbar, bx));
+        if (meiden.length && stoesst(knick) && !stoesst(anders)) knick = anders;
         p.splice(ende === 0 ? 1 : p.length - 1, 0, knick);
       }
     }

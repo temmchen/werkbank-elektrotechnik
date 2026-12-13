@@ -8,6 +8,7 @@ import { neu, oeffnen, speichern } from './datei.js';
 import { exportierePng, exportiereSvg, drucke } from './export.js';
 import { umschalten, schritt, zuruecksetzen, TEMPI, baue, istEchtzeit } from './lauf.js';
 import { einpassen } from './flaeche.js';
+import { schuetze } from './formel.js';
 
 let el = {};
 const k = (id, sym, titel, extra = '') => `<button type="button" class="ik" data-k="${id}" title="${titel}" aria-label="${titel}" ${extra}>${symbol(sym)}<span class="ik-text">${titel}</span></button>`;
@@ -38,6 +39,7 @@ function baue_() {
     </div>
     <div class="gruppe-r">
       <label class="wahl" title="${t('sprache')}"><span class="nur-leser">${t('sprache')}</span><select data-w="sprache"><option value="de">DE</option><option value="fr">FR</option></select></label>
+      ${k('hilfe', 'hilfe', t('hilfe') + ' (?)', 'aria-haspopup="dialog"')}
       ${k('ansicht', 'auge', t('ansicht'), 'aria-haspopup="menu"')}
       ${k('rechts', 'seite', t('seitenleiste'), 'data-schmal')}
     </div>`;
@@ -47,6 +49,7 @@ function baue_() {
     { text: t('neu'), aktion: neu, kuerzel: '⌘N' }, { text: t('oeffnen'), aktion: oeffnen, kuerzel: '⌘O' }, { text: t('speichern'), aktion: speichern, kuerzel: '⌘S' },
     { trenner: true }, { text: t('exportPng'), aktion: exportierePng }, { text: t('exportSvg'), aktion: exportiereSvg }, { text: t('drucken'), aktion: drucke, kuerzel: '⌘P' },
   ], { anker: e.currentTarget }));
+  w.querySelector('[data-k="hilfe"]').addEventListener('click', zeigeHilfe);
   w.querySelector('[data-k="zurueck"]').addEventListener('click', rueckgaengig);
   w.querySelector('[data-k="vor"]').addEventListener('click', wiederholen);
   w.querySelector('[data-k="lauf"]').addEventListener('click', umschalten);
@@ -86,4 +89,21 @@ function zeit() {
   const z = el.wurzel?.querySelector('.zeit'); if (!z) return;
   const s = Z.sim ? `t = ${fmt(Z.sim.t, 's', 3, aktuelleSprache())} · ${t(Z.sim.modus)}${istEchtzeit(Z.sim) ? ' · ' + t('echtzeit') : ''}` : '';
   if (z.textContent !== s) z.textContent = s;
+}
+
+// Kurze eingebaute Hilfe: Bedienung in zehn Zeilen und die Tastenkürzel (Esc, Klick daneben oder ✕ schließt)
+export function zeigeHilfe() {
+  if (document.querySelector('.hilfe-schleier')) return;
+  const zeilen = t('hilfeZeilen').split('|'), kuerzel = t('hilfeKuerzel').split(';').map((z) => z.split('|'));
+  const s = document.createElement('div'); s.className = 'hilfe-schleier';
+  s.innerHTML = `<div class="hilfe" role="dialog" aria-modal="true" aria-labelledby="hilfe-titel">
+    <button type="button" class="knopf klein zu" aria-label="${t('schliessen')}">${symbol('zu')}</button>
+    <h2 id="hilfe-titel">${t('hilfeTitel')}</h2><ol>${zeilen.map((z) => `<li>${schuetze(z)}</li>`).join('')}</ol>
+    <h3>${t('kuerzel')}</h3><table>${kuerzel.map(([a, b]) => `<tr><td>${schuetze(a)}</td><td>${schuetze(b)}</td></tr>`).join('')}</table></div>`;
+  const zu = () => { s.remove(); removeEventListener('keydown', taste, true); };
+  const taste = (e) => { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); e.stopPropagation(); zu(); } };
+  s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('.zu')) zu(); });
+  addEventListener('keydown', taste, true);
+  document.body.appendChild(s);
+  s.querySelector('.zu').focus();
 }

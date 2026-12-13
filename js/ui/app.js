@@ -3,7 +3,7 @@
 import { pruefeZugang } from '../zugang/tor.js';
 import { Z, an, melde, ladeEinst, ladeAuto, rueckgaengig, wiederholen, ersetze } from './zustand.js';
 import { t, setzeSprache } from './texte.js';
-import { baueLeiste } from './leiste.js';
+import { baueLeiste, zeigeHilfe } from './leiste.js';
 import { baueBauteilleiste, aktualisiereLeiste } from './bauteilleiste.js';
 import { baueFlaeche, zoome, einpassen, imFeld, setzeWerkzeug, setzePlatzieren, brichFolgeAb, beendeFolge, folgeAktiv, zeichne } from './flaeche.js';
 import { baueSeitenleiste } from './seitenleiste.js';
@@ -91,6 +91,7 @@ function tasten() {
     else if (mod && k === 'p') drucke();
     else if (mod && e.altKey && k === 'n') neu();
     else if (mod) ok = false;
+    else if (e.key === '?' || k === 'f1') zeigeHilfe();
     else if (k === 'r') drehe();
     else if (k === 'm') spiegle();
     else if (k === 'delete' || k === 'backspace') loesche();
@@ -113,3 +114,6 @@ function tasten() {
 function beendeFolgeWennAktiv() { if (folgeAktiv()) { beendeFolge(); return true; } return false; }
 
 start();
+
+// Offline-Betrieb nur auf der veröffentlichten Seite (https), nicht beim lokalen Entwickeln
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

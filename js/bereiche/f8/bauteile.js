@@ -1,9 +1,11 @@
 // Schütztechnik: Bauteile in aufgelöster Darstellung (EN 60617), senkrecht, Zulauf oben, Anschlüsse im Raster 20.
-import { L, R, K, P, T, kontakt, antrieb } from '../../core/symbol.js';
+import { L, R, K, P, T, kontakt as kontaktGrund } from '../../core/symbol.js';
 
 const N = (de, fr) => ({ de, fr });
 const ZWEI = [{ id: 'a', x: 0, y: -20 }, { id: 'b', x: 0, y: 20 }];           // senkrechter Zweipol, a = Zulauf
-const DREI = [{ id: '1', x: -20, y: -20 }, { id: '2', x: -20, y: 20 }, { id: '3', x: 0, y: -20 }, { id: '4', x: 0, y: 20 }, { id: '5', x: 20, y: -20 }, { id: '6', x: 20, y: 20 }];
+// dreipolige Geräte: Leiter im Abstand 40 (L1 links, L2 Mitte, L3 rechts), Zulauf oben 1-3-5, Abgang unten 2-4-6
+const DREI = [{ id: '1', x: -40, y: -20 }, { id: '2', x: -40, y: 20 }, { id: '3', x: 0, y: -20 }, { id: '4', x: 0, y: 20 }, { id: '5', x: 40, y: -20 }, { id: '6', x: 40, y: 20 }];
+const POLE = [-40, 0, 40];
 const g = (inhalt, kl = '') => `<g${kl ? ` class="${kl}"` : ''}>${inhalt}</g>`;
 const verschiebe = (x, inhalt) => `<g transform="translate(${x} 0)">${inhalt}</g>`;
 const strich = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-dasharray="3 2"/>`;
@@ -28,6 +30,9 @@ const spule = (typ, kb, name, schalt, zusatz, std = {}) => ({
 });
 
 // ------------------------------------------------------------------ Kontakte
+// Schließer geschlossen: Schaltstück schräg am festen Kontakt mit kurzem Anschlag, damit er im Lauf als Kontakt erkennbar bleibt
+// (senkrecht gezeichnet ginge er in der Leitung unter); sonst Zeichen nach EN 60617 aus dem Grundbaustein.
+const kontakt = (art, zu) => (art === 'S' && zu ? L(0, -20, 0, -10) + L(0, 10, 0, 20) + L(-6, -10, 0, -10) + L(0, 10, -5, -10) : kontaktGrund(art, zu));
 const kontaktNetz = (oeffner) => (b, k) => [{ art: 'S', a: k('a'), b: k('b'), zu: oeffner ? !b.z.betaetigt : !!b.z.betaetigt }];
 const kontaktBild = (art, b, extra = '') => {
   const zu = art === 'O' ? !b.z?.betaetigt : !!b.z?.betaetigt;
@@ -64,6 +69,7 @@ function strangZeiger(sim, id) {
   return null;
 }
 // Drehrichtung aus der Phasenfolge der Strangströme U → V: −120° = rechts (+1), +120° = links (−1), sonst 0
+// (Taktplan-Spur des Motors: läuft = 1, steht = 0; die Drehrichtung steht in der Anzeige und am Pfeil)
 function motorZustand(b, sim, strang) {
   const iu = strangZeiger(sim, b.id), iv = strangZeiger(sim, b.id + '.' + strang);
   const Z = Math.hypot(b.p.R, 2 * Math.PI * 50 * b.p.L), grenze = 0.05 * 230 / Z;
@@ -82,26 +88,29 @@ const pMotor = [
 ];
 // blockiert (bedien 'schalter'): Strangimpedanz durch k geteilt → k-facher Strom (Überlast)
 const strang = (b, a, e, id) => { const f = b.z.betaetigt ? b.p.k : 1, m = id.m; return [{ ...(id.r ? { id: id.r } : {}), art: 'R', a, b: m, R: b.p.R / f }, { id: id.l, art: 'L', a: m, b: e, L: b.p.L / f }]; };
+// Drehrichtungspfeil rechts außen am Kreis (rechts = im Uhrzeigersinn, von oben nach unten)
 const motorBild = (b) => {
   const r = b.z?.richtung ?? 0, kl = r ? 'aktiv' : '';
-  const dreh = r === 1 ? P('M-12 -20 A22 22 0 0 1 12 -20', kl) + P('M12 -20 l-7 -1 l3 6 Z', 'fl ' + kl) : r === -1 ? P('M12 -20 A22 22 0 0 0 -12 -20', kl) + P('M-12 -20 l7 -1 l-3 6 Z', 'fl ' + kl) : '';
+  const dreh = r === 1 ? P('M30 -14 A32 32 0 0 1 30 14', kl) + P('M30 14 l-5 -6 l7 -1 Z', 'fl ' + kl) : r === -1 ? P('M30 14 A32 32 0 0 0 30 -14', kl) + P('M30 -14 l-5 6 l7 1 Z', 'fl ' + kl) : '';
   return K(0, 0, 24, kl) + T(0, 0, 'M', { gr: 14 }) + T(0, 13, '3~', { gr: 10 }) + dreh;
 };
+// Zuleitungen U, V, W (oben, s = −1) bzw. U2, V2, W2 (unten, s = 1) vom Abstand 40 auf den Kreis
+const motorLeitungen = (s) => P(`M-40 ${40 * s} V${30 * s} L-17 ${17 * s}`) + L(0, 40 * s, 0, 24 * s) + P(`M40 ${40 * s} V${30 * s} L17 ${17 * s}`);
 const motorText = (b, sp) => { const r = b.z?.richtung ?? 0; return r === 1 ? (sp === 'fr' ? 'tourne à droite' : 'läuft rechts') : r === -1 ? (sp === 'fr' ? 'tourne à gauche' : 'läuft links') : (sp === 'fr' ? 'arrêt' : 'steht'); };
 
 // ------------------------------------------------------------------ Bauteile
 export const bauteile = [
   // Drehstromnetz 3/N~ 400/230 V 50 Hz; PE nur gezeichnet
   { typ: 'f8.Netz', kb: 'X', name: N('Drehstromnetz 3/N/PE ~ 400/230 V', 'Réseau triphasé 3/N/PE ~ 400/230 V'), gruppe: 'versorgung', steckbrief: 'f8.Netz', quelle: true, bezugPin: 'N', offenErlaubt: ['N'],
-    pins: [{ id: 'L1', x: -20, y: 40 }, { id: 'L2', x: 0, y: 40 }, { id: 'L3', x: 20, y: 40 }, { id: 'N', x: 60, y: 0 }], box: [-40, -20, 60, 40],
+    pins: [{ id: 'L1', x: -40, y: 40 }, { id: 'L2', x: 0, y: 40 }, { id: 'L3', x: 40, y: 40 }, { id: 'N', x: 100, y: 0 }], box: [-60, -20, 100, 40],
     param: [{ id: 'U', name: N('Strangspannung (L–N)', 'Tension simple (L–N)'), einheit: 'V', std: 230 }, { id: 'f', name: N('Frequenz', 'Fréquence'), einheit: 'Hz', std: 50, min: 1 }],
     netz: (b, k) => [
       { art: 'U', a: k('L1'), b: k('N'), U: b.p.U, form: 'sin', f: b.p.f, phi: 0 },
       { id: 'l2', art: 'U', a: k('L2'), b: k('N'), U: b.p.U, form: 'sin', f: b.p.f, phi: -120 },
       { id: 'l3', art: 'U', a: k('L3'), b: k('N'), U: b.p.U, form: 'sin', f: b.p.f, phi: 120 }],
-    zeichne: () => R(-30, -20, 80, 30) + T(10, -6, '3/N/PE ~ 50 Hz', { gr: 9 }) + T(10, 6, '400/230 V', { gr: 9 })
-      + L(-20, 10, -20, 40) + L(0, 10, 0, 40) + L(20, 10, 20, 40) + L(50, 0, 60, 0) + L(40, 10, 40, 22) + L(34, 22, 46, 22) + L(36, 26, 44, 26) + L(38, 30, 42, 30)
-      + T(-26, 36, 'L1', { gr: 8, anker: 'end' }) + T(4, 36, 'L2', { gr: 8, anker: 'start' }) + T(24, 36, 'L3', { gr: 8, anker: 'start' }) + T(60, -4, 'N', { gr: 8 }) + T(50, 34, 'PE', { gr: 8, anker: 'start' }) },
+    zeichne: () => R(-56, -20, 136, 30) + T(12, -7, '3/N/PE ~ 50 Hz', { gr: 10 }) + T(12, 6, '400/230 V', { gr: 10 })
+      + L(-40, 10, -40, 40) + L(0, 10, 0, 40) + L(40, 10, 40, 40) + L(80, 0, 100, 0) + L(66, 10, 66, 22) + L(60, 22, 72, 22) + L(62, 26, 70, 26) + L(64, 30, 68, 30)
+      + T(-36, 34, 'L1', { gr: 9, anker: 'start' }) + T(4, 34, 'L2', { gr: 9, anker: 'start' }) + T(44, 34, 'L3', { gr: 9, anker: 'start' }) + T(96, -5, 'N', { gr: 9 }) + T(74, 34, 'PE', { gr: 9, anker: 'start' }) },
 
   // Antriebe
   { ...spule('f8.Schuetzspule', 'Q', N('Schützspule', 'Bobine de contacteur'), { art: 'spule' }, '') },
@@ -122,9 +131,9 @@ export const bauteile = [
     param: [pVerz], netz: kontaktNetz(false), zeichne: (b) => kontaktBild('S', b, fallschirm(b)) },
   { typ: 'f8.OeffnerZ', kb: 'K', name: N('Öffner, zeitverzögert', 'Contact à ouverture temporisé'), gruppe: 'kontakte', steckbrief: 'f8.KontaktZ', pins: ZWEI, box: [-16, -20, 14, 20], schalt: { art: 'kontakt' },
     param: [pVerz], netz: kontaktNetz(true), zeichne: (b) => kontaktBild('O', b, fallschirm(b)) },
-  { typ: 'f8.Hauptkontakt', kb: 'Q', name: N('Hauptkontakte dreipolig (1-2, 3-4, 5-6)', 'Contacts principaux tripolaires (1-2, 3-4, 5-6)'), gruppe: 'kontakte', steckbrief: 'f8.Hauptkontakt', pins: DREI, box: [-32, -20, 26, 20], schalt: { art: 'kontakt' },
+  { typ: 'f8.Hauptkontakt', kb: 'Q', name: N('Hauptkontakte dreipolig (1-2, 3-4, 5-6)', 'Contacts principaux tripolaires (1-2, 3-4, 5-6)'), gruppe: 'kontakte', steckbrief: 'f8.Hauptkontakt', pins: DREI, box: [-52, -20, 46, 20], schalt: { art: 'kontakt' },
     netz: (b, k) => ['1', '3', '5'].map((p, n) => ({ ...(n ? { id: 'p' + (n + 1) } : {}), art: 'S', a: k(p), b: k(String(+p + 1)), zu: !!b.z.betaetigt })),
-    zeichne: (b) => { const zu = !!b.z?.betaetigt; return [-20, 0, 20].map((x) => verschiebe(x, g(kontakt('S', zu), zu ? 'aktiv' : ''))).join('') + strich(zu ? -20 : -25, -1, zu ? 20 : 15, -1); } },
+    zeichne: (b) => { const zu = !!b.z?.betaetigt; return POLE.map((x) => verschiebe(x, g(kontakt('S', zu), zu ? 'aktiv' : ''))).join('') + strich(zu ? -40 : -45, -1, zu ? 40 : 35, -1); } },
 
   // Befehlsgeräte
   { typ: 'f8.TasterS', kb: 'S', name: N('Taster Schließer', 'Bouton-poussoir à fermeture'), gruppe: 'befehl', steckbrief: 'f8.Taster', pins: ZWEI, box: [-24, -20, 10, 20], bedien: 'taster',
@@ -140,12 +149,12 @@ export const bauteile = [
     takt: (b) => (b.z.betaetigt ? 1 : 0), netz: (b, k) => kontaktNetz(b.p.kontakt === 'O')(b, k), zeichne: (b) => tasterBild(b.p?.kontakt === 'O' ? 'O' : 'S', b, rolle) },
 
   // Schutzgeräte
-  { typ: 'f8.Motorschutz', kb: 'F', name: N('Motorschutzrelais (Überlastrelais)', 'Relais thermique (de surcharge)'), gruppe: 'schutz', steckbrief: 'f8.Motorschutz', pins: DREI, box: [-32, -20, 30, 20],
+  { typ: 'f8.Motorschutz', kb: 'F', name: N('Motorschutzrelais (Überlastrelais)', 'Relais thermique (de surcharge)'), gruppe: 'schutz', steckbrief: 'f8.Motorschutz', pins: DREI, box: [-52, -20, 50, 20],
     schalt: { art: 'schutz', faktor: 1.2, pole: ['', 'p2', 'p3'] }, bedien: 'reset',
     param: [{ id: 'In', name: N('Einstellstrom', 'Courant de réglage'), einheit: 'A', std: 5, min: 0.01 }, { id: 'T', name: N('Auslösezeit bei Überlast', 'Temps de déclenchement en surcharge'), einheit: 's', std: 2, min: 0.01 }],
     netz: (b, k) => [{ art: 'AM', a: k('1'), b: k('2') }, { id: 'p2', art: 'AM', a: k('3'), b: k('4') }, { id: 'p3', art: 'AM', a: k('5'), b: k('6') }],
     takt: (b) => (b.z.an ? 1 : 0),
-    zeichne: (b) => R(-30, -10, 56, 20, b.z?.an ? 'aktiv' : '') + [-20, 0, 20].map((x) => P(`M${x} -20 V-10 M${x} -6 H${x + 5} V6 H${x} M${x} 10 V20`)).join('') },
+    zeichne: (b) => R(-50, -10, 100, 20, b.z?.an ? 'aktiv' : '') + POLE.map((x) => P(`M${x} -20 V-10 M${x} -6 H${x + 5} V6 H${x} M${x} 10 V20`)).join('') },
   { typ: 'f8.Ruecksteller', kb: 'F', name: N('Rückstelltaste (Schutzgerät)', 'Bouton de réarmement'), gruppe: 'schutz', steckbrief: 'f8.Motorschutz', bedien: 'reset', deko: true, pins: [], box: [-16, -12, 16, 12],
     zeichne: () => R(-12, -8, 24, 16) + T(0, 4, 'R', { gr: 11 }) },
   { typ: 'f8.Sicherung1', kb: 'F', name: N('Sicherung / Leitungsschutzschalter einpolig', 'Fusible / disjoncteur unipolaire'), gruppe: 'schutz', steckbrief: 'f8.Sicherung', pins: ZWEI, box: [-10, -20, 10, 20],
@@ -154,12 +163,12 @@ export const bauteile = [
     takt: (b) => (b.z.an ? 1 : 0),
     netz: (b, k) => [{ art: 'S', a: k('a'), b: k('b'), zu: !b.z.an }],
     zeichne: (b) => L(0, -20, 0, 20, b.z?.an ? '' : '') + R(-6, -12, 12, 24, b.z?.an ? 'aktiv' : '') },
-  { typ: 'f8.Sicherung3', kb: 'F', name: N('Sicherung / Leitungsschutzschalter dreipolig', 'Fusible / disjoncteur tripolaire'), gruppe: 'schutz', steckbrief: 'f8.Sicherung', pins: DREI, box: [-30, -20, 30, 20],
+  { typ: 'f8.Sicherung3', kb: 'F', name: N('Sicherung / Leitungsschutzschalter dreipolig', 'Fusible / disjoncteur tripolaire'), gruppe: 'schutz', steckbrief: 'f8.Sicherung', pins: DREI, box: [-48, -20, 48, 20],
     schalt: { art: 'schutz', faktor: 1.45, pole: ['', 'p2', 'p3'] }, bedien: 'reset',
     param: [{ id: 'In', name: N('Bemessungsstrom', 'Courant assigné'), einheit: 'A', std: 16, min: 0.01 }, { id: 'T', name: N('Auslösezeit bei Überstrom', 'Temps de déclenchement'), einheit: 's', std: 0.1, min: 0.001 }],
     takt: (b) => (b.z.an ? 1 : 0),
     netz: (b, k) => ['1', '3', '5'].map((p, n) => ({ ...(n ? { id: 'p' + (n + 1) } : {}), art: 'S', a: k(p), b: k(String(+p + 1)), zu: !b.z.an })),
-    zeichne: (b) => [-20, 0, 20].map((x) => L(x, -20, x, 20) + R(x - 5, -12, 10, 24, b.z?.an ? 'aktiv' : '')).join('') },
+    zeichne: (b) => POLE.map((x) => L(x, -20, x, 20) + R(x - 5, -12, 10, 24, b.z?.an ? 'aktiv' : '')).join('') },
 
   // Melde- und Verbrauchsgeräte
   { typ: 'f8.Leuchte', kb: 'P', name: N('Meldeleuchte', 'Voyant lumineux'), gruppe: 'verbraucher', steckbrief: 'f8.Leuchte', pins: ZWEI, box: [-14, -20, 14, 20],
@@ -168,15 +177,16 @@ export const bauteile = [
     takt: (b, w) => (w && Math.abs(w.p) > 0.25 * b.p.Pn ? 1 : 0),
     zeichne: (b, lauf) => { const h = lauf?.w ? Math.min(1, Math.abs(lauf.w.p) / b.p.Pn) : 0; return L(0, -20, 0, -10) + L(0, 10, 0, 20) + `<circle cx="0" cy="0" r="10" class="leucht" style="--hell:${h.toFixed(2)}"/>` + L(-7, -7, 7, 7) + L(-7, 7, 7, -7); } },
   { typ: 'f8.Motor', kb: 'M', name: N('Drehstrommotor (U, V, W)', 'Moteur triphasé (U, V, W)'), gruppe: 'verbraucher', steckbrief: 'f8.Motor', bedien: 'schalter',
-    pins: [{ id: 'U', x: -20, y: -40 }, { id: 'V', x: 0, y: -40 }, { id: 'W', x: 20, y: -40 }], box: [-28, -40, 28, 28], param: pMotor,
+    pins: [{ id: 'U', x: -40, y: -40 }, { id: 'V', x: 0, y: -40 }, { id: 'W', x: 40, y: -40 }], box: [-44, -40, 44, 28], param: pMotor,
     netz: (b, k) => { const s = k.intern(), m1 = k.intern(), m2 = k.intern(), m3 = k.intern();
       return [...strang(b, k('U'), s, { m: m1, l: 'lu' }), ...strang(b, k('V'), s, { m: m2, r: 'v', l: 'lv' }), ...strang(b, k('W'), s, { m: m3, r: 'w', l: 'lw' })]; },
-    takt: (b, w, sim) => motorZustand(b, sim, 'v'), anzeige: (b, sim, sp) => motorText(b, sp),
-    zeichne: (b) => L(-20, -40, -20, -18) + L(0, -40, 0, -24) + L(20, -40, 20, -18) + motorBild(b) },
+    takt: (b, w, sim) => Math.abs(motorZustand(b, sim, 'v')), anzeige: (b, sim, sp) => motorText(b, sp),
+    zeichne: (b) => motorLeitungen(-1) + motorBild(b) },
   { typ: 'f8.Motor6', kb: 'M', name: N('Drehstrommotor, sechs Klemmen (Stern-Dreieck)', 'Moteur triphasé à six bornes (étoile-triangle)'), gruppe: 'verbraucher', steckbrief: 'f8.Motor', bedien: 'schalter',
-    pins: [{ id: 'U1', x: -20, y: -40 }, { id: 'V1', x: 0, y: -40 }, { id: 'W1', x: 20, y: -40 }, { id: 'U2', x: -20, y: 40 }, { id: 'V2', x: 0, y: 40 }, { id: 'W2', x: 20, y: 40 }], box: [-28, -40, 28, 40], param: pMotor,
+    pins: [{ id: 'U1', x: -40, y: -40 }, { id: 'V1', x: 0, y: -40 }, { id: 'W1', x: 40, y: -40 }, { id: 'U2', x: -40, y: 40 }, { id: 'V2', x: 0, y: 40 }, { id: 'W2', x: 40, y: 40 }], box: [-44, -40, 44, 40], param: pMotor,
     netz: (b, k) => { const m1 = k.intern(), m2 = k.intern(), m3 = k.intern();
       return [...strang(b, k('U1'), k('U2'), { m: m1, l: 'lu' }), ...strang(b, k('V1'), k('V2'), { m: m2, r: 'v', l: 'lv' }), ...strang(b, k('W1'), k('W2'), { m: m3, r: 'w', l: 'lw' })]; },
-    takt: (b, w, sim) => motorZustand(b, sim, 'v'), anzeige: (b, sim, sp) => motorText(b, sp),
-    zeichne: (b) => L(-20, -40, -20, -18) + L(0, -40, 0, -24) + L(20, -40, 20, -18) + L(-20, 40, -20, 18) + L(0, 40, 0, 24) + L(20, 40, 20, 18) + motorBild(b) },
+    takt: (b, w, sim) => Math.abs(motorZustand(b, sim, 'v')), anzeige: (b, sim, sp) => motorText(b, sp),
+    zeichne: (b) => motorLeitungen(-1) + motorLeitungen(1) + motorBild(b)
+      + T(-44, -30, 'U1', { gr: 8, anker: 'end' }) + T(44, -30, 'W1', { gr: 8, anker: 'start' }) + T(-44, 36, 'U2', { gr: 8, anker: 'end' }) + T(44, 36, 'W2', { gr: 8, anker: 'start' }) },
 ];

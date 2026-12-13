@@ -2,7 +2,7 @@
 import { katalog } from '../bereiche/index.js';
 import { pinLage, neueId, freierName } from '../core/schaltung.js';
 import { Z, aendere, waehle, melde, speichereAuto } from './zustand.js';
-import { ziehNach, gedreht, schluessel } from './geometrie.js';
+import { ziehNach, gedreht, schluessel, weltBox } from './geometrie.js';
 
 export const gewaehlteBauteile = () => Z.s.bauteile.filter((b) => Z.auswahl.has(b.id));
 export const gewaehlteDraehte = () => (Z.s.draehte ?? []).filter((d) => Z.auswahl.has(d.id));
@@ -22,13 +22,14 @@ export function setzeBauteil(typ, x, y) {
 
 // Bauteile verändern und angeschlossene Drahtenden mitnehmen. fn(b) ändert Lage/Drehung eines Bauteils.
 export function veraendereMitDraehten(s, bauteile, fn, { mitbewegt = new Set(), dx = 0, dy = 0 } = {}) {
-  const lagen = new Map();
+  const lagen = new Map(), meiden = [];
   for (const b of bauteile) {
     const def = katalog[b.typ]; if (!def) { fn(b); continue; }
     const vor = pinLage(b, def); fn(b); const nach = pinLage(b, def);
     vor.forEach((p, k) => { if (p.x !== nach[k].x || p.y !== nach[k].y) lagen.set(schluessel([p.x, p.y]), [nach[k].x, nach[k].y]); });
+    meiden.push(weltBox(b, def));
   }
-  s.draehte = ziehNach(s.draehte ?? [], lagen, mitbewegt, dx, dy);
+  s.draehte = ziehNach(s.draehte ?? [], lagen, mitbewegt, dx, dy, meiden);
 }
 
 export function drehe() {

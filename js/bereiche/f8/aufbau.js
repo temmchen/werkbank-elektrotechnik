@@ -2,6 +2,8 @@
 // Strompfad: senkrecht bei x von einer Schiene (y0) nach unten; jede Stufe belegt 80 (Draht 20, Teil 40, Draht 20).
 // Stufe: Teil { typ, name, p } oder Parallelgruppe { par: [zweig, …], dx } mit zweig = Teil oder [Teil, …] (Reihe).
 
+export const LEITER = [-40, 0, 40];               // Lage von L1, L2, L3 zur Achse des Hauptstromkreises
+
 export function plan(titel) {
   const s = { format: 'wbe', version: 1, titel, bauteile: [], draehte: [] };
   let nb = 0, nd = 0;
@@ -37,17 +39,17 @@ export function plan(titel) {
       api.teil('UQ', 'G1', xq, ym, { U, Ri: 0 }).draht([xq, ym - 40], [xq, y0], [xo, y0]).draht([xq, ym + 40], [xq, yb], [xe, yb]);
       return api;
     },
-    // Hauptstromkreis senkrecht bei x: Netz (Mitte y), darunter dreipolige Teile im Abstand 80 und der Motor.
-    // teile: [{ typ, name, p }]; Rückgabe: y-Mitten der Teile
+    // Hauptstromkreis senkrecht bei x (Leiter L1, L2, L3 bei x − 40, x, x + 40): Netz (Mitte y), darunter dreipolige
+    // Teile im Abstand 80 (40 Draht zwischen den Anschlüssen) und der Motor. teile: [{ typ, name, p }]; Rückgabe: y-Mitten
     haupt(x, y, teile, motor) {
       api.teil('f8.Netz', 'X1', x, y);
       const lage = []; let oben = y + 40;                                  // Unterkante des Vorgängers
       for (const t of teile) {
-        const yc = oben + (lage.length ? 60 : 40);
-        for (const dx of [-20, 0, 20]) api.draht([x + dx, oben], [x + dx, yc - 20]);
+        const yc = oben + 60;
+        for (const dx of LEITER) api.draht([x + dx, oben], [x + dx, yc - 20]);
         api.teil(t.typ, t.name, x, yc, t.p); lage.push(yc); oben = yc + 20;
       }
-      if (motor) { const ym = oben + 80; for (const dx of [-20, 0, 20]) api.draht([x + dx, oben], [x + dx, ym - 40]); api.teil(motor.typ, motor.name, x, ym, motor.p); lage.push(ym); }
+      if (motor) { const ym = oben + 80; for (const dx of LEITER) api.draht([x + dx, oben], [x + dx, ym - 40]); api.teil(motor.typ, motor.name, x, ym, motor.p); lage.push(ym); }
       return lage;
     },
   };

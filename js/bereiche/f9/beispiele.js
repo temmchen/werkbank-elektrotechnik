@@ -13,7 +13,7 @@ const ende = (ab) => Math.max(0.1, ...ab.map((a) => a.t)) + 0.1;
 export function beispiele(kat) {
   const B = (o) => {
     const ablauf = o.ablauf ?? [];
-    return { id: o.id, titel: o.titel, text: o.text, frage: o.frage, schaltung: aufbau(o.titel.de, kat, o.teile, o.netze), ablauf, dauer: o.dauer ?? ende(ablauf), soll: o.soll };
+    return { id: o.id, titel: o.titel, text: o.text, frage: o.frage, schaltung: aufbau(o.titel.de, kat, o.teile, o.netze, o.wege), ablauf, dauer: o.dauer ?? ende(ablauf), soll: o.soll };
   };
   const zweiEingaenge = (id, typ, de, fr, ablauf, y, textDe, textFr, frageDe, frageFr) => B({
     id, titel: { de, fr }, text: { de: textDe, fr: textFr }, frage: { de: frageDe, fr: frageFr },
@@ -93,6 +93,9 @@ export function beispiele(kat) {
       frage: { de: 'Was passiert, wenn S und R gleichzeitig gedrückt sind?', fr: 'Que se passe-t-il si S et R sont appuyés en même temps ?' },
       teile: [ts('S', 0, 160), ts('R', 0, 0), tl('D1', 'NOR2', 200, 20), tl('D2', 'NOR2', 200, 140), led('P1', 400, 20), led('P2', 400, 140)],
       netze: [['R.y', 'D1.a'], ['S.y', 'D2.b'], ['D1.y', 'P1.a', 'D2.a'], ['D2.y', 'P2.a', 'D1.b']],
+      // Rückkopplung über Kreuz wie im Schulbuch: Q geht zum oberen Eingang von D2, Q̅ zum unteren Eingang von D1
+      wege: { 2: [[[240, 20], [360, 20]], [[280, 20], [280, 70], [140, 70], [140, 120], [160, 120]]],
+        3: [[[240, 140], [360, 140]], [[300, 140], [300, 90], [120, 90], [120, 40], [160, 40]]] },
       ablauf: [...takte('R', 1, 0.1), ...takte('S', 1, 0.3)],
       soll: [{ name: 'D1', groesse: 'pegel.y', wert: 1 }, { name: 'D2', groesse: 'pegel.y', wert: 0 }, { name: 'P1', groesse: 'z.an', wert: 1 }],
     }),
@@ -132,8 +135,9 @@ export function beispiele(kat) {
       id: 'zaehler-asynchron', titel: { de: 'Asynchroner 4-Bit-Zähler aus T-Flipflops', fr: 'Compteur asynchrone 4 bits à bascules T' },
       text: { de: 'Vier T-Flipflops mit T = 1 bilden einen Dualzähler: Jede Stufe wird vom Q̅ der vorigen getaktet. Der Taktgeber liefert 10 Takte je Sekunde; nach 1,1 s steht 11 = 1011 an Q3 Q2 Q1 Q0. Verfolge im Zeitablaufdiagramm, wie jede Stufe die Frequenz halbiert.', fr: 'Quatre bascules T avec T = 1 forment un compteur binaire : chaque étage est piloté par Q̅ du précédent. Le générateur fournit 10 impulsions par seconde ; après 1,1 s, on lit 11 = 1011 sur Q3 Q2 Q1 Q0. Observe dans le chronogramme comment chaque étage divise la fréquence par deux.' },
       frage: { de: 'Warum heißt der Zähler asynchron?', fr: 'Pourquoi ce compteur est-il dit asynchrone ?' },
-      teile: [tl('G1', 'Pegel', 0, -80, { w: 1 }), tl('G2', 'Takt', 0, 40, { f: 10 }), tl('K1', 'TFF', 200, 20), tl('K2', 'TFF', 400, 20), tl('K3', 'TFF', 600, 20), tl('K4', 'TFF', 800, 20),
-        led('P1', 1000, -100), led('P2', 1000, -40), led('P3', 1000, 20), led('P4', 1000, 80)],
+      // jede Leuchte direkt über ihrer Kippstufe (P1 = Q0 … P4 = Q3)
+      teile: [tl('G1', 'Pegel', 0, -140, { w: 1 }), tl('G2', 'Takt', 0, 40, { f: 10 }), tl('K1', 'TFF', 200, 20), tl('K2', 'TFF', 400, 20), tl('K3', 'TFF', 600, 20), tl('K4', 'TFF', 800, 20),
+        led('P1', 320, -60), led('P2', 520, -60), led('P3', 720, -60), led('P4', 920, -60)],
       netze: [['G1.y', 'K1.T', 'K2.T', 'K3.T', 'K4.T'], ['G2.y', 'K1.C'], ['K1.QN', 'K2.C'], ['K2.QN', 'K3.C'], ['K3.QN', 'K4.C'],
         ['K1.Q', 'P1.a'], ['K2.Q', 'P2.a'], ['K3.Q', 'P3.a'], ['K4.Q', 'P4.a']],
       dauer: 1.1, ablauf: [],

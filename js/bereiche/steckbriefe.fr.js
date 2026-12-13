@@ -27,7 +27,7 @@ export default {
  "funktionsgenerator": {
   "titel": "Générateur de fonctions",
   "was": "Source de signal pour sinus, rectangle, triangle ou PWM avec valeur de crête, fréquence et composante continue réglables.",
-  "formel": "T = 1/f; Tastgrad g = t_{ein}/T; Mittelwert bei PWM U_m = g·Û",
+  "formel": "T = 1/f; rapport cyclique g = t_{on}/T; valeur moyenne en MLI U_m = g·Û",
   "verhalten": "Rectangle alterne entre +Û et −Û, PWM entre 0 et Û. La composante continue déplace la courbe vers le haut ou le bas.",
   "einsatz": "Observer les phénomènes transitoires sur les circuits RC et RL, mesurer la réponse en fréquence.",
   "fehler": "Rectangle (±Û) confondu avec PWM (0 … Û)."
@@ -163,7 +163,7 @@ export default {
  "f2.spannungsteiler": {
   "titel": "Diviseur de tension",
   "was": "Deux résistances en série (ou un potentiomètre) prélèvent une partie de la tension de la source.",
-  "formel": "U_2 = U · R_2/(R_1 + R_2); belastet: U_2 = U · R_{2L}/(R_1 + R_{2L}) mit R_{2L} = R_2·R_L/(R_2 + R_L)",
+  "formel": "U_2 = U · R_2/(R_1 + R_2); en charge : U_2 = U · R_{2L}/(R_1 + R_{2L}) avec R_{2L} = R_2·R_L/(R_2 + R_L)",
   "verhalten": "Sans charge, la tension de sortie est fixée par le rapport des résistances. Une charge la réduit, d'autant plus que R_L est petit.",
   "einsatz": "Générateur de valeur de consigne, point de fonctionnement d'un transistor, adaptation de la plage de mesure.",
   "fehler": "Charge oubliée; le courant de dérivation doit être nettement supérieur au courant de charge."
@@ -323,7 +323,7 @@ export default {
  "f4.resonanz": {
   "titel": "Résonance série",
   "was": "État d'un montage en série RLC où X_L et X_C s'annulent.",
-  "formel": "f_0 = 1/(2·π·√(L·C)); Z = R; X_0 = √(L/C); Güte Q = X_0/R",
+  "formel": "f_0 = 1/(2·π·√(L·C)); Z = R; X_0 = √(L/C); facteur de qualité Q = X_0/R",
   "verhalten": "Le courant est maximal et en phase avec la tension. U_L et U_C sont Q fois plus grandes que U.",
   "einsatz": "Circuit d'accord dans la radio, circuit bouchon, installations de test.",
   "fehler": "Sursaut de tension aux bornes de L et C sous-estimé."
@@ -475,7 +475,7 @@ export default {
  "f7.led": {
   "titel": "Diode électroluminescente (LED)",
   "was": "Diode qui émet de la lumière en conduction; la luminosité augmente avec le courant.",
-  "formel": "R_V = (U − U_F) / I_F; typisch I_F = 20 mA, U_F je nach Farbe 1,8 V … 3,2 V",
+  "formel": "R_V = (U − U_F) / I_F; typiquement I_F = 20 mA, U_F selon la couleur 1,8 V … 3,2 V",
   "verhalten": "En dessous de U_F, elle reste éteinte, au-dessus, le courant augmente fortement.",
   "einsatz": "Affichages, éclairage, optocoupleurs.",
   "fehler": "Jamais connecter directement à une source de tension, toujours avec une résistance de série. La tension inverse est faible (environ 5 V)."
@@ -547,7 +547,7 @@ export default {
  "f7.nmos": {
   "titel": "MOSFET N-Kanal",
   "was": "Transistor à effet de champ, commuté presque sans puissance via la tension Gate-Source.",
-  "formel": "ein: U_GS > U_th; U_DS = I_D · R_DSon; P = I_D² · R_DSon",
+  "formel": "passant : U_GS > U_th; U_DS = I_D · R_DSon; P = I_D² · R_DSon",
   "verhalten": "Au-dessus de la tension de seuil, le trajet Drain-Source conduit comme une petite résistance. En dessous, il bloque.",
   "einsatz": "Commutateur côté moins (Low-Side), modulation de largeur d'impulsion, alimentations à découpage.",
   "fehler": "Gate ouvert commute aléatoirement. Utiliser une résistance de Pull-down. Choisir le type de niveau logique pour 3,3 V ou 5 V de commande."
@@ -555,7 +555,7 @@ export default {
  "f7.pmos": {
   "titel": "MOSFET P-Kanal",
   "was": "Transistor à effet de champ qui conduit lorsque la grille est plus négative que la source.",
-  "formel": "ein: U_SG > U_th",
+  "formel": "passant : U_SG > U_th",
   "verhalten": "Source au pôle positif; grille à la masse allume, grille au plus éteint.",
   "einsatz": "Interrupteur côté positif (High-Side), protection contre l'inversion de polarité.",
   "fehler": "Résistance R_DSon plus élevée qu'un type N-Kanal de même taille. Respecter la tension de grille admissible (généralement ±20 V)."
@@ -587,7 +587,7 @@ export default {
  "f7.zuendgeraet": {
   "titel": "Générateur d'impulsion d'allumage",
   "was": "Fournit une impulsion de tension à chaque période du réseau à l'angle d'allumage réglé α.",
-  "formel": "t_Zünd = α / (360° · f)",
+  "formel": "t_{amorçage} = α / (360° · f)",
   "verhalten": "L'impulsion commence à l'angle α après le passage par zéro et dure la largeur réglée.",
   "einsatz": "Commande des thyristors lors de la coupure de phase.",
   "fehler": "L'impulsion doit être entre la grille et la cathode. Si α est dans l'alternance négative, rien ne s'allume."
@@ -651,7 +651,7 @@ export default {
  "f8.ZeitAn": {
   "titel": "Relais à enclenchement retardé",
   "was": "Relais dont les contacts commutent seulement après un temps réglable T après la mise sous tension.",
-  "formel": "t_{schalt} = t_{ein} + T",
+  "formel": "t_{commutation} = t_{mise sous tension} + T",
   "verhalten": "Lors de l'excitation, le temps s'écoule ; lors de la coupure, les contacts se relâchent immédiatement.",
   "einsatz": "Commutation étoile-triangle, mise sous tension retardée, générateur de clignotement.",
   "fehler": "Si la bobine est coupée avant l'expiration de T, le temps redémarre à zéro lors de la prochaine mise sous tension."
@@ -659,7 +659,7 @@ export default {
  "f8.ZeitAb": {
   "titel": "Relais à temporisation de chute",
   "was": "Relais qui attire immédiatement et ne chute qu'après un temps T après la désexcitation.",
-  "formel": "t_{aus} = t_{Abschalten} + T",
+  "formel": "t_{retombée} = t_{coupure} + T",
   "verhalten": "Lors de l'excitation, les contacts commutent immédiatement; après la désexcitation, ils restent encore T temps commutés.",
   "einsatz": "Post-fonctionnement de ventilateurs, éclairage d'escalier, post-fonctionnement de pompes.",
   "fehler": "Une nouvelle excitation pendant le temps de post-fonctionnement redémarre le temps après la prochaine désexcitation."
@@ -667,7 +667,7 @@ export default {
  "f8.Stromstoss": {
   "titel": "Télérupteur",
   "was": "Appareil de commutation qui change d'état à chaque impulsion de tension sur la bobine et y reste.",
-  "formel": "Zustand_neu = NICHT Zustand_alt (bei jedem Impuls)",
+  "formel": "état_{nouveau} = inverse de état_{ancien} (à chaque impulsion)",
   "verhalten": "Une brève impulsion allume, la suivante éteint; entre-temps, la bobine n'a pas besoin de courant.",
   "einsatz": "Commande d'éclairage depuis plusieurs endroits avec des boutons-poussoirs en parallèle.",
   "fehler": "Une pression prolongée sur un bouton-poussoir ne provoque qu'un changement; les bobines ne sont souvent pas conçues pour un courant continu."
@@ -719,5 +719,613 @@ export default {
   "verhalten": "Le relâchement ramène le contact en position de repos.",
   "einsatz": "Bouton-poussoir de mise en marche (contact à fermeture) et d'arrêt (contact à ouverture) pour l'auto-maintien.",
   "fehler": "Un bouton-poussoir d'arrêt câblé en contact à fermeture ne coupe jamais."
+ },
+ "f8.Rastschalter": {
+  "titel": "Interrupteur, à maintien",
+  "was": "Contact actionné à la main qui reste dans la position choisie.",
+  "formel": "–",
+  "verhalten": "Chaque actionnement change la position.",
+  "einsatz": "Commandes permanentes, par exemple lumière ou sélection de mode de fonctionnement.",
+  "fehler": "Sans auto-maintien, une installation redémarre automatiquement après une coupure de tension."
+ },
+ "f8.NotHalt": {
+  "titel": "Arrêt d'urgence",
+  "was": "Contact à ouverture (NF) à maintien avec bouton à champignon. Il coupe toutes les mouvements dangereux en cas de danger.",
+  "formel": "–",
+  "verhalten": "Après appui, le contact reste ouvert jusqu'à ce qu'il soit déverrouillé manuellement.",
+  "einsatz": "Montage en série avant tous les auto-maintiens pour avoir la priorité.",
+  "fehler": "Le déverrouillage ne doit pas redémarrer l'installation. Il faut un nouvel ordre de mise en marche."
+ },
+ "f8.Endschalter": {
+  "titel": "Fin de course (interrupteur de position)",
+  "was": "Contact actionné mécaniquement qui signale une position de fin de course (lettre caractéristique B).",
+  "formel": "–",
+  "verhalten": "Commuté tant que la pièce mobile appuie sur le poussoir ou le galet.",
+  "einsatz": "Arrêt de portes, chariots et convoyeurs en position de fin de course.",
+  "fehler": "En l'absence de verrouillage dans le circuit inverse, l'entraînement peut dépasser la position de fin de course."
+ },
+ "f8.Motorschutz": {
+  "titel": "Relais thermique (relais de surcharge)",
+  "was": "Appareil de protection tripolaire dans le circuit de puissance. Il commute ses contacts auxiliaires (95-96 ouverture, 97-98 fermeture) en cas de courant moteur trop élevé.",
+  "formel": "Déclenchement si I > 1,2 · I_{einstell} pendant plus que le temps de déclenchement",
+  "verhalten": "Après déclenchement, les contacts auxiliaires restent commutés jusqu'à ce que le bouton de réarmement soit pressé.",
+  "einsatz": "Protection des moteurs contre la surcharge, par exemple arbre bloqué ou perte de phase.",
+  "fehler": "Le courant de réglage doit correspondre au courant nominal du moteur. Les contacts principaux du relais ne s'ouvrent pas eux-mêmes."
+ },
+ "f8.Sicherung": {
+  "titel": "Fusible / Disjoncteur",
+  "was": "Protège les conducteurs contre la surcharge et le court-circuit en interrompant le circuit.",
+  "formel": "Déclenchement si I > 1,45 · I_n plus longtemps que le temps de déclenchement",
+  "verhalten": "Après le déclenchement, le circuit reste ouvert jusqu'à ce que le disjoncteur soit réenclenché.",
+  "einsatz": "Avant les circuits de puissance et de commande, par exemple F1 triphasé et F3 pour la tension de commande.",
+  "fehler": "Un courant nominal trop élevé ne protège plus le conducteur."
+ },
+ "f8.Leuchte": {
+  "titel": "Meldeleuchte (P)",
+  "was": "Voyant indiquant des états comme fonctionnement, prêt ou panne.",
+  "formel": "P = U² / R, R = U_n² / P_n",
+  "verhalten": "S'allume à la tension nominale avec pleine puissance.",
+  "einsatz": "Affichage sur armoire de commande et pupitre de commande.",
+  "fehler": "Tension nominale incorrecte : voyant reste éteint ou grille."
+ },
+ "f8.Motor": {
+  "titel": "Moteur asynchrone triphasé",
+  "was": "Moteur avec trois phases (circuit équivalent par phase R et X_L). L'ordre des phases U, V, W détermine le sens de rotation.",
+  "formel": "Z = √(R² + X_L²), étoile: I = U_{LN} / Z, triangle: I_L = √3 · U_{LL} / Z",
+  "verhalten": "L1-L2-L3 sur U-V-W donne un sens de rotation horaire. L'échange de deux conducteurs donne un sens anti-horaire.",
+  "einsatz": "Entraînements de pompes, ventilateurs, convoyeurs. Six bornes pour le démarrage étoile-triangle.",
+  "fehler": "Arbre bloqué: Le courant augmente fortement et le moteur surchauffe sans relais thermique."
+ },
+ "f8.Hauptstromkreis": {
+  "titel": "Circuit de puissance",
+  "was": "Partie du circuit qui amène l'énergie du réseau au moteur via un fusible, des contacts de contacteur et un relais thermique.",
+  "formel": "I_{Motor} = U / Z",
+  "verhalten": "N'est commuté que par les contacts principaux des contacteurs.",
+  "einsatz": "Représenté à gauche dans le schéma de câblage, tracé verticalement de L1, L2, L3 vers le bas.",
+  "fehler": "Les contacts auxiliaires ou les boutons-poussoirs n'ont pas leur place dans le circuit de puissance."
+ },
+ "f8.Steuerstromkreis": {
+  "titel": "Circuit de commande",
+  "was": "Partie du circuit avec boutons-poussoirs, contacts auxiliaires et bobines, qui commande les contacteurs.",
+  "formel": "I_{Spule} = U_n / R_s",
+  "verhalten": "Les chemins de courant sont parallèles entre la ligne de raccordement supérieure et inférieure; les bobines et les voyants sont en bas.",
+  "einsatz": "Alimenté en 24 V DC ou 230 V AC via L1–N, protégé par un fusible dédié.",
+  "fehler": "Ne pas connecter la bobine directement à la barre supérieure: les contacts doivent être au-dessus de la bobine."
+ },
+ "f8.Selbsthaltung": {
+  "titel": "Auto-maintien",
+  "was": "Un contact à fermeture du contacteur est en parallèle avec le bouton-poussoir de mise en marche et maintient la bobine après relâchement.",
+  "formel": "Q1 = (S1 OU Q1) ET S0",
+  "verhalten": "Priorité à l'arrêt : bouton d'arrêt avant le montage en parallèle ; priorité à la marche : bouton d'arrêt uniquement dans la branche de maintien.",
+  "einsatz": "Toute commande de moteur avec bouton de marche et d'arrêt; ne se remet pas en marche automatiquement après une coupure de tension.",
+  "fehler": "Contact de maintien mal placé: Le contacteur ne maintient pas ou ne peut pas être éteint."
+ },
+ "f8.Verriegelung": {
+  "titel": "Verriegelung",
+  "was": "Contact à ouverture d'un contacteur dans le circuit d'un autre empêche l'excitation simultanée des deux.",
+  "formel": "Q1 seulement si NON Q2, Q2 seulement si NON Q1",
+  "verhalten": "La verrouillage de contacteur agit via les contacts auxiliaires à ouverture, la verrouillage de bouton-poussoir via les contacts à ouverture des boutons-poussoirs opposés.",
+  "einsatz": "Inversion de sens, couplage étoile-triangle, changement de pôle.",
+  "fehler": "En l'absence de verrouillage, un court-circuit se produit dans le circuit de puissance lors de la mise sous tension simultanée."
+ },
+ "f8.Wendeschaltung": {
+  "titel": "Circuit inverseur",
+  "was": "Deux contacteurs commutent le moteur au choix avec la séquence de phases L1-L2-L3 ou avec les conducteurs de phase L1 et L3 échangés.",
+  "formel": "Marche avant: L1→U, L2→V, L3→W; Marche arrière: L3→U, L2→V, L1→W",
+  "verhalten": "Le sens de rotation s'inverse car la séquence de phases est inversée.",
+  "einsatz": "Portes, engins de levage, entraînements d'avance.",
+  "fehler": "Sans double verrouillage (contacteur et bouton-poussoir), un court-circuit entre deux conducteurs de phase est possible."
+ },
+ "f8.SternDreieck": {
+  "titel": "Démarrage étoile-triangle",
+  "was": "Le moteur démarre en couplage étoile et est commuté en triangle après un certain temps.",
+  "formel": "I_{L,Stern} = 1/3 · I_{L,Dreieck}; Couple en étoile également 1/3",
+  "verhalten": "En étoile, chaque phase est soumise à 230 V au lieu de 400 V; contacteur réseau Q1, contacteur étoile Q3, contacteur triangle Q2, relais temporisé K1.",
+  "einsatz": "Moteurs de grande puissance dont le courant de démarrage surchargerait trop le réseau.",
+  "fehler": "Les contacteurs étoile et triangle ne doivent jamais être fermés simultanément (court-circuit); le moteur doit être conçu pour 400 V en triangle."
+ },
+ "f8.Taktplan": {
+  "titel": "Taktplan / Diagramme de Fresnel",
+  "was": "Évolution temporelle des états des boutons-poussoirs, bobines, voyants et moteur sous forme de traces 0/1 superposées.",
+  "formel": "–",
+  "verhalten": "Chaque changement apparaît comme une marche; les retards se voient comme un décalage entre cause et effet.",
+  "einsatz": "Planification et dépannage des commandes, documentation des séquences.",
+  "fehler": "Seuls les signaux dessinés sont visibles; un contact de maintien manquant se manifeste par une bobine qui chute avec le bouton-poussoir."
+ },
+ "f9.schalter": {
+  "titel": "Interrupteur d'entrée",
+  "was": "Interrupteur à maintien qui impose le niveau 0 ou 1.",
+  "formel": "Y = 0 (ouvert) ou Y = 1 (fermé)",
+  "verhalten": "Un clic bascule, le niveau reste jusqu'au clic suivant.",
+  "einsatz": "Imposer les variables d'entrée A, B, C d'une fonction de commutation.",
+  "fehler": "Un vrai interrupteur à rebond peut générer plusieurs fronts; ici, il ne rebondit pas."
+ },
+ "f9.taster": {
+  "titel": "Bouton-poussoir",
+  "was": "Bouton-poussoir qui ne fournit 1 que tant qu'il est enfoncé.",
+  "formel": "Y = 1 (enfoncé), sinon Y = 0",
+  "verhalten": "L'enfoncement produit un front montant, le relâchement un front descendant.",
+  "einsatz": "Tact de main, positionnement et réinitialisation de bascules.",
+  "fehler": "Le commutateur est prévu pour les signaux permanents, pas le bouton-poussoir."
+ },
+ "f9.pegel": {
+  "titel": "Niveau fixe",
+  "was": "Fournit en permanence 0 ou 1.",
+  "formel": "Y = 0 bzw. Y = 1",
+  "verhalten": "Le niveau ne change que via le paramètre.",
+  "einsatz": "Définir les entrées inutilisées, par exemple J = K = 1 ou les entrées D d'un compteur.",
+  "fehler": "Les entrées ouvertes sont ici considérées comme 0 ; en technologie TTL réelle, elles agissent comme 1 et sont sensibles aux perturbations."
+ },
+ "f9.takt": {
+  "titel": "Taktgeber",
+  "was": "Génère un signal rectangulaire avec la fréquence f.",
+  "formel": "T = 1/f, Tastgrad 50 %",
+  "verhalten": "Le signal commence à 0; les fronts montants sont à t = (k + ½)/f.",
+  "einsatz": "Signal pour compteurs, registres à décalage et diviseurs de fréquence.",
+  "fehler": "À fréquence trop élevée, le tracé n'est plus lisible à l'affichage."
+ },
+ "f9.led": {
+  "titel": "Affichage lumineux (LED)",
+  "was": "Affiche le niveau à son entrée.",
+  "formel": "allumée pour 1",
+  "verhalten": "La LED s'allume tant que l'entrée est 1.",
+  "einsatz": "Rendre visibles les sorties d'éléments, bascules et compteurs.",
+  "fehler": "Une vraie LED a besoin d'une résistance de série ; ici, elle est intégrée."
+ },
+ "f9.messpunkt": {
+  "titel": "Point de mesure",
+  "was": "Prend le niveau d'une ligne pour le diagramme temporel.",
+  "formel": "trace 0/1 en fonction de t",
+  "verhalten": "Chaque changement de niveau apparaît comme un saut dans la piste.",
+  "einsatz": "Comparer les fronts d'horloge, les sorties Q et les bits de compteur les uns avec les autres.",
+  "fehler": "Sans point de mesure, la ligne est absente du diagramme temporel."
+ },
+ "f9.und": {
+  "titel": "Porte ET",
+  "was": "Combinaison dont la sortie est 1 seulement si toutes les entrées sont 1.",
+  "formel": "Y = A ∧ B (∧ C ∧ D)",
+  "verhalten": "Une seule entrée à 0 force Y = 0.",
+  "einsatz": "Autorisations, verrouillages, commande à deux mains.",
+  "fehler": "Ne pas confondre avec OU : ET nécessite toutes les conditions."
+ },
+ "f9.oder": {
+  "titel": "Fonction OU",
+  "was": "Combinaison dont la sortie est 1 dès qu'au moins une entrée est 1.",
+  "formel": "Y = A ∨ B (∨ C ∨ D)",
+  "verhalten": "Seulement si toutes les entrées sont 0, Y = 0.",
+  "einsatz": "Plusieurs déclencheurs pour le même effet, par exemple plusieurs détecteurs.",
+  "fehler": "A = B = 1 donne 1 avec OU, pas 0 (ce serait XOR)."
+ },
+ "f9.nicht": {
+  "titel": "élément NICHT",
+  "was": "Négation: inverse le niveau.",
+  "formel": "Y = A̅",
+  "verhalten": "0 devient 1 et 1 devient 0; le cercle à la sortie indique la négation.",
+  "einsatz": "Inverser des signaux, former A̅ dans les fonctions de commutation.",
+  "fehler": "Deux négations successives redonnent l'original: A̿ = A."
+ },
+ "f9.nand": {
+  "titel": "élément NAND",
+  "was": "Montage en série avec sortie inversée.",
+  "formel": "Y = A̅∧̅B̅ (Barre au-dessus de A ∧ B)",
+  "verhalten": "Y est seulement 0 lorsque toutes les entrées sont 1.",
+  "einsatz": "Brique de base : Toute fonction de commutation peut être construite uniquement avec des élément NAND.",
+  "fehler": "A̅∧̅B̅ n'est pas la même chose que A̅ ∧ B̅ (De Morgan : A̅∧̅B̅ = A̅ ∨ B̅)."
+ },
+ "f9.nor": {
+  "titel": "élément NOR",
+  "was": "élément ODER avec sortie inversée.",
+  "formel": "Y = A̅∨̅B̅ (barre au-dessus de A ∨ B)",
+  "verhalten": "Y est seulement 1 lorsque toutes les entrées sont 0.",
+  "einsatz": "Également universel ; deux NOR rétroaction donnent un RS-Flipflop.",
+  "fehler": "De Morgan: A̅∨̅B̅ = A̅ ∧ B̅, pas A̅ ∨ B̅."
+ },
+ "f9.xor": {
+  "titel": "Élément XOR (exclusif-OU, Antivalence)",
+  "was": "Sortie 1 si les entrées sont différentes.",
+  "formel": "Y = A ⊕ B = (A ∧ B̅) ∨ (A̅ ∧ B)",
+  "verhalten": "Chaque changement d'une entrée inverse la sortie.",
+  "einsatz": "Commutation et croisement, additionneur, vérification de parité.",
+  "fehler": "Si A = B = 1, Y = 0, contrairement au OU."
+ },
+ "f9.xnor": {
+  "titel": "Élément XNOR (équivalence)",
+  "was": "Sortie 1 si les entrées sont égales.",
+  "formel": "Y = A̅⊕̅B̅ = (A ∧ B) ∨ (A̅ ∧ B̅)",
+  "verhalten": "Négation de XOR: entrées égales donnent 1.",
+  "einsatz": "Comparaison de deux bits pour égalité.",
+  "fehler": "Cercle à la sortie à vérifier: sans lui, c'est un XOR."
+ },
+ "f9.rs": {
+  "titel": "RS-Flipflop",
+  "was": "Élément de mémoire pour un bit avec entrée de positionnement et de réinitialisation.",
+  "formel": "Q_{nouveau} = S ∨ (R̅ ∧ Q); avec priorité à R : Q_{nouveau} = R̅ ∧ (S ∨ Q)",
+  "verhalten": "S = 1 positionne Q = 1, R = 1 réinitialise Q = 0. Si S = R = 0, l'état reste mémorisé. Si S = R = 1, R a la priorité (comme dans le circuit NOR, Q et Q̅ sont alors tous deux 0).",
+  "einsatz": "Auto-maintien, mémoire de perturbation, anti-rebond de boutons-poussoirs.",
+  "fehler": "S = R = 1 est l'état interdit ou prioritairement régulé; Q et Q̅ ne sont alors plus opposés."
+ },
+ "f9.rslatch": {
+  "titel": "RS-Latch, synchronisé par l'horloge",
+  "was": "Bascule RS qui ne prend en compte S et R que lorsque C = 1.",
+  "formel": "lorsque C = 1: comme un bascule RS; lorsque C = 0: Q reste",
+  "verhalten": "Tant que C = 1, S et R agissent immédiatement; avec C = 0, la mémoire est verrouillée.",
+  "einsatz": "Transfert de données à un moment choisi.",
+  "fehler": "La commande de niveau n'est pas une commande de front: les changements pendant C = 1 passent."
+ },
+ "f9.dlatch": {
+  "titel": "D-Latch",
+  "was": "Mémoire qui suit l'entrée D lorsque C = 1.",
+  "formel": "lorsque C = 1: Q = D; lorsque C = 0: Q reste",
+  "verhalten": "Lorsque C = 1, le latch est transparent. Avec C = 0, il maintient la dernière valeur.",
+  "einsatz": "Mémoire tampon pour les données (registre de capture).",
+  "fehler": "Celui qui ne veut stocker qu'un instant précis a besoin d'une bascule D commandée par front."
+ },
+ "f9.dff": {
+  "titel": "D-Flipflop",
+  "was": "Mémoire commandée par front, qui prend D au front montant de l'horloge.",
+  "formel": "Q_{n+1} = D_n (au front montant de C)",
+  "verhalten": "Entre les fronts, D ne change pas la sortie. Avec D = Q̅, il divise la fréquence de l'horloge par 2.",
+  "einsatz": "Registres, diviseurs de fréquence, synchronisation de signaux.",
+  "fehler": "Le triangle à l'entrée d'horloge indique une commande par front ; sans triangle, c'est un verrou."
+ },
+ "f9.jkff": {
+  "titel": "JK-Flipflop",
+  "was": "Bascule commandée par front avec les entrées J (positionnement) et K (réinitialisation) ainsi que asynchrones S et R.",
+  "formel": "Q_{n+1} = (J ∧ Q̅_n) ∨ (K̅ ∧ Q_n)",
+  "verhalten": "J = K = 0 mémorise, J = 1 positionne, K = 1 réinitialise, J = K = 1 bascule à chaque front. S et R agissent immédiatement et sans horloge.",
+  "einsatz": "Compteur, diviseur de fréquence, automates.",
+  "fehler": "Entrées asynchrones S et R doivent être à 0 en fonctionnement, sinon l'horloge est inefficace."
+ },
+ "f9.tff": {
+  "titel": "T-Flipflop",
+  "was": "Bascule qui bascule à T = 1 avec chaque front montant.",
+  "formel": "Q_{n+1} = T ⊕ Q_n",
+  "verhalten": "À T = 0, Q reste stable. À T = 1, Q change avec chaque front.",
+  "einsatz": "Étape de base des compteurs binaires et diviseurs de fréquence (f_Q = f_C/2).",
+  "fehler": "T = 0 (entrée ouverte) laisse la bascule inchangée."
+ },
+ "f9.zaehlerV": {
+  "titel": "Compteur avant 4 bits",
+  "was": "Compteur binaire synchrone 0 … 15.",
+  "formel": "n_{neu} = (n + 1) mod 16",
+  "verhalten": "Chaque front montant sur C incrémente le compteur de 1, après 15 suit 0; R = 1 remet immédiatement à 0.",
+  "einsatz": "Compter des événements, diviseur de fréquence, commandes séquentielles.",
+  "fehler": "Q0 est le bit de poids faible (valeur 1), Q3 le bit de poids fort (8)."
+ },
+ "f9.zaehlerR": {
+  "titel": "Compteur rétrograde 4 bits",
+  "was": "Compteur binaire synchrone qui compte à rebours.",
+  "formel": "n_{neu} = (n − 1) mod 16",
+  "verhalten": "Chaque front montant diminue la valeur de 1, après 0 suit 15.",
+  "einsatz": "Compte à rebours, affichage des quantités restantes.",
+  "fehler": "Sans chargement, le compte à rebours commence à 0 et saute directement à 15."
+ },
+ "f9.zaehlerVR": {
+  "titel": "Compteur avant/arrière avec chargement",
+  "was": "Compteur synchrone 4 bits avec entrée de direction V/R̅, chargement parallèle LD et réinitialisation R.",
+  "formel": "V/R̅ = 1: n + 1; V/R̅ = 0: n − 1; LD = 1: n = D3 D2 D1 D0",
+  "verhalten": "R a la priorité sur LD, LD sur le comptage; R et LD agissent en commande de niveau.",
+  "einsatz": "Compteur de position, compte à rebours avec valeur de départ, occupation de parking.",
+  "fehler": "Tant que LD = 1, le compteur ne compte pas."
+ },
+ "f9.dekade": {
+  "titel": "Compteur décimal (BCD)",
+  "was": "Compteur synchrone 0 … 9 avec validation EN et report CO.",
+  "formel": "n_{neu} = (n + 1) mod 10; CO = EN ∧ (n = 9)",
+  "verhalten": "Si EN = 1, chaque front montant incrémente le compteur; CO signale l'état 9 et libère le chiffre suivant.",
+  "einsatz": "Compteurs décimaux et horloges avec affichage 7 segments.",
+  "fehler": "EN laissé ouvert signifie ici 0: le compteur est bloqué."
+ },
+ "f9.schiebe": {
+  "titel": "Registre à décalage 4 bits",
+  "was": "Chaîne de quatre bascules D, dont le contenu avance d'une position à chaque front.",
+  "formel": "Q0 ← DS, Q1 ← Q0, Q2 ← Q1, Q3 ← Q2",
+  "verhalten": "Les bits insérés en série sont disponibles en parallèle sur Q0 … Q3 après quatre cycles d'horloge.",
+  "einsatz": "Lumière clignotante, conversion série-parallèle, retard en cycles.",
+  "fehler": "Pour un éclairage clignotant sans fin, Q3 doit être réinjecté dans DS et une 1 doit être insérée une fois."
+ },
+ "f9.bcd7": {
+  "titel": "Décodeur BCD vers 7 segments avec affichage",
+  "was": "Convertit un chiffre BCD (entrées 1, 2, 4, 8) en segments a … g et l'affiche.",
+  "formel": "n = 1·A + 2·B + 4·C + 8·D",
+  "verhalten": "Les chiffres 0 … 9 sont affichés. Les pseudo-tétrades 10 … 15 restent éteints.",
+  "einsatz": "Affichages de compteurs et de valeurs mesurées.",
+  "fehler": "Les entrées inversées donnent des chiffres incorrects : 1 est la plus petite valeur."
+ },
+ "f9.hex": {
+  "titel": "Hex-Anzeige",
+  "was": "Affiche un nombre binaire 4 bits comme un chiffre hexadécimal 0 … F.",
+  "formel": "n = 1·A + 2·B + 4·C + 8·D",
+  "verhalten": "Les valeurs 10 … 15 apparaissent comme A, b, C, d, E, F.",
+  "einsatz": "Afficher de manière lisible les compteurs binaires et les registres.",
+  "fehler": "Ne pas confondre avec l'affichage BCD qui ne montre rien au-delà de 9."
+ },
+ "f9.dec24": {
+  "titel": "2-zu-4-Decoder",
+  "was": "Active exactement l'un des quatre sorties à 1, en fonction du nombre binaire à l'entrée.",
+  "formel": "Y_k = 1 pour k = A0 + 2·A1",
+  "verhalten": "Toujours exactement une sortie est 1, les autres sont 0.",
+  "einsatz": "Sélection d'adresse, commande d'affichages et de vannes.",
+  "fehler": "Avec n entrées, il y a 2^n sorties, pas 2·n."
+ },
+ "f9.mux41": {
+  "titel": "Multiplexeur 4 vers 1",
+  "was": "Sélecteur de données : commute un des quatre entrées de données vers la sortie.",
+  "formel": "Y = D_k avec k = S0 + 2·S1",
+  "verhalten": "Les entrées de commande S0 et S1 sélectionnent le canal.",
+  "einsatz": "Sélection de signaux, formation de fonctions de commutation arbitraires avec des données comme constantes.",
+  "fehler": "Ne pas confondre les entrées de commande et de données."
+ },
+ "f9.ha": {
+  "titel": "Demi-additionneur",
+  "was": "Additionne deux bits en somme et retenue.",
+  "formel": "Σ = A ⊕ B; CO = A ∧ B",
+  "verhalten": "1 + 1 donne Σ = 0 avec retenue CO = 1 (dual 10).",
+  "einsatz": "Étape la plus petite d'une unité arithmétique, composant pour l'additionneur complet.",
+  "fehler": "Une retenue de la position précédente n'est pas prise en compte."
+ },
+ "f9.va": {
+  "titel": "Additionneur complet",
+  "was": "Additionne deux bits et le report de la position précédente.",
+  "formel": "Σ = A ⊕ B ⊕ CI; CO = (A ∧ B) ∨ (CI ∧ (A ⊕ B))",
+  "verhalten": "1 + 1 + 1 donne Σ = 1 et CO = 1 (dual 11).",
+  "einsatz": "Additionneurs multi-bits (Ripple-Carry), unités arithmétiques.",
+  "fehler": "Conduire le report CO à CI de la position suivante, pas à la même position."
+ },
+ "f9.vergleicher": {
+  "titel": "Comparateur 1-bit",
+  "was": "Compare deux bits et signale plus grand, égal ou plus petit.",
+  "formel": "A>B = A ∧ B̅; A=B = A̅⊕̅B̅; A<B = A̅ ∧ B",
+  "verhalten": "Un seul des trois sorties est 1.",
+  "einsatz": "Détecteur de seuil, étape de comparateur multi-bit.",
+  "fehler": "A = B est formé avec XNOR, pas avec ET."
+ },
+ "f9.wahrheitstabelle": {
+  "titel": "Table de vérité",
+  "was": "Tableau de toutes les combinaisons d'entrée avec la sortie correspondante.",
+  "formel": "Nombre de lignes = 2^n pour n entrées",
+  "verhalten": "Les lignes sont ordonnées comme des nombres binaires (000, 001, 010 …).",
+  "einsatz": "Définir la fonction de commutation et vérifier les circuits.",
+  "fehler": "Les lignes manquantes rendent la fonction incomplète."
+ },
+ "f9.zeitablauf": {
+  "titel": "Diagramme de séquence temporelle",
+  "was": "Représentation des niveaux de plusieurs signaux en fonction du temps, tracés les uns au-dessus des autres.",
+  "formel": "traces 0/1 en fonction de t",
+  "verhalten": "Les fronts et les changements d'état peuvent être comparés verticalement.",
+  "einsatz": "Étudier les bascules, les compteurs et les diviseurs de fréquence.",
+  "fehler": "Pour les éléments commandés par front, la position du front montant est décisive, pas la durée du niveau."
+ },
+ "f9.flanke": {
+  "titel": "Contrôle par front",
+  "was": "Un élément de mémoire ne réagit qu'au moment du changement de niveau à l'entrée d'horloge.",
+  "formel": "front montant: 0 → 1; front descendant: 1 → 0",
+  "verhalten": "Entre deux fronts, les changements aux entrées de données n'ont aucun effet. Sur le schéma, un triangle est présent à l'entrée d'horloge.",
+  "einsatz": "Bascules D, JK et T, compteurs, registres à décalage.",
+  "fehler": "Ne pas confondre les bascules à niveau avec les bascules à front."
+ },
+ "f9.asynchron": {
+  "titel": "Asynchrone et synchrone",
+  "was": "Asynchrone: chaque étape est cadencée par la précédente; synchrone: toutes les étapes au même cadencement.",
+  "formel": "asynchrone: C_{k+1} = Q̅_k; synchrone: C_k = C pour tous k",
+  "verhalten": "Avec un compteur asynchrone, les changements se produisent successivement (valeurs intermédiaires), le compteur synchrone commute tous les bits simultanément.",
+  "einsatz": "Asynchrone: diviseurs simples; synchrone: compteurs rapides sans impulsions parasites.",
+  "fehler": "Les valeurs intermédiaires des compteurs asynchrones peuvent brièvement commander de manière incorrecte les décodeurs suivants."
+ },
+ "f9.dualzahl": {
+  "titel": "Nombres binaires et BCD",
+  "was": "Nombre binaire: poids 1, 2, 4, 8 …; BCD: chaque chiffre décimal comme groupe 4 bits distinct.",
+  "formel": "n = Q0·2^0 + Q1·2^1 + Q2·2^2 + Q3·2^3",
+  "verhalten": "Avec 4 bits, 16 valeurs (0 … 15) sont représentables; BCD utilise seulement 0 … 9, les 6 restantes sont des pseudotétrades.",
+  "einsatz": "Compteurs, affichages, unités arithmétiques.",
+  "fehler": "23 en BCD est 0010 0011, pas le nombre binaire 10111."
+ },
+ "f10.sprung": {
+  "titel": "Saut (fonction de saut)",
+  "was": "Signal de test qui, à l'instant t_0, passe brusquement de 0 à la hauteur h. La réponse d'un élément à ce saut s'appelle réponse indicielle et caractérise l'élément.",
+  "formel": "u(t) = 0 pour t < t_0; u(t) = h pour t ≥ t_0",
+  "verhalten": "Ligne horizontale avec un échelon vertical à t_0.",
+  "einsatz": "Mise sous tension, ouverture d'une vanne, réglage soudain de la consigne sur le thermostat.",
+  "fehler": "Les réponses indicielle doivent toujours se référer à la hauteur du saut: Si h = 2, la sortie est aussi deux fois plus grande."
+ },
+ "f10.rampe": {
+  "titel": "Rampe (Anstiegsfunktion)",
+  "was": "Signal de test qui croît uniformément avec la pente m à partir de t_0.",
+  "formel": "u(t) = m · (t − t_0) pour t ≥ t_0",
+  "verhalten": "Droite qui croît à partir de la ligne de zéro à t_0.",
+  "einsatz": "Démarrage en douceur d'un moteur (démarrage progressif), programme de chauffage d'un four, rampe de consigne pour ascenseurs.",
+  "fehler": "La rampe croît sans limite; en pratique, elle s'arrête à une limite."
+ },
+ "f10.sinus": {
+  "titel": "Signal sinusoïdal",
+  "was": "Signal de test avec amplitude, fréquence et composante continue. On l'utilise pour étudier le comportement fréquentiel d'un élément.",
+  "formel": "u(t) = U_0 + Û · sin(2·π·f·t)",
+  "verhalten": "Oscillation uniforme autour de la composante continue.",
+  "einsatz": "Tension du réseau, vibrations d'une machine, perturbations périodiques comme jour et nuit pour la température ambiante.",
+  "fehler": "Après la mise sous tension, attendre la fin du régime transitoire avant de lire l'amplitude et la phase."
+ },
+ "f10.rechteck": {
+  "titel": "Signal rectangulaire",
+  "was": "Signal de test qui alterne périodiquement entre une valeur haute et une valeur basse. Chaque front agit sur l'élément comme un saut.",
+  "formel": "Durée de période T_P = 1/f; Durée d'enclenchement = Rapport cyclique · T_P",
+  "verhalten": "Changement en escalier entre deux valeurs.",
+  "einsatz": "Signal d'horloge, fonctionnement marche-arrêt d'un compresseur, clignotant.",
+  "fehler": "Si la période est plus courte que 5 constantes de temps, l'élément n'atteint pas la valeur finale."
+ },
+ "f10.konstante": {
+  "titel": "Constante",
+  "was": "Fournit une valeur fixe qui ne change pas. Elle permet de définir des points de fonctionnement, des valeurs de précommande ou des composantes continues.",
+  "formel": "u(t) = c",
+  "verhalten": "Ligne horizontale à la hauteur c.",
+  "einsatz": "Charge de base, valeur de consigne fixe d'un régulateur de pression, température extérieure comme composante continue.",
+  "fehler": "Une constante n'est pas un saut : elle est déjà présente au début et n'excite pas de régime transitoire."
+ },
+ "f10.sollwert": {
+  "titel": "Consigne w",
+  "was": "La valeur souhaitée de la grandeur réglée que l'on règle sur le régulateur. Elle peut être modifiée pendant le fonctionnement avec le curseur.",
+  "formel": "w = Sollwert; Regeldifferenz e = w − x",
+  "verhalten": "Constant, jusqu'à ce qu'il soit ajusté; chaque ajustement agit comme un saut.",
+  "einsatz": "Température au thermostat, vitesse au régulateur de vitesse, pression au réducteur de pression.",
+  "fehler": "La consigne n'est pas la grandeur de commande: la valeur pour l'actionneur est calculée par le régulateur."
+ },
+ "f10.stoerung": {
+  "titel": "Perturbation z",
+  "was": "Influence extérieure qui modifie de manière non souhaitée la grandeur réglée. Ici, sous forme de saut à un instant choisi.",
+  "formel": "z(t) = 0 pour t < t_0; z(t) = h pour t ≥ t_0",
+  "verhalten": "Paliers à l'instant t_0, puis constant.",
+  "einsatz": "Fenêtre ouverte dans le chauffage, pente au régulateur de vitesse, charge sur l'arbre moteur, prélèvement dans un réservoir.",
+  "fehler": "Le signe compte : un prélèvement ou une charge est une perturbation négative à l'entrée de la chaîne."
+ },
+ "f10.summe": {
+  "titel": "Point de sommation (Comparateur)",
+  "was": "Additionne ou soustrait des signaux selon les signes ajustés. Dans une boucle de régulation, elle forme l'écart de réglage à partir de la consigne et de la grandeur réglée.",
+  "formel": "y = ± u_1 ± u_2 (± u_3); im Regelkreis e = w − x",
+  "verhalten": "Réagit instantanément à ses entrées sans retard.",
+  "einsatz": "Comparaison de la valeur de consigne et de la valeur réelle dans chaque régulateur, superposition d'une perturbation à l'entrée de la chaîne.",
+  "fehler": "Si la rétroaction est connectée avec + au lieu de −, une contre-réaction se produit et le circuit devient instable."
+ },
+ "f10.p": {
+  "titel": "Élément proportionnel (élément P)",
+  "was": "Amplifie ou atténue le signal d'entrée sans retard selon le facteur K_P. Il n'a pas de mémoire.",
+  "formel": "G(s) = K_P; réponse indicielle y(t) = K_P · h",
+  "verhalten": "Échelon au même moment que l'entrée, hauteur K_P · h.",
+  "einsatz": "Lever, transmission, diviseur de tension, amplificateur, rapport de transformation dans le vélo.",
+  "fehler": "Un élément proportionnel pur n'existe pas : tout appareil réel a un petit retard."
+ },
+ "f10.i": {
+  "titel": "Élément I (integrierglied)",
+  "was": "Somme le signal d'entrée sur le temps; tant que l'entrée n'est pas nulle, la sortie change. La valeur caractéristique est K_I ou le temps d'intégration T_I = 1/K_I.",
+  "formel": "G(s) = K_I/s = 1/(T_I·s); réponse indicielle y(t) = K_I · h · t",
+  "verhalten": "Droite avec la pente K_I · h, qui continue de monter sans fin.",
+  "einsatz": "Réservoir d'eau avec arrivée d'eau (niveau de remplissage), condensateur avec courant de charge, distance à vitesse constante, entraînement à broche.",
+  "fehler": "Un élément I ne se repose que lorsque l'entrée est nulle; une section I sans régulateur déborde ou se vide."
+ },
+ "f10.d": {
+  "titel": "Élément D (Élément différentiateur)",
+  "was": "Réagit uniquement à la vitesse de variation de l'entrée, pas à sa valeur. Réalisé toujours avec un petit retard T_1 (élément DT1).",
+  "formel": "G(s) = K_D·s (idéal), G(s) = K_D·s/(1 + T_1·s) (réel); réponse indicielle y(t) = K_D/T_1 · h · e^(−t/T_1)",
+  "verhalten": "Pic au moment du saut, qui décroît vers zéro avec T_1; idéal un impulsions infiniment haute.",
+  "einsatz": "Tachogénérateur sur l'entraînement de position, courant à travers un condensateur (i = C·du/dt), anticipation dans le régulateur PD et PID.",
+  "fehler": "Un élément D seul ne peut pas réguler, car en cas d'écart constant, sa sortie est nulle; de plus, il amplifie le bruit de mesure."
+ },
+ "f10.pt1": {
+  "titel": "Élément PT1 (élément de retard de 1er ordre)",
+  "was": "Élément P avec un stockage d'énergie: La sortie suit l'entrée avec un retard défini par la constante de temps T. Valeur finale K · h.",
+  "formel": "G(s) = K/(1 + T·s); Réponse indicielle y(t) = K · h · (1 − e^(−t/T))",
+  "verhalten": "Augmente immédiatement avec la plus grande pente et s'approche de la valeur finale; après T 63 %, après 5 T environ 99 %.",
+  "einsatz": "Élément RC, Chauffage d'une pièce ou d'un fer à repasser, Démarrage d'un ventilateur, Capteur de température.",
+  "fehler": "La tangente au point initial coupe la valeur finale à T, pas à mi-hauteur."
+ },
+ "f10.pt2": {
+  "titel": "Élément PT2 (Élément de retard de 2ème ordre)",
+  "was": "Élément P avec deux accumulateurs d'énergie, défini par T = 1/ω_0 et l'amortissement D ou avec deux constantes de temps T_1, T_2. Pour D < 1, il oscille. Pour D ≥ 1, il évolue de manière apériodique.",
+  "formel": "G(s) = K/(1 + 2·D·T·s + T²·s²) ou K/((1 + T_1·s)·(1 + T_2·s)); Amplitude de dépassement ü = e^(−π·D/√(1 − D²))",
+  "verhalten": "Commence horizontalement (point d'inflexion). Pour D < 1, il oscille au-dessus de la valeur finale et se stabilise. Pour D ≥ 1, il évolue sans dépassement.",
+  "einsatz": "Moteur à courant continu (constante de temps électrique et mécanique), système masse-ressort, amortisseur, circuit oscillant RLC.",
+  "fehler": "Un faible amortissement ne signifie pas rapide : pour D = 0,1, l'amortissement est long ; un amortissement optimal est D ≈ 0,7."
+ },
+ "f10.ptt": {
+  "titel": "Élément à temps mort (PTt)",
+  "was": "Transmet le signal d'entrée inchangé, mais avec un retard égal au temps mort T_t. Pendant ce temps, on ne voit rien de la variation à la sortie.",
+  "formel": "G(s) = K · e^(−T_t·s); réponse indicielle y(t) = 0 pour t < T_t, y(t) = K · h pour t ≥ T_t",
+  "verhalten": "L'évolution de l'entrée apparaît décalée de T_t vers la droite.",
+  "einsatz": "Bande transporteuse, longue tuyauterie du chauffe-eau instantané à la douche, balance à produit en vrac, temps de propagation d'un signal radio.",
+  "fehler": "Le temps mort rend les boucles de régulation rapidement instables ; un K_P trop grand entraîne des oscillations permanentes."
+ },
+ "f10.it1": {
+  "titel": "Élément IT1 (Élément intégrateur avec retard)",
+  "was": "Élément I avec retard T en amont. La sortie augmente d'abord doucement puis uniformément.",
+  "formel": "G(s) = K_I/(s · (1 + T·s)); Réponse indicielle y(t) = K_I · h · (t − T · (1 − e^(−t/T)))",
+  "verhalten": "Commence horizontalement et passe à une droite de pente K_I · h, coupant l'axe des temps en t = T.",
+  "einsatz": "Position d'un entraînement moteur (vitesse de rotation retardée, distance intégrée), niveau de remplissage avec vanne d'alimentation à inertie, mécanisme de levage de grue.",
+  "fehler": "Comme pour l'élément I, la sortie ne s'arrête que lorsque l'entrée est nulle."
+ },
+ "f10.p_regler": {
+  "titel": "Régulateur P",
+  "was": "Grandeur de commande proportionnelle à l'écart de réglage: y = K_P · e. Simple et rapide, mais laisse une erreur de réglage permanente pour les systèmes de type P.",
+  "formel": "G_R(s) = K_P; réponse indicielle y(t) = K_P · e",
+  "verhalten": "Paliers de hauteur K_P · e, sinon rien; avec limitation au maximum y_max.",
+  "einsatz": "Vanne à flotteur dans le réservoir de chasse d'eau, régulation simple de niveau et de position, régulateur à force centrifuge.",
+  "fehler": "Un grand K_P réduit l'écart, mais rend le système instable ou agité."
+ },
+ "f10.pi": {
+  "titel": "Régulateur PI",
+  "was": "Combinaison d'une partie P et d'une partie I: la partie P réagit immédiatement, la partie I continue jusqu'à ce que e = 0. Paramètres K_P et temps de réglage T_n.",
+  "formel": "G_R(s) = K_P · (1 + 1/(T_n·s)); réponse indicielle y(t) = K_P · e · (1 + t/T_n)",
+  "verhalten": "Paliers K_P · e, puis droite; après T_n, la grandeur de commande a doublé.",
+  "einsatz": "Régulation de température ambiante, de vitesse de rotation et de pression – le régulateur le plus courant dans l'industrie.",
+  "fehler": "Sans limitation de la partie I (Anti-Windup), l'intégrateur sature en cas de limitation de la grandeur de commande et la boucle oscille fortement."
+ },
+ "f10.pd": {
+  "titel": "Régulateur PD",
+  "was": "Régulateur P avec anticipation: La partie D réagit à la vitesse de variation de e et freine les dépassements. Réalisé avec un petit retard T_1.",
+  "formel": "G_R(s) = K_P · (1 + T_v·s/(1 + T_1·s)); Réponse indicielle y(t) = K_P · e · (1 + T_v/T_1 · e^(−t/T_1))",
+  "verhalten": "Pic lors de la réponse indicielle, puis retour à K_P · e; pour une rampe, la courbe est avancée de T_v.",
+  "einsatz": "Régulation de position d'entraînements et de robots, régulation de cap, stabilisation de systèmes oscillants.",
+  "fehler": "La partie D amplifie le bruit de mesure, et elle n'élimine pas un écart de réglage permanent."
+ },
+ "f10.pid": {
+  "titel": "Régulateur PID",
+  "was": "Combine les parties P, I et D : rapide, sans écart permanent et bien amorti. Paramètres K_P, temps de réglage T_n et temps de préaction T_v.",
+  "formel": "G_R(s) = K_P · (1 + 1/(T_n·s) + T_v·s/(1 + T_1·s)); réponse indicielle y(t) = K_P · e · (1 + t/T_n + T_v/T_1 · e^(−t/T_1))",
+  "verhalten": "Pic (D), palier (P) et augmentation ultérieure (I).",
+  "einsatz": "Régulation de température des fours et extrudeuses, régulateurs de processus en chimie, drones, régulateurs compacts dans l'armoire de commande.",
+  "fehler": "Trois paramètres à régler : trop de D fait vibrer l'actionneur, T_n trop petit entraîne des oscillations."
+ },
+ "f10.zweipunkt": {
+  "titel": "Régulateur à deux positions avec hystérésis",
+  "was": "Régulateur commutateur qui ne connaît que deux valeurs de commande: marche ou arrêt. La différence de commutation (hystérésis) empêche une commutation permanente.",
+  "formel": "y = y_ein pour e > H/2; y = y_aus pour e < −H/2; entre les deux, l'état précédent reste",
+  "verhalten": "Grandeur de commande rectangulaire; la grandeur réglée oscille en permanence dans une bande autour de la consigne.",
+  "einsatz": "Thermostat bimétallique dans le fer à repasser, réfrigérateur, thermostat de chauffage, pompe avec interrupteur à flotteur.",
+  "fehler": "Sans hystérésis, le régulateur commute très souvent et use les relais et les compresseurs."
+ },
+ "f10.begrenzer": {
+  "titel": "Limiteur (saturation)",
+  "was": "Laisse le signal inchangé entre la limite inférieure et supérieure et le maintient fixe en dehors de ces limites. Il simule la puissance finie d'un actionneur.",
+  "formel": "y = y_min pour u < y_min; y = u entre les deux; y = y_max pour u > y_max",
+  "verhalten": "Courbe tronquée en haut et en bas.",
+  "einsatz": "Vanne entièrement ouverte ou entièrement fermée, bloc d'alimentation à la limitation de courant, pédale d'accélérateur à fond.",
+  "fehler": "Dans la boucle de régulation, la limitation ralentit le système; une composante I nécessite alors un anti-Windup."
+ },
+ "f10.anzeige": {
+  "titel": "Affichage et enregistreur",
+  "was": "Affiche la valeur actuelle d'un signal et l'enregistre sur l'oscilloscope. Le signal est transmis sans modification.",
+  "formel": "Anzeige = Eingangswert",
+  "verhalten": "Suivit l'entrée sans retard.",
+  "einsatz": "Affichage de la valeur réelle sur le régulateur, enregistreur de température, enregistreur de données.",
+  "fehler": "L'affichage ne mesure que : il n'intervient pas dans le circuit."
+ },
+ "f10.regelkreis": {
+  "titel": "Boucle de régulation",
+  "was": "Boucle fermée: La grandeur réglée x est mesurée, comparée à la consigne w, et le régulateur forme à partir de l'écart de réglage e = w − x la grandeur de commande y pour la chaîne de transmission. La perturbation z agit de l'extérieur sur la chaîne de transmission.",
+  "formel": "e = w − x; boucle fermée X/W = G_0/(1 + G_0) avec G_0 = G_R · G_S",
+  "verhalten": "Après une modification de w ou z, x revient à la valeur de consigne – rapidement, de manière amortie ou oscillante selon le réglage.",
+  "einsatz": "Chauffage avec thermostat, régulateur de vitesse, niveau d'eau dans le réservoir de chasse d'eau, température corporelle de l'homme.",
+  "fehler": "Dans une commande (boucle ouverte), le retour est absent, les perturbations ne sont alors pas compensées."
+ },
+ "f10.fuehrung_stoerung": {
+  "titel": "Comportement de guidage et de perturbation",
+  "was": "Comportement de guidage: Comment x suit-il un changement de la valeur de consigne w? Comportement de perturbation: Comment le circuit compense-t-il une perturbation z?",
+  "formel": "Guidage X/W = G_0/(1 + G_0); Perturbation à l'entrée de la chaîne X/Z = G_S/(1 + G_0)",
+  "verhalten": "En guidage, x passe d'une valeur de consigne à une nouvelle; en cas de perturbation, x s'écarte brièvement puis revient.",
+  "einsatz": "Régulateur de vitesse: Augmenter la vitesse (guidage) par rapport à une montée (perturbation).",
+  "fehler": "Un régulateur qui guide bien ne compense pas automatiquement bien les perturbations; vérifier les deux séparément."
+ },
+ "f10.bleibend": {
+  "titel": "Erreur de réglage permanente",
+  "was": "Reste de l'écart de réglage qui subsiste après l'établissement du régime permanent. Il apparaît avec un régulateur P et une boucle P, car le régulateur ne fournit pas de grandeur de commande sans écart.",
+  "formel": "e_bleibend = w/(1 + K_0) avec K_0 = K_P · K_S",
+  "verhalten": "x tend vers une valeur finale inférieure à w; avec un K_P plus grand, la distance diminue, mais ne devient jamais nulle.",
+  "einsatz": "Régulation simple de niveau avec flotteur, vitesse d'un moteur régulé en P sous charge.",
+  "fehler": "La solution est un terme I dans le régulateur (PI, PID), pas un K_P toujours plus grand."
+ },
+ "f10.einstellen": {
+  "titel": "Réglage d'un régulateur",
+  "was": "Choisir les valeurs K_P, T_n et T_v pour que la boucle fonctionne rapidement, suffisamment amortie et sans écart permanent.",
+  "formel": "Par exemple T_n = T de la boucle (compensation); Ziegler-Nichols: K_P = 0,6 · K_krit, T_n = 0,5 · T_krit, T_v = 0,12 · T_krit",
+  "verhalten": "D'abord augmenter K_P jusqu'à ce que la boucle oscille légèrement, puis réduire T_n jusqu'à ce que l'écart disparaisse rapidement.",
+  "einsatz": "Mise en service des régulations de chauffage, de pression et d'entraînement; autotuning dans les régulateurs compacts.",
+  "fehler": "Modifier plusieurs valeurs en même temps est déroutant; toujours ajuster une seule valeur et observer la réponse indicielle."
  }
 };
