@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+.env
+.env.*
+.dev.vars
+*.key
+*.pem
+.wrangler/
+test-results/
+playwright-report/
+build/
