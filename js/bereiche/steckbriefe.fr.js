@@ -939,7 +939,7 @@ export default {
  "f9.rs": {
   "titel": "Bascule RS",
   "was": "Élément de mémoire pour un bit avec entrée de positionnement et de réinitialisation.",
-  "formel": "Q_{nouveau} = S ∨ (R̅ ∧ Q); avec priorité à R : Q_{nouveau} = R̅ ∧ (S ∨ Q)",
+  "formel": "Q_{nouv} = R̅ ∧ (S ∨ Q); Q̅ = négation de Q",
   "verhalten": "S = 1 positionne Q = 1, R = 1 réinitialise Q = 0. Si S = R = 0, l'état reste mémorisé. Si S = R = 1, R a la priorité (comme dans le circuit NOR, Q et Q̅ sont alors tous deux 0).",
   "einsatz": "Auto-maintien, mémoire de perturbation, anti-rebond de boutons-poussoirs.",
   "fehler": "S = R = 1 est l'état interdit ou prioritairement régulé; Q et Q̅ ne sont alors plus opposés."
@@ -947,7 +947,7 @@ export default {
  "f9.rslatch": {
   "titel": "RS-Latch, synchronisé par l'horloge",
   "was": "Bascule RS qui ne prend en compte S et R que lorsque C = 1.",
-  "formel": "lorsque C = 1: comme un bascule RS; lorsque C = 0: Q reste",
+  "formel": "lorsque C = 1: comme une bascule RS; lorsque C = 0: Q reste",
   "verhalten": "Tant que C = 1, S et R agissent immédiatement; avec C = 0, la mémoire est verrouillée.",
   "einsatz": "Transfert de données à un moment choisi.",
   "fehler": "La commande de niveau n'est pas une commande de front: les changements pendant C = 1 passent."
@@ -961,7 +961,7 @@ export default {
   "fehler": "Celui qui ne veut stocker qu'un instant précis a besoin d'une bascule D commandée par front."
  },
  "f9.dff": {
-  "titel": "D-Flipflop",
+  "titel": "Bascule D",
   "was": "Mémoire commandée par front, qui prend D au front montant de l'horloge.",
   "formel": "Q_{n+1} = D_n (au front montant de C)",
   "verhalten": "Entre les fronts, D ne change pas la sortie. Avec D = Q̅, il divise la fréquence de l'horloge par 2.",
@@ -969,7 +969,7 @@ export default {
   "fehler": "Le triangle à l'entrée d'horloge indique une commande par front ; sans triangle, c'est un verrou."
  },
  "f9.jkff": {
-  "titel": "JK-Flipflop",
+  "titel": "Bascule JK",
   "was": "Bascule commandée par front avec les entrées J (positionnement) et K (réinitialisation) ainsi que asynchrones S et R.",
   "formel": "Q_{n+1} = (J ∧ Q̅_n) ∨ (K̅ ∧ Q_n)",
   "verhalten": "J = K = 0 mémorise, J = 1 positionne, K = 1 réinitialise, J = K = 1 bascule à chaque front. S et R agissent immédiatement et sans horloge.",
@@ -977,7 +977,7 @@ export default {
   "fehler": "Entrées asynchrones S et R doivent être à 0 en fonctionnement, sinon l'horloge est inefficace."
  },
  "f9.tff": {
-  "titel": "T-Flipflop",
+  "titel": "Bascule T",
   "was": "Bascule qui bascule à T = 1 avec chaque front montant.",
   "formel": "Q_{n+1} = T ⊕ Q_n",
   "verhalten": "À T = 0, Q reste stable. À T = 1, Q change avec chaque front.",
@@ -1327,5 +1327,789 @@ export default {
   "verhalten": "D'abord augmenter K_P jusqu'à ce que la boucle oscille légèrement, puis réduire T_n jusqu'à ce que l'écart disparaisse rapidement.",
   "einsatz": "Mise en service des régulations de chauffage, de pression et d'entraînement; autotuning dans les régulateurs compacts.",
   "fehler": "Modifier plusieurs valeurs en même temps est déroutant; toujours ajuster une seule valeur et observer la réponse indicielle."
+ },
+ "f2.ohm": {
+  "titel": "Loi d'Ohm",
+  "was": "Relation entre tension, courant et résistance sur une résistance linéaire.",
+  "formel": "I = U/R; U = R·I; R = U/I; P = U·I = I²·R = U²/R",
+  "verhalten": "Pour une résistance fixe, le courant croît proportionnellement à la tension. La courbe caractéristique U-I est une droite passant par l'origine. Sa pente est la conductance G = 1/R.",
+  "einsatz": "Base de tout calcul de circuit, détermination d'une résistance à partir de mesures.",
+  "fehler": "Unités mélangées (mA avec kΩ et V donne V, pas mV) ou application de la loi à des lampes avec résistance fortement dépendante de la température."
+ },
+ "f2.stromteiler": {
+  "titel": "Diviseur de courant",
+  "was": "Montage en parallèle où un courant total se répartit sur les branches.",
+  "formel": "I_1 = I · R_2/(R_1 + R_2); I_1/I_2 = R_2/R_1 = G_1/G_2",
+  "verhalten": "Les courants de branche sont inversement proportionnels aux résistances. La plus petite résistance conduit le plus grand courant.",
+  "einsatz": "Résistance auxiliaire d'un ampèremètre, répartition du courant sur des conducteurs parallèles.",
+  "fehler": "Dans le compteur, la résistance propre a été utilisée au lieu de celle de l'autre branche."
+ },
+ "f2.vorwiderstand": {
+  "titel": "Résistance de ballast",
+  "was": "Résistance en série avec un récepteur, qui absorbe la tension excédentaire.",
+  "formel": "R_V = (U − U_N)/I_N; P_V = (U − U_N)·I_N",
+  "verhalten": "La résistance de ballast convertit la différence de tension en chaleur. Si le courant du récepteur change, sa tension change aussi.",
+  "einsatz": "LED en tension continue, lampe sous tension trop élevée, extension de la plage de mesure.",
+  "fehler": "Oubli de la capacité de charge de la résistance de ballast ou non soustraction de la tension directe pour la LED."
+ },
+ "f2.leitung": {
+  "titel": "Résistance de ligne et chute de tension",
+  "was": "Toute ligne a une résistance, sur laquelle une partie de la tension chute.",
+  "formel": "R_L = ρ·l/A (conducteur aller et retour: 2·l); ΔU = I·R_L; P_V = I²·R_L",
+  "verhalten": "Plus la ligne est longue et fine et plus le courant est élevé, moins la tension arrive au consommateur. La perte augmente avec le carré du courant.",
+  "einsatz": "Choix de la section selon la chute de tension admissible, câbles pour installations extérieures.",
+  "fehler": "Seule la longueur simple de la ligne a été calculée au lieu des conducteurs aller et retour."
+ },
+ "f2.quellen": {
+  "titel": "Montage en série et en parallèle de sources",
+  "was": "Plusieurs piles ou batteries sont connectées pour former une source plus grande.",
+  "formel": "Série: U_0 = U_1 + U_2 + …, R_i = R_{i1} + R_{i2} + …; parallèle (mêmes piles): U_0 = U_1, R_i = R_{i1}/n",
+  "verhalten": "En série, la tension augmente. En parallèle, la capacité de charge augmente. Les piles en parallèle doivent avoir la même tension, sinon des courants de compensation circulent.",
+  "einsatz": "Batteries de véhicules, accumulateurs, alimentation de secours.",
+  "fehler": "Une pile est insérée à l'envers. Sa tension est alors soustraite de la somme."
+ },
+ "f2.wirkungsgrad": {
+  "titel": "Rendement",
+  "was": "Rapport entre la puissance fournie (utile) et la puissance absorbée.",
+  "formel": "η = P_{ab}/P_{zu} = P_{ab}/(P_{ab} + P_V); pour une source réelle η = R_L/(R_L + R_i)",
+  "verhalten": "Le rendement est toujours inférieur à 1 (100 %). En cas d'adaptation de puissance, il n'est que de 50 %. Il augmente avec une résistance de charge R_L plus grande.",
+  "einsatz": "Évaluation des alimentations, moteurs, lignes et transmission d'énergie.",
+  "fehler": "Confusion entre l'adaptation de puissance avec le meilleur rendement."
+ },
+ "f2.messbereich": {
+  "titel": "Extension de la plage de mesure",
+  "was": "Un appareil de mesure sensible est utilisable pour des tensions ou des courants plus élevés avec une résistance série ou une résistance de shunt.",
+  "formel": "Tension: R_V = U_{max}/I_M − R_M; Courant: R_N = U_M/(I_{max} − I_M) = R_M·I_M/(I_{max} − I_M)",
+  "verhalten": "La résistance série absorbe la tension excédentaire, la résistance de shunt (shunt) absorbe le courant excédentaire. Dans les deux cas, l'appareil de mesure n'indique pas plus que sa pleine échelle.",
+  "einsatz": "Appareils de mesure analogiques multifonctions, mesure du courant via un shunt dans les blocs d'alimentation et les surveillants de batterie.",
+  "fehler": "La résistance de l'appareil de mesure R_M n'est pas soustraite pour la résistance série."
+ },
+ "f2.messfehler": {
+  "titel": "Mesure correcte en courant et en tension",
+  "was": "Deux montages pour déterminer une résistance avec un ampèremètre et un voltmètre; les deux ont une erreur systématique.",
+  "formel": "correcte en courant: R_{mess} = R_x + R_{iA}; correcte en tension: R_{mess} = R_x·R_{iV}/(R_x + R_{iV})",
+  "verhalten": "La mesure correcte en courant inclut la tension aux bornes de l'ampèremètre. La mesure correcte en tension inclut le courant à travers le voltmètre. L'erreur est faible si R_{iA} ≪ R_x ou R_{iV} ≫ R_x.",
+  "einsatz": "Mesurer de grandes résistances en courant et de petites résistances en tension.",
+  "fehler": "Pour les petites résistances, le montage correct en courant est choisi – alors la résistance interne de l'ampèremètre domine."
+ },
+ "f2.ersatzquelle": {
+  "titel": "Source de tension équivalente",
+  "was": "Tout réseau linéaire à deux bornes peut être remplacé par une source de tension U_0 avec une résistance interne R_i.",
+  "formel": "U_0 = tension à vide; R_i = U_0/I_K ou résistance entre les bornes avec sources en court-circuit; I_L = U_0/(R_i + R_L)",
+  "verhalten": "Pour chaque charge, le comportement du circuit original et de la source équivalente est identique aux bornes. Cela simplifie les calculs lorsque la charge change.",
+  "einsatz": "Diviseur de tension chargé, circuit en pont avec charge, circuits de capteurs.",
+  "fehler": "Ne pas court-circuiter les sources de tension lors de la détermination de R_i."
+ },
+ "f2.ueberlagerung": {
+  "titel": "Théorème de superposition",
+  "was": "Dans les réseaux linéaires avec plusieurs sources, les effets des sources individuelles s'additionnent.",
+  "formel": "I = I' + I'' + …; court-circuiter les sources de tension non actives, ouvrir les sources de courant",
+  "verhalten": "On calcule pour chaque source seule un circuit mixte simple et on additionne les courants partiels avec des signes. Cela ne s'applique pas aux puissances, car P dépend quadratiquement du courant.",
+  "einsatz": "Réseaux avec deux ou trois sources, composantes continue et alternative dans les amplificateurs.",
+  "fehler": "Signes des courants partiels non pris en compte ou puissances superposées."
+ },
+ "f2.installation": {
+  "titel": "Circuit d'installation",
+  "was": "Circuit de base pour commuter des luminaires : circuit d'arrêt, en série, inverseur et croisement.",
+  "formel": "Circuit d'arrêt : 1 point de commande ; Circuit inverseur : 2 points de commande (2 inverseurs) ; Circuit croisement : n points de commande (2 inverseurs + n − 2 interrupteurs croisés)",
+  "verhalten": "Les interrupteurs inverseurs et croisés sélectionnent entre deux conducteurs correspondants. Chaque action sur un point de commande change l'état du luminaire.",
+  "einsatz": "Éclairage de pièce, escalier, couloirs avec plusieurs portes, lustres.",
+  "fehler": "Interrupteur placé dans le conducteur neutre – alors le luminaire reste sous tension même éteint."
+ },
+ "f3.konstantstrom": {
+  "titel": "Condensateur alimenté par un courant constant",
+  "was": "Un condensateur est chargé par une source de courant avec un courant constant.",
+  "formel": "Q = I·t; u_C = I·t/C; Anstieg du/dt = I/C",
+  "verhalten": "La tension augmente linéairement tant que la source maintient le courant. Il n'y a pas de constante de temps ni de valeur finale.",
+  "einsatz": "Générateur en dents de scie, rampe pour la mesure du temps, intégrateur avec amplificateur opérationnel.",
+  "fehler": "La fonction exponentielle du circuit RC a été appliquée, alors que le courant est constant."
+ },
+ "f3.kapazitaeten": {
+  "titel": "Condensateurs en série et en parallèle",
+  "was": "Plusieurs condensateurs sont regroupés en une capacité équivalente.",
+  "formel": "parallèle: C = C_1 + C_2 + …; série: 1/C = 1/C_1 + 1/C_2 + …; série: U_1/U_2 = C_2/C_1",
+  "verhalten": "En parallèle, la capacité augmente et donc τ = R·C. En série, elle devient plus petite que la plus petite capacité individuelle. En série, chaque condensateur porte la même charge, le plus petit reçoit la tension la plus élevée.",
+  "einsatz": "Augmenter la capacité (parallèle), augmenter la tension nominale (série).",
+  "fehler": "Les règles des résistances sont appliquées – pour les condensateurs, c'est l'inverse."
+ },
+ "f3.umladen": {
+  "titel": "Transfert de charge entre condensateurs",
+  "was": "Un condensateur chargé cède sa charge à un autre à travers une résistance.",
+  "formel": "Charge conservée: U_{end} = (C_1·U_1 + C_2·U_2)/(C_1 + C_2); τ = R·C_1·C_2/(C_1 + C_2)",
+  "verhalten": "L'équilibrage s'arrête quand les tensions sont égales. Avec des capacités identiques, la moitié de l'énergie est dissipée dans la résistance, indépendamment de sa valeur.",
+  "einsatz": "Pompe de charge, circuit échantillonneur-bloqueur, explication des pics de courant à la mise sous tension.",
+  "fehler": "Conservation de l'énergie au lieu de la charge appliquée."
+ },
+ "f3.energie": {
+  "titel": "Énergie dans un condensateur et une bobine",
+  "was": "Le condensateur et la bobine stockent l'énergie dans le champ électrique ou magnétique.",
+  "formel": "W_C = ½·C·U²; W_L = ½·L·I²",
+  "verhalten": "L'énergie augmente avec le carré de la tension ou du courant. Le condensateur la conserve après la coupure. La bobine doit la restituer via un circuit de roue libre.",
+  "einsatz": "Appareil photo flash, condensateur tampon, bobine d'allumage, alimentation à découpage.",
+  "fehler": "Oublier le facteur ½ ou calculer W = C·U au lieu de ½·C·U²."
+ },
+ "f3.integrierglied": {
+  "titel": "Élément intégrateur (filtre passe-bas RC)",
+  "was": "Élément RC avec prise au condensateur, dont la constante de temps est grande par rapport à la période.",
+  "formel": "τ = R·C ≫ T; u_C ≈ valeur moyenne de u_e; fluctuation crête-à-crête ≈ Û·T/(4τ) pour un rapport cyclique de 0,5 et un rectangle 0 … Û",
+  "verhalten": "Le condensateur suit à peine les sauts rapides et forme la valeur moyenne. Un rectangle devient un triangle plat.",
+  "einsatz": "Filtrage de signaux PWM, formation de la valeur moyenne, suppression des perturbations.",
+  "fehler": "τ trop petit choisi – alors le rectangle reste presque inchangé visible."
+ },
+ "f3.differenzierglied": {
+  "titel": "Élément différentiateur (passe-haut RC)",
+  "was": "Élément RC avec prise sur la résistance, dont la constante de temps est petite par rapport à la période.",
+  "formel": "τ = R·C ≪ T/2; u_R ≈ τ·du_e/dt; après chaque front u_R = ±Û·e^{−t/τ}",
+  "verhalten": "Seules les variations du signal d'entrée passent. À chaque front, une impulsion apparaît. La composante continue reste au condensateur.",
+  "einsatz": "Détection de fronts, impulsions de déclenchement, condensateur de couplage pour séparer la composante continue.",
+  "fehler": "Sortie prise au condensateur au lieu de la résistance."
+ },
+ "f3.daempfung": {
+  "titel": "Amortissement du circuit oscillant en série",
+  "was": "La résistance dans le circuit RLC décide si le processus de commutation oscille ou non.",
+  "formel": "δ = R/(2L); ω_0 = 1/√(L·C); Cas limite R = 2·√(L/C); δ < ω_0 oscillant, δ > ω_0 cas de glissement",
+  "verhalten": "Dans le cas limite, la valeur finale est atteinte le plus rapidement sans dépassement. Un amortissement plus important ralentit le processus.",
+  "einsatz": "Appareils de mesure, boucles de régulation, amortissement de filtres et de lignes.",
+  "fehler": "On suppose qu'un amortissement plus important est toujours plus rapide."
+ },
+ "f4.frequenz": {
+  "titel": "Dépendance de la fréquence des réactances",
+  "was": "Bobine et condensateur changent leur réactance avec la fréquence, la résistance ne change pas.",
+  "formel": "X_L = 2·π·f·L (proportional à f); X_C = 1/(2·π·f·C) (inversement proportional à f)",
+  "verhalten": "Fréquence double double X_L et divise X_C par deux. En courant continu (f = 0) la bobine idéale est un court-circuit, le condensateur une interruption.",
+  "einsatz": "Filtres, séparateurs de fréquences, selfs contre les perturbations, filtrage.",
+  "fehler": "Pour X_C multiplié par f au lieu de divisé."
+ },
+ "f4.blindschaltung": {
+  "titel": "Bobines et condensateurs en montage série et parallèle",
+  "was": "Des impédances réactives de même type en série ou en parallèle peuvent être combinées comme des résistances.",
+  "formel": "Bobines: série L = L_1 + L_2, parallèle 1/L = 1/L_1 + 1/L_2; Condensateurs: parallèle C = C_1 + C_2, série 1/C = 1/C_1 + 1/C_2",
+  "verhalten": "Comme toutes les tensions partielles et courants partiels sont en phase, leurs valeurs s'additionnent directement. Dans le diviseur de tension capacitif, le plus petit condensateur reçoit la plus grande tension.",
+  "einsatz": "Adapter la capacité ou l'inductance, diviseur de tension capacitif dans les appareils de mesure.",
+  "fehler": "Appliquer la règle des résistances aux condensateurs."
+ },
+ "f4.realerkondensator": {
+  "titel": "Condensateur réel",
+  "was": "Un condensateur réel a des pertes dans le diélectrique, représentées par une résistance en parallèle.",
+  "formel": "tan δ = I_R/I_C = X_C/R_p; δ = 90° − |φ|",
+  "verhalten": "Le courant est en avance de moins de 90°. Le condensateur chauffe. De bons condensateurs ont tan δ nettement inférieur à 0,01.",
+  "einsatz": "Sélection de condensateurs pour la compensation, les filtres et les hautes fréquences.",
+  "fehler": "Angle de perte δ confondu avec l'angle de phase φ."
+ },
+ "f4.messbruecke": {
+  "titel": "Pont de mesure en courant alternatif",
+  "was": "Circuit en pont avec tension alternative pour comparer des capacités ou des inductances.",
+  "formel": "Équilibrage : Z_1/Z_2 = Z_3/Z_4 (valeur et phase) ; capacitif : C_x = C_N · R_1/R_2",
+  "verhalten": "À l'équilibrage, le nullindikator indique zéro, indépendamment de la tension. Si les deux côtés sont de même type, l'équilibrage ne dépend pas de la fréquence.",
+  "einsatz": "Mesure de la capacité et du facteur de perte, évaluation des capteurs.",
+  "fehler": "Seules les valeurs ont été équilibrées, bien que les phases doivent aussi correspondre."
+ },
+ "f4.parallelresonanz": {
+  "titel": "Résonance parallèle",
+  "was": "Bobine et condensateur en parallèle; à la fréquence de résonance, leurs courants réactifs s'annulent.",
+  "formel": "f_0 = 1/(2·π·√(L·C)); à f_0: I = I_R (plus petit courant de réseau); amplification du courant Q = R/X_0 avec X_0 = √(L/C)",
+  "verhalten": "Le circuit agit à f_0 comme une grande résistance active, la bobine et le condensateur conduisent un multiple du courant de réseau. En dessous de f_0, il est inductif, au-dessus, capacitif.",
+  "einsatz": "Circuit bouchon dans les récepteurs, circuit oscillant dans les oscillateurs, technique de télécommande.",
+  "fehler": "On suppose que, à la résonance, le courant est aussi grand que lors de la résonance en série."
+ },
+ "f4.filter": {
+  "titel": "Filtre passe-bas et passe-haut",
+  "was": "Diviseur de tension composé d'une résistance et d'une réactance, qui atténue les hautes fréquences (passe-bas) ou les basses fréquences (passe-haut).",
+  "formel": "RC: f_g = 1/(2·π·R·C); RL: f_g = R/(2·π·L); à f_g: U_a/U_e = 1/√2 = 0,707 (−3 dB), φ = ∓45°",
+  "verhalten": "En dessous de f_g, le passe-bas laisse passer presque tout, au-dessus la tension de sortie diminue avec la fréquence; l'inverse pour le passe-haut. À la fréquence de coupure, la réactance est égale à R.",
+  "einsatz": "Suppression des perturbations, filtre de fréquences dans les haut-parleurs, filtrage, coupleur.",
+  "fehler": "Sortie prélevée sur le mauvais composant – Passe-bas RC: au condensateur, passe-bas RL: à la résistance."
+ },
+ "f4.bandpass": {
+  "titel": "Passe-bande",
+  "was": "Circuit résonant en série avec sortie sur la résistance : ne laisse passer que les fréquences autour de f_0.",
+  "formel": "f_0 = 1/(2·π·√(L·C)); Güte Q = X_0/R; Bandbreite B = f_0/Q = f_o − f_u; an f_u und f_o: U_a/U_e = 0,707",
+  "verhalten": "À f_0, la tension de sortie atteint la tension d'entrée. Plus la qualité est grande, plus la bande est étroite.",
+  "einsatz": "Sélection de station radio, filtre de fréquence audio, technique de mesure.",
+  "fehler": "Confusion entre la bande passante et la fréquence de coupure ou calcul de Q = R/X_0 au lieu de X_0/R."
+ },
+ "f4.leuchtstofflampe": {
+  "titel": "Lampe fluorescente avec ballast",
+  "was": "Lampe à décharge dans le gaz, dont le courant est limité par une bobine en amont.",
+  "formel": "Ersatz: R_{La} in Reihe mit R_D und L; U = √((U_{La} + U_{RD})² + U_L²); cos φ ≈ 0,5 … 0,6",
+  "verhalten": "La bobine absorbe une grande partie de la tension sous forme de tension réactive. Sans compensation, le facteur de puissance est faible.",
+  "einsatz": "Tubes fluorescents avec ballast conventionnel, explication de la compensation.",
+  "fehler": "Tension de la lampe et de la bobine additionnées algébriquement."
+ },
+ "f4.phasenschieber": {
+  "titel": "RC-Phasenschieber",
+  "was": "Montage qui déphase une tension alternative de même amplitude d'un angle réglable.",
+  "formel": "Pont de R–C et C–R : |U_a| = |U_e|; déphasage 2·arctan(ω·R·C); pour X_C = R exactement 90°",
+  "verhalten": "Avec R ou f, l'angle peut être réglé entre 0° et 180°. L'amplitude reste constante.",
+  "einsatz": "Phase auxiliaire pour moteurs à courant alternatif, oscillateurs, commande de découpage de phase.",
+  "fehler": "La tension de sortie mesurée par rapport à la masse au lieu entre les deux points milieux."
+ },
+ "f4.ueberlagerung": {
+  "titel": "Superposition des tensions alternatives",
+  "was": "Les tensions alternatives de même fréquence s'additionnent avec leurs positions de phase sous forme de phaseurs.",
+  "formel": "U = |U_1 + U_2| = √(U_1² + U_2² + 2·U_1·U_2·cos Δφ); 90°: U = √2·U_1 pour des valeurs égales",
+  "verhalten": "Seulement pour une même phase, la somme est la somme des valeurs. À 120°, deux tensions de 230 V donnent la tension composée de 400 V.",
+  "einsatz": "Réseau de courant triphasé, montage en série de bobines, diagrammes de Fresnel.",
+  "fehler": "Valeurs efficaces additionnées simplement, sans tenir compte de la position de phase."
+ },
+ "f5.kompensation": {
+  "titel": "Batterie de condensateurs (compensation)",
+  "was": "Trois condensateurs identiques en triangle ou en étoile, en parallèle avec un récepteur inductif.",
+  "formel": "Q_C = P · (tan φ_1 − tan φ_2); Δ: C = Q_C/(3 · ω · U_L²); Y: C = Q_C/(3 · ω · U_Str²) = 3 · C_Δ",
+  "verhalten": "Les condensateurs fournissent la puissance réactive sur place; le courant de ligne diminue, le courant du récepteur reste constant.",
+  "einsatz": "Compensation de la puissance réactive des moteurs et des installations, réduction des pertes de ligne et de la puissance réactive.",
+  "fehler": "En étoile, utiliser la capacité pour le triangle: la batterie ne fournit alors qu'un tiers de la puissance réactive."
+ },
+ "f5.drehfeld": {
+  "titel": "Champ tournant et séquence de phase",
+  "was": "L'ordre dans lequel les trois tensions de phase atteignent leur valeur maximale détermine le sens de rotation du champ tournant.",
+  "formel": "Champ tournant à droite: L1 → L2 → L3 (chaque 120° ou 6,67 ms à 50 Hz)",
+  "verhalten": "L'échange de deux conducteurs de phase quelconques inverse la séquence de phase; le déplacement cyclique des trois ne change rien.",
+  "einsatz": "Sens de rotation des moteurs, vérification des prises de courant triphasé avec l'indicateur de champ tournant.",
+  "fehler": "Échanger les trois conducteurs et s'attendre à une inversion."
+ },
+ "f5.strangbruch": {
+  "titel": "Strangbruch",
+  "was": "Un conducteur de phase de la charge est interrompu, par exemple une résistance de chauffage grillée; les câbles d'alimentation sont intacts.",
+  "formel": "Dreieck: P = 2/3 · P_normal; Stern mit N: P = 2/3 · P_normal, I_N = I_Str",
+  "verhalten": "Dans le couplage triangle et dans le couplage étoile avec neutre, les autres conducteurs de phase restent à leur tension.",
+  "einsatz": "Recherche de pannes sur les chauffages et les moteurs.",
+  "fehler": "Confondre un strangbruch et un conducteur de phase rompu: Dans le couplage triangle, une coupure de conducteur de phase laisse plus de puissance."
+ },
+ "f5.einphasen": {
+  "titel": "Récepteur monophasé dans un réseau triphasé",
+  "was": "Les récepteurs avec deux bornes sont connectés entre le conducteur de phase et le neutre (230 V) ou entre deux conducteurs de phase (400 V).",
+  "formel": "P_LL/P_LN = (U_L/U_Str)² = 3",
+  "verhalten": "Un appareil 230 V connecté à 400 V absorbe trois fois la puissance et est détruit.",
+  "einsatz": "Installation domestique, appareils de chauffage avec niveaux de puissance, chauffe-eau instantané.",
+  "fehler": "La puissance est calculée avec √3 au lieu de 3 : P croît avec le carré de la tension."
+ },
+ "f5.leistungsmessung": {
+  "titel": "Mesure de puissance dans un réseau triphasé",
+  "was": "Wattmètre avec chemin de courant dans le conducteur de phase et chemin de tension contre N ou contre un autre conducteur de phase.",
+  "formel": "Trois wattmètres: P = P1 + P2 + P3; symétrique: P = 3 · P1; Aron: P = P1 + P2",
+  "verhalten": "Dans le montage Aron, un wattmètre affiche une valeur négative si cos φ < 0,5.",
+  "einsatz": "Trois wattmètres pour les réseaux avec N, montage Aron pour les réseaux sans N.",
+  "fehler": "Utiliser le montage Aron dans un réseau avec un conducteur neutre chargé."
+ },
+ "f5.spannungsfall": {
+  "titel": "Chute de tension sur les lignes de courant triphasé",
+  "was": "La résistance de la ligne d'alimentation réduit la tension à la charge et provoque des pertes.",
+  "formel": "symétrique: ΔU_Str = I · R_L; P_V = 3 · I² · R_L",
+  "verhalten": "Un courant double signifie quatre fois les pertes de ligne.",
+  "einsatz": "Dimensionnement des sections de ligne, justification des hautes tensions de transmission.",
+  "fehler": "Calculer la chute de tension du conducteur neutre en charge symétrique: il ne conduit pas de courant."
+ },
+ "f6.spartrafo": {
+  "titel": "Transformateur de séparation",
+  "was": "Transformateur avec une seule bobine et une prise; entrée et sortie sont connectées de manière conductrice.",
+  "formel": "U_1/U_2 = N1/N2; Puissance de construction S_B = S · (1 − U_2/U_1)",
+  "verhalten": "Dans la partie commune de la bobine, seul le courant différentiel entre l'entrée et la sortie circule; le reste de la puissance circule de manière conductrice.",
+  "einsatz": "Transformateurs de réglage, adaptation de tensions de réseau avec une petite différence, transformateurs de démarrage.",
+  "fehler": "L'utiliser comme transformateur d'isolement ou de sécurité: il n'y a pas de séparation galvanique."
+ },
+ "f6.trafoMitte": {
+  "titel": "Transformateur avec prise médiane",
+  "was": "Deux enroulements secondaires identiques en série; le point commun est sorti comme troisième borne.",
+  "formel": "U_s1,m = U_m,s2 = U_1 · N2/N1; U_s1,s2 = 2 · U_1 · N2/N1; I_m = I_unten − I_oben",
+  "verhalten": "En cas de charge égale des deux moitiés, le conducteur médian est sans courant.",
+  "einsatz": "Blocs d'alimentation avec tension symétrique (±12 V), redresseur à point milieu.",
+  "fehler": "Confondre la tension entre les extrémités avec la tension d'une moitié."
+ },
+ "f6.drehstromtrafo": {
+  "titel": "Transformateur triphasé",
+  "was": "Trois paires d'enroulements sur trois branches; primaire et secondaire en étoile (Y, y), triangle (D, d) ou zigzag.",
+  "formel": "Kennzahl · 30° = déphasage U_1N → U_2N; Dy: U_1L/U_2L = √3 · N1/N2",
+  "verhalten": "Avec Yy0, les tensions primaire et secondaire sont en phase. Avec Dy5, la tension secondaire est en retard de 150°.",
+  "einsatz": "Transformateurs de réseau local (souvent Dy5), transformateurs de couplage de centrale et de réseau.",
+  "fehler": "Brancher en parallèle des transformateurs de Kennzahl différente: des courants de compensation très élevés circulent."
+ },
+ "f6.wirkungsgrad": {
+  "titel": "Rendement du transformateur",
+  "was": "Rapport de la puissance active fournie à la puissance active absorbée; les pertes sont les pertes fer et cuivre.",
+  "formel": "η = P_2/(P_2 + P_Fe + P_Cu); P_Cu ~ (Last)², P_Fe ≈ konstant",
+  "verhalten": "Le rendement est maximal lorsque les pertes cuivre et fer sont de même grandeur.",
+  "einsatz": "Conception des transformateurs de réseau, qui fonctionnent souvent en charge partielle.",
+  "fehler": "Supposer que le rendement est toujours optimal à pleine charge."
+ },
+ "f6.spannungsaenderung": {
+  "titel": "Changement de tension sous charge",
+  "was": "Différence entre la tension à vide et la tension sous charge, causée par la résistance de l'enroulement et l'inductance de fuite.",
+  "formel": "ΔU ≈ I · (R_k · cos φ + X_k · sin φ) (sur un côté)",
+  "verhalten": "Avec une charge inductive, la tension baisse fortement. Avec une charge capacitive, elle peut dépasser la valeur à vide.",
+  "einsatz": "Dimensionnement des transformateurs et des réseaux, compensation de la puissance réactive.",
+  "fehler": "Ne tenir compte que de la résistance de l'enroulement et oublier la dispersion."
+ },
+ "f6.parallelbetrieb": {
+  "titel": "Fonctionnement en parallèle de transformateurs",
+  "was": "Plusieurs transformateurs alimentent ensemble la même barre omnibus.",
+  "formel": "Conditions : même rapport de transformation, même coefficient, valeurs similaires de u_k (écart ≤ 10 %), rapport de puissance ≤ 3 : 1",
+  "verhalten": "La charge se répartit inversement aux tensions de court-circuit.",
+  "einsatz": "Augmentation de la puissance d'une station, réserve en cas de panne d'un transformateur.",
+  "fehler": "Brancher en parallèle des transformateurs avec des rapports de transformation différents : déjà en marche à vide, un courant d'équilibrage circule."
+ },
+ "f6.energieuebertragung": {
+  "titel": "Transmission d'énergie avec haute tension",
+  "was": "La tension est augmentée pour le transport et réduite chez le consommateur.",
+  "formel": "P_V = I² · R_L; à puissance égale I ~ 1/U → P_V ~ 1/U²",
+  "verhalten": "Une tension dix fois plus élevée signifie un centième des pertes de ligne.",
+  "einsatz": "Réseaux de transmission et de distribution (380 kV, 220 kV, 65 kV, 20 kV, 400 V).",
+  "fehler": "Calculer les pertes avec U²/R_L : c'est la chute de tension sur la ligne qui compte, pas la tension du réseau."
+ },
+ "f6.messwandler": {
+  "titel": "Messwandler",
+  "was": "Transformateurs qui convertissent de grands courants ou de hautes tensions en valeurs mesurables (5 A, 1 A ou 100 V) et les isolent.",
+  "formel": "Transformateur de courant: I_2 = I_1 · N1/N2; Transformateur de tension: U_2 = U_1 · N2/N1",
+  "verhalten": "Le transformateur de courant fonctionne presque en court-circuit, le transformateur de tension presque en marche à vide.",
+  "einsatz": "Compteurs et dispositifs de protection dans les installations moyenne et haute tension, mesure de grands courants.",
+  "fehler": "Laisser le secondaire d'un transformateur de courant ouvert: Des tensions dangereusement élevées se produisent."
+ },
+ "f6.trenntrafo": {
+  "titel": "Transformateur d'isolement (séparation de protection)",
+  "was": "Transformateur avec ü = 1 et isolation renforcée ; le circuit secondaire n'a pas de liaison avec la terre.",
+  "formel": "U_2 = U_1; courant de contact en cas de toucher d'un conducteur: I_K ≈ 0",
+  "verhalten": "En touchant un conducteur secondaire, aucun circuit de courant ne se ferme par la terre.",
+  "einsatz": "Travaux dans des espaces conducteurs étroits, prises de rasage, bancs de test.",
+  "fehler": "Brancher plusieurs appareils : en cas de deux défauts sur différents conducteurs, la protection est annulée."
+ },
+ "f7.begrenzer": {
+  "titel": "Limiteur et circuit de clippage",
+  "was": "Les diodes coupent une tension alternative à partir d'un seuil (limiteur) ou la décalent d'une composante continue (circuit de clippage).",
+  "formel": "Limite simple: U_F; avec des diodes Z opposées: ±(U_Z + U_F); Clippage: U_m ≈ ±(Û − U_F)",
+  "verhalten": "En dessous du seuil, le signal reste inchangé. Au-dessus, la diode prend en charge le courant via la résistance de série.",
+  "einsatz": "Protection des entrées de mesure et des entrées logiques, adaptation des niveaux de signaux.",
+  "fehler": "Sans résistance de série, un courant illimité circule dans le cas du limiteur. Pour le circuit de clippage, R_L · C doit être grand par rapport à la période."
+ },
+ "f7.verdoppler": {
+  "titel": "Doubleur de tension",
+  "was": "Montage en série d'un circuit de limitation et d'un redresseur de crête fournit presque le double de la tension de crête.",
+  "formel": "U_a ≈ 2 · Û − 2 · U_F − I / (f · C)",
+  "verhalten": "En marche à vide, la tension atteint 2 · Û ; sous charge, la tension baisse nettement et l'ondulation augmente.",
+  "einsatz": "Haute tension avec faibles courants : tubes cathodiques, ionisateurs, cascades dans les appareils de test.",
+  "fehler": "Inadapté pour les courants de charge élevés. Les condensateurs doivent supporter la tension de sortie totale."
+ },
+ "f7.netzteil": {
+  "titel": "Netzteil",
+  "was": "Transformateur, redresseur, condensateur de charge et stabilisation génèrent une tension continue fixe à partir de la tension du réseau.",
+  "formel": "Û_d = √2 · U_2 − 2 · U_F; ΔU ≈ I / (2 · f · C); R_V = (U_C − U_Z) / (I_L + I_Z,min)",
+  "verhalten": "Le condensateur comble les intervalles entre les crêtes. La diode Z élimine le reste de l'ondulation.",
+  "einsatz": "Alimentation d'électronique, chargeurs, alimentations de laboratoire (avec régulateur série).",
+  "fehler": "Un condensateur de charge trop petit fait chuter la tension en dessous de U_Z. La diode Z est le plus sollicitée en marche à vide."
+ },
+ "f7.kippstufe": {
+  "titel": "Étape de basculement",
+  "was": "Deux transistors qui s'allument et s'éteignent mutuellement; astable (oscille librement) ou bistable (stocke).",
+  "formel": "astable: t = ln 2 · R_B · C ≈ 0,69 · R_B · C par demi-période; f = 1 / (t_1 + t_2)",
+  "verhalten": "Un transistor conduit toujours, l'autre est bloqué; le condensateur détermine quand la commutation se produit.",
+  "einsatz": "Clignotants, horloges, générateurs de sons simples, mémoires (bistable).",
+  "fehler": "Avec des composants identiques et sans déclenchement, le circuit peut rester bloqué dans le modèle. La base devient négative lors de la commutation."
+ },
+ "f7.verstaerker": {
+  "titel": "Circuit amplificateur à transistor",
+  "was": "Le transistor fonctionne en zone active. Un point de fonctionnement défini par un diviseur de tension de base et une résistance d'émetteur fixe les grandeurs de repos.",
+  "formel": "Circuit émetteur: V ≈ −R_C / R_E; Circuit collecteur: V ≈ 1, U_E = U_B − 0,7 V",
+  "verhalten": "Le circuit émetteur amplifie et inverse la phase de 180°. Le circuit collecteur amplifie uniquement le courant.",
+  "einsatz": "Préamplificateurs, convertisseurs d'impédance, étages de commande.",
+  "fehler": "Si le point de fonctionnement n'est pas au milieu, le signal est coupé d'un côté. Les condensateurs de couplage séparent la composante continue."
+ },
+ "f7.konstantstrom": {
+  "titel": "Source de courant constant et miroir de courant",
+  "was": "Circuit à transistors qui règle un courant indépendamment de la résistance de charge.",
+  "formel": "Source de courant constant: I ≈ (U_Z − U_BE) / R_E; Miroir de courant: I_2 = I_ref · B / (B + 2)",
+  "verhalten": "Tant que le transistor n'est pas en saturation, le courant reste presque constant.",
+  "einsatz": "Alimentation de LED, circuits de charge, réglage du point de fonctionnement dans les circuits intégrés.",
+  "fehler": "Une résistance de charge trop grande pousse le transistor en saturation, ce qui réduit le courant. Pour le miroir de courant, les deux transistors doivent avoir la même température."
+ },
+ "f7.hbruecke": {
+  "titel": "Pont en H",
+  "was": "Quatre interrupteurs (MOSFETs) dans deux demi-ponts appliquent une charge sélectivement dans un sens ou dans l'autre à l'alimentation.",
+  "formel": "u_Last = ±U; Onduleur avec rectangle: U_eff = U",
+  "verhalten": "Les interrupteurs conducteurs en diagonale déterminent le sens du courant; les diodes d'inversion continuent le courant de la bobine lors de la commutation.",
+  "einsatz": "Inversion du sens de rotation des moteurs à courant continu, onduleurs, amplificateurs de commutation.",
+  "fehler": "Si les deux interrupteurs d'un demi-pont conduisent simultanément, un court-circuit (court-circuit du pont) se produit. C'est pourquoi une temporisation est nécessaire lors de la commutation."
+ },
+ "f7.hochsetzsteller": {
+  "titel": "Hauteur élévateur",
+  "was": "Régulateur de commutation qui élève une tension continue avec une bobine, un interrupteur et une diode.",
+  "formel": "U_a = U / (1 − D) − U_F; I_L = I_a / (1 − D)",
+  "verhalten": "Pendant la phase de conduction, la bobine stocke de l'énergie. Pendant la phase de blocage, elle la restitue en plus de la tension d'entrée à la sortie.",
+  "einsatz": "Appareils à batterie, pilotes LED, convertisseurs solaires, correction du facteur de puissance.",
+  "fehler": "Sans charge, la tension de sortie augmente continuellement. Des rapports cycliques proches de 1 entraînent des courants de bobine très élevés."
+ },
+ "f7.phasenanschnitt": {
+  "titel": "Phasenanschnittsteuerung",
+  "was": "Un thyristor est amorcé à chaque demi-onde seulement à l'angle d'amorçage α. La charge ne reçoit que le reste de la demi-onde.",
+  "formel": "U_d = √2 · U / (2π) · (1 + cos α); U_eff = Û · √((π − α + sin 2α / 2) / (4π))",
+  "verhalten": "Plus α est grand, plus les valeurs moyennes et efficaces sont petites. Le thyristor s'éteint de lui-même au passage par zéro.",
+  "einsatz": "Variateurs de lumière, variateurs de vitesse pour moteurs universels, redresseurs commandés.",
+  "fehler": "Le saut de tension abrupt génère des harmoniques et des interférences radio. Avec une charge inductive, une diode de roue libre est nécessaire."
+ },
+ "f7.schmitt": {
+  "titel": "Trigger de Schmitt",
+  "was": "Comparateur avec rétroaction positive qui s'allume et s'éteint à deux seuils différents.",
+  "formel": "Seuils: ±U_B · R_2 / (R_1 + R_2); Hystérésis = différence des seuils",
+  "verhalten": "La sortie bascule seulement lorsque le signal d'entrée dépasse l'autre seuil.",
+  "einsatz": "Antirebond, préparation de signaux de capteurs bruyants, régulateur à deux positions.",
+  "fehler": "Une hystérésis trop petite fait osciller la sortie en cas de perturbations, une hystérésis trop grande rend le circuit lent."
+ },
+ "f7.opv_rechnen": {
+  "titel": "Circuit de calcul avec OPV",
+  "was": "Avec des résistances à la masse virtuelle, l'OPV additionne, soustrait ou convertit des courants en tensions.",
+  "formel": "Sommateur: U_a = −R_f · (U_1/R_1 + U_2/R_2); Différence: U_a = R_2/R_1 · (U_2 − U_1); Convertisseur I-U: U_a = −I · R_f",
+  "verhalten": "Les courants dans l'entrée négative s'additionnent et s'écoulent via la résistance de rétroaction.",
+  "einsatz": "Tables de mixage, amplificateurs de mesure pour ponts, photodiodes et capteurs de courant.",
+  "fehler": "Pour l'amplificateur différentiel, les rapports de résistance doivent être exactement égaux. La sortie reste dans ±U_B."
+ },
+ "f7.opv_filter": {
+  "titel": "Intégrateur et filtres actifs",
+  "was": "Un condensateur dans la rétroaction rend l'amplification dépendante de la fréquence.",
+  "formel": "Intégrateur: u_a = −1 / (R · C) · ∫u_e dt; Passe-bas: f_g = 1 / (2π · R_2 · C), V = −(R_2 / R_1) / √(1 + (f / f_g)²)",
+  "verhalten": "Les hautes fréquences sont atténuées; un rectangle devient un triangle.",
+  "einsatz": "Filtres de signal, convertisseurs analogique-numérique, régulateurs avec composante I, générateurs de fonctions.",
+  "fehler": "Sans résistance en parallèle avec le condensateur, l'intégrateur sature par de petites composantes continues."
+ },
+ "f8.Niveauschalter": {
+  "titel": "Niveauschalter (Schwimmerschalter)",
+  "was": "Capteur qui signale un niveau de liquide; un flotteur actionne le contact (lettre de code B).",
+  "formel": "–",
+  "verhalten": "Le contact commute dès que le niveau de remplissage dépasse ou passe en dessous de la hauteur d'installation; ici par clic.",
+  "einsatz": "Commande de pompes et de réservoirs avec point de commutation supérieur et inférieur.",
+  "fehler": "Un seul point de commutation fait démarrer et arrêter la pompe en permanence; donc deux niveauschalter et un contact de maintien."
+ },
+ "f8.Druckschalter": {
+  "titel": "Interrupteur de pression (Manostat)",
+  "was": "Capteur qui commute son contact lorsqu'une pression réglée est atteinte (lettre caractéristique B).",
+  "formel": "Point de commutation p_{aus} > Point de retour p_{ein} (différence de commutation)",
+  "verhalten": "Câblé en contact à ouverture, il coupe à la pression maximale et se referme lorsque la pression baisse ; ici par clic.",
+  "einsatz": "Compresseurs, pompes à eau domestiques, groupes hydrauliques.",
+  "fehler": "Contact à ouverture et à fermeture confondus : Le compresseur ne fonctionne que lorsque le réservoir est plein."
+ },
+ "f8.Thermostat": {
+  "titel": "Thermostat (Temperaturschalter)",
+  "was": "Capteur qui commute son contact à une température réglée (lettre caractéristique B).",
+  "formel": "ϑ_{ist} ≥ ϑ_{soll} → Contact commute",
+  "verhalten": "En tant qu'ouverture, il coupe à la température de consigne. En tant que fermeture, il signale la surchauffe; ici par clic.",
+  "einsatz": "Chauffages, protection des enroulements de moteurs, indicateurs de défaut.",
+  "fehler": "Le thermostat ne commute que de petits courants de commande; la puissance de chauffage doit être gérée par un contacteur de puissance."
+ },
+ "f8.Wahlschalter": {
+  "titel": "Sélecteur manuel/automatique",
+  "was": "Commutateur à maintien qui bascule entre deux modes de fonctionnement; position de repos manuel (H), actionné automatique (A).",
+  "formel": "Manuel: c–nc fermé; Automatique: c–no fermé",
+  "verhalten": "Un seul mode de fonctionnement est toujours actif; la position reste jusqu'à l'action suivante.",
+  "einsatz": "Pompes, ventilations, installations de transport avec fonctionnement manuel pour maintenance et fonctionnement automatique via capteurs.",
+  "fehler": "Arrêt d'urgence et protection moteur doivent agir dans les deux positions; ils doivent être placés avant le sélecteur."
+ },
+ "f8.Hupe": {
+  "titel": "Hupe (alerte sonore)",
+  "was": "Émet un signal sonore d'avertissement, par exemple en cas de panne ou avant le démarrage d'une machine (lettre caractéristique P).",
+  "formel": "P = U² / R, R = U_n² / P_n",
+  "verhalten": "Sonne tant qu'une tension est appliquée.",
+  "einsatz": "Signalisations de panne avec accusé de réception, avertissement de démarrage sur les convoyeurs.",
+  "fehler": "Sans accusé de réception, la sirène sonne jusqu'à la résolution de la panne et est souvent simplement déconnectée."
+ },
+ "f8.Widerstand3": {
+  "titel": "Résistance triphasée",
+  "was": "Trois résistances identiques, chacune dans un conducteur de phase : résistance de démarrage ou résistances de chauffage.",
+  "formel": "Démarrage : Z = √((R_V + R)² + X_L²) ; Chauffage en étoile : P = 3 · U_{LN}² / R",
+  "verhalten": "Dans le démarreur, il limite le courant et est progressivement court-circuité par des contacts de contacteur.",
+  "einsatz": "Démarreurs pour moteurs à bagues et à cage d'écureuil, chauffages électriques.",
+  "fehler": "Si la résistance de démarrage reste branchée en fonctionnement, elle chauffe et le moteur reçoit trop peu de tension."
+ },
+ "f8.Fehler": {
+  "titel": "Point de défaut",
+  "was": "Composant d'exercice: crée un court-circuit via une petite résistance ou interrompt un conducteur par clic.",
+  "formel": "Court-circuit: I = U / R_{défaut}",
+  "verhalten": "Montre comment les fusibles, la protection moteur et la protection de commande réagissent aux défauts.",
+  "einsatz": "Recherche de défauts et mesures de protection en cours d'enseignement.",
+  "fehler": "Pas un composant réel: il représente un défaut d'isolation ou un fusible grillé."
+ },
+ "f8.Grundschaltungen": {
+  "titel": "Combinaisons avec contacts",
+  "was": "Montage en série de contacts donne ET, montage en parallèle OU, un contact à ouverture la négation (NON).",
+  "formel": "ET: K = S1 · S2; OU: K = S1 + S2; NON: K = S1 comme contact à ouverture",
+  "verhalten": "Le chemin du courant est fermé si la combinaison est remplie.",
+  "einsatz": "Base de chaque commande, par exemple autorisations et commande de plusieurs endroits.",
+  "fehler": "Boutons-poussoirs d'arrêt appartiennent en série (ET), boutons-poussoirs de marche en parallèle (OU)."
+ },
+ "f8.Folgesteuerung": {
+  "titel": "Folgeschaltung",
+  "was": "Un contacteur ne peut être enclenché que si un autre est déjà activé; le contact à fermeture du précédent est dans le circuit.",
+  "formel": "Q2 = Q1 · (S2 + Q2) · S0",
+  "verhalten": "Si le précédent se désactive, tous les contacteurs suivants se désactivent aussi.",
+  "einsatz": "Bandes transporteuses, pompe avec ventilateur, installations avec ordre d'enclenchement imposé.",
+  "fehler": "La désactivation dans l'ordre inverse nécessite un contact à fermeture supplémentaire en parallèle avec le bouton d'arrêt."
+ },
+ "f8.Taktgeber": {
+  "titel": "Blink- et horloge",
+  "was": "Relais temporisés qui s'allument et s'éteignent mutuellement ou automatiquement génèrent une horloge régulière.",
+  "formel": "Durée de période T_{ges} = T_{ein} + T_{aus}; f = 1 / T_{ges}",
+  "verhalten": "La durée d'éclairage et la pause sont déterminées par les temps de retard.",
+  "einsatz": "Clignotants d'avertissement, fonctionnement cyclique, commande par intervalles.",
+  "fehler": "Un relais temporisé qui s'éteint automatiquement ne produit qu'une très courte impulsion; pour des temps d'allumage et d'extinction égaux, il faut un télérupteur ou un deuxième relais temporisé."
+ },
+ "f8.Zweihand": {
+  "titel": "Commande à deux mains",
+  "was": "Un mouvement dangereux ne démarre que si les deux mains appuient simultanément chacune sur un bouton-poussoir.",
+  "formel": "Q1 = S1 · S2 · (fenêtre temporelle ouverte + Q1)",
+  "verhalten": "Les deux boutons-poussoirs doivent être enfoncés dans un délai d'environ 0,5 s; si l'un est relâché, le mouvement s'arrête.",
+  "einsatz": "Presses, machines à estamper, machines de coupe.",
+  "fehler": "Sans fenêtre temporelle, un bouton-poussoir pourrait être bloqué et utilisé avec une seule main; les appareils réels sont conçus avec deux canaux."
+ },
+ "f8.Wischer": {
+  "titel": "Circuit de balayage",
+  "was": "Un contact commute seulement pendant une courte durée, réglable, lors de la mise sous tension ou hors tension (balayage à la mise sous tension, balayage à la coupure).",
+  "formel": "Durée d'impulsion = T du relais temporisé",
+  "verhalten": "Balayage à la mise sous tension : contact à ouverture retardé d'un relais à enclenchement retardé ; balayage à la coupure : relais à déclenchement retardé avec contact à ouverture d'un relais auxiliaire.",
+  "einsatz": "Impulsions de démarrage courtes, post-lubrification, processus de rinçage.",
+  "fehler": "Si la bobine est mise hors tension avant la fin de T, l'impulsion se termine également plus tôt."
+ },
+ "f8.Schrittkette": {
+  "titel": "Chaîne de pas",
+  "was": "Commande séquentielle où un seul pas est actif à la fois; chaque pas est une mémoire (contacteur auxiliaire avec auto-maintien).",
+  "formel": "Pas n = (Pas n−1 · Condition + Pas n) · NON Pas n+1",
+  "verhalten": "Un nouveau pas ne s'active qu'à partir du précédent et l'efface; ainsi l'ordre est conservé.",
+  "einsatz": "Séquences de traitement, feux de circulation, guirlandes lumineuses, étape préliminaire à GRAFCET et automate programmable.",
+  "fehler": "Si l'effacement du pas précédent est omis, plusieurs pas sont actifs simultanément."
+ },
+ "f8.Quittierung": {
+  "titel": "Circuit de quittance",
+  "was": "Une perturbation est signalée par une lampe et une sirène; l'opérateur quitte avec un bouton-poussoir et éteint ainsi la sirène.",
+  "formel": "Avertisseur = défaut · K̅; K = (S_{acq} + K) · défaut",
+  "verhalten": "Après la quittance, la lampe reste allumée jusqu'à ce que la perturbation soit éliminée; ensuite, le relais de quittance se désactive également.",
+  "einsatz": "Signaux de perturbation sur les machines et les installations, centrales d'alarme.",
+  "fehler": "Si le relais de quittance se maintient sans la perturbation, la perturbation suivante ne sera plus signalée acoustiquement."
+ },
+ "f9.dec38": {
+  "titel": "3-vers-8-décodeur",
+  "was": "Active exactement un des huit sorties à 1, en fonction du nombre binaire à 3 bits en entrée.",
+  "formel": "Y_k = 1 pour k = A0 + 2·A1 + 4·A2",
+  "verhalten": "Toujours un seul sortie est à 1; les entrées ont les poids 1, 2 et 4.",
+  "einsatz": "Décodeur d'adresse, lumière tournante avec compteur, sélection de huit appareils.",
+  "fehler": "Avec 3 entrées, il y a 2^3 = 8 sorties, pas 6."
+ },
+ "f9.demux4": {
+  "titel": "1-zu-4-Démultiplexeur",
+  "was": "Distributeur de données: achemine l'entrée de données D vers l'un des quatre sorties.",
+  "formel": "Y_k = D pour k = S0 + 2·S1, sinon Y = 0",
+  "verhalten": "Les entrées de commande sélectionnent la sortie qui transmet le niveau de D.",
+  "einsatz": "Distribuer un signal successivement à plusieurs récepteurs.",
+  "fehler": "Sans D = 1, toutes les sorties restent 0, même si un canal est sélectionné."
+ },
+ "f9.prio": {
+  "titel": "Priorités codificateur",
+  "was": "Émet le numéro de l'entrée active la plus élevée sous forme de nombre binaire.",
+  "formel": "A1 A0 = plus grand k avec E_k = 1; V = E0 ∨ E1 ∨ E2 ∨ E3",
+  "verhalten": "Si plusieurs entrées sont à 1, seule celle avec le plus grand numéro est prise en compte. V indique qu'une demande est présente.",
+  "einsatz": "Contrôle des interruptions, priorité en cas de messages d'erreur.",
+  "fehler": "Sans V, A = 00 pour « aucune demande » et « E0 actif » ne sont pas distinguables."
+ },
+ "f9.add4": {
+  "titel": "Additionneur 4 bits",
+  "was": "Quatre additionneurs complets avec chaîne de retenue dans un composant.",
+  "formel": "Σ = A + B + CI (0 … 31), CO = retenue de la position 3",
+  "verhalten": "La retenue circule de la position 0 à la position 3; au-delà de 15, CO = 1.",
+  "einsatz": "Unités arithmétiques, additionneurs/soustracteurs en complément à deux.",
+  "fehler": "Ne pas laisser CI ouvert: il doit être à 0 ou à 1 lors de la soustraction."
+ },
+ "f9.vergl4": {
+  "titel": "Comparateur 4 bits",
+  "was": "Compare deux nombres binaires 4 bits A et B.",
+  "formel": "A>B, A=B, A<B avec A = A0 + 2·A1 + 4·A2 + 8·A3",
+  "verhalten": "Un seul des trois sorties est 1; le bit de poids fort inégal décide.",
+  "einsatz": "Code d'accès, comparaison de valeur seuil et de consigne.",
+  "fehler": "Ne pas inverser les bits: A3 et B3 ont la pondération 8."
+ },
+ "f9.wuerfel": {
+  "titel": "Affichage de dé",
+  "was": "Sept points lumineux en disposition de dé, commandés en quatre groupes.",
+  "formel": "Augen = a + 2·b + 2·c + 2·d",
+  "verhalten": "a est le point central, b et c les deux diagonales, d la paire centrale.",
+  "einsatz": "Dé électronique, affichages de jeu.",
+  "fehler": "Les groupes sont câblés de manière fixe : un point d'angle isolé ne peut pas être commandé."
+ },
+ "f9.demorgan": {
+  "titel": "Loi de De Morgan",
+  "was": "Une négation sur une combinaison peut être distribuée aux entrées, en échangeant ET et OU.",
+  "formel": "Barre sur (A ∧ B) = A̅ ∨ B̅; Barre sur (A ∨ B) = A̅ ∧ B̅",
+  "verhalten": "NAND correspond à un OU avec des entrées négatives, NOR à un ET avec des entrées négatives.",
+  "einsatz": "Simplifier les circuits, convertir en technologie NAND ou NOR.",
+  "fehler": "Ne pas oublier de changer ∧ en ∨ lors de la transformation."
+ },
+ "f9.universal": {
+  "titel": "NAND et NOR comme éléments universels",
+  "was": "On ne peut pas construire des éléments NON, ET et OU uniquement avec des éléments NAND (ou uniquement avec des éléments NOR).",
+  "formel": "A̅ = Surbarrement sur (A ∧ A); A ∧ B = NON(NAND); A ∨ B = NAND(A̅, B̅)",
+  "verhalten": "Un NAND avec des entrées connectées agit comme un NON; ainsi, tous les autres éléments sont créés.",
+  "einsatz": "Un seul type de composant pour tout le circuit réduit les stocks et l'espace.",
+  "fehler": "Les doubles négations successives s'annulent et peuvent être omises."
+ },
+ "f9.dnf": {
+  "titel": "Forme normale disjonctive (FND)",
+  "was": "Combinaison OU de tous les termes ET (minterms) des lignes avec Y = 1.",
+  "formel": "Y = Σ Minterme, z. B. A̅∧B∧C ∨ A∧B̅∧C ∨ A∧B∧C",
+  "verhalten": "La FND découle directement de la table de vérité; elle peut ensuite être simplifiée.",
+  "einsatz": "Obtenir une fonction de commutation à partir d'une table de vérité.",
+  "fehler": "La FND est correcte, mais rarement la forme la plus courte."
+ },
+ "f9.paritaet": {
+  "titel": "Parité de contrôle",
+  "was": "Chaîne XOR qui indique si un nombre impair de uns est présent.",
+  "formel": "P = A ⊕ B ⊕ C ⊕ D",
+  "verhalten": "Chaque bit modifié inverse P.",
+  "einsatz": "Détection d'erreurs lors de la transmission de données.",
+  "fehler": "Deux erreurs simultanées s'annulent et restent non détectées."
+ },
+ "f9.zweierkomplement": {
+  "titel": "Complément à deux",
+  "was": "Nombre négatif comme complément de tous les bits plus 1; la soustraction devient une addition.",
+  "formel": "A − B = A + B̅ + 1 (4 Bit: Ergebnis mod 16)",
+  "verhalten": "Avec des portes XOR à l'entrée B et CI = M, un additionneur commute entre plus (M = 0) et moins (M = 1).",
+  "einsatz": "Unités arithmétiques dans les processeurs.",
+  "fehler": "CO = 1 signifie lors de la soustraction „pas d'emprunt“, pas de débordement."
+ },
+ "f9.gray": {
+  "titel": "Code Gray",
+  "was": "Code où les valeurs voisines ne diffèrent que d'un bit.",
+  "formel": "G_k = B_{k+1} ⊕ B_k; B_k = B_{k+1} ⊕ G_k",
+  "verhalten": "Lors du comptage, seul un chiffre change; les valeurs intermédiaires lors de la commutation sont supprimées.",
+  "einsatz": "Capteur rotatif, mesure d'angle et de distance.",
+  "fehler": "Le code Gray n'est pas un code binaire: pour calculer, il faut d'abord le reconvertir."
+ },
+ "f9.masterslave": {
+  "titel": "Principe maître-esclave",
+  "was": "Deux bascules en série, ouvertes à tour de rôle.",
+  "formel": "C = 0: Maître ouvert; C = 1: Esclave ouvert, Maître bloqué",
+  "verhalten": "La sortie ne change que lors du passage de C à 1; ainsi, un contrôle de niveau devient un contrôle de front.",
+  "einsatz": "Structure interne des bascules commandées par front.",
+  "fehler": "Les deux bascules au même niveau de synchronisation donnent une seule bascule perméable."
+ },
+ "f9.entprellen": {
+  "titel": "Antirebond",
+  "was": "Un bascule RS au contact inverse supprime les impulsions de rebond d'un bouton-poussoir.",
+  "formel": "Q = 1 après le premier contact sur S, Q = 0 seulement après contact sur R",
+  "verhalten": "Si le contact sur S rebondit, le bascule est seulement mis plusieurs fois ; Q reste 1.",
+  "einsatz": "Bouton-poussoir avant compteurs et entrées de front.",
+  "fehler": "Sans antirebond, un compteur compte chaque impulsion de rebond."
+ },
+ "f9.modulo": {
+  "titel": "Compteur modulo",
+  "was": "Compteur qui recommence à 0 après un nombre déterminé d'états.",
+  "formel": "Modulo m: n = 0 … m − 1; Réinitialisation à l'état m",
+  "verhalten": "Un élément reconnaît l'état m et réinitialise immédiatement; m n'apparaît que très brièvement.",
+  "einsatz": "Horloges (Modulo 6, 10, 12, 60), dés.",
+  "fehler": "Seuls les bits liés sont ceux qui sont à 1 pour m et qui n'ont jamais été simultanément à 1 auparavant."
+ },
+ "f9.ringzaehler": {
+  "titel": "Compteur en anneau et compteur Johnson",
+  "was": "Registre à décalage avec rétroaction: directe (anneau) ou inversée (Johnson).",
+  "formel": "Anneau: DS = Q3 (4 états); Johnson: DS = Q̅3 (8 états)",
+  "verhalten": "Le compteur en anneau fait circuler un 1, le compteur Johnson se remplit de 1 et se vide.",
+  "einsatz": "Lumière clignotante, distributeur de rythme, diviseur par 4 ou 8.",
+  "fehler": "Un compteur en anneau composé uniquement de zéros reste bloqué: il a besoin d'une impulsion de départ."
+ },
+ "f9.schrittkette": {
+  "titel": "Chaîne de pas",
+  "was": "Commande séquentielle, où un seul pas est actif à la fois.",
+  "formel": "Activer le pas k : pas k−1 ∧ condition de passage au pas suivant ; réinitialiser : pas k+1",
+  "verhalten": "Le pas suivant efface le précédent ; ainsi, un seul pas peut être actif à la fois.",
+  "einsatz": "Séquences de machines, GRAFCET, programmes d'automates programmables.",
+  "fehler": "Si la réinitialisation est absente, plusieurs pas restent actifs simultanément."
+ },
+ "f9.vorwahl": {
+  "titel": "Compteur préréglé",
+  "was": "Compteur rétrograde qui compte à rebours à partir d'une valeur de départ chargée jusqu'à 0 puis s'arrête.",
+  "formel": "n = Vorwahl − Zahl der Takte, Stopp bei n = 0",
+  "verhalten": "Un OU sur tous les bits détecte n ≠ 0 et libère l'horloge; à 0, il la bloque.",
+  "einsatz": "Quantités, minuteurs, compte à rebours.",
+  "fehler": "Sans blocage, le compteur passe de 0 à 15."
+ },
+ "f10.dreipunkt": {
+  "titel": "Régulateur à trois points (Marche/Arrêt/Arrêt, Chauffage/Arrêt/Refroidissement)",
+  "was": "Régulateur discontinu avec trois positions de commutation: grandeur de commande positive, nulle et négative. À l'intérieur de la zone morte X_t autour de e = 0, la sortie reste nulle.",
+  "formel": "y = y_Auf pour e > X_t/2; y = 0 pour |e| < X_t/2; y = y_Zu pour e < −X_t/2 (chaque fois avec écart de réglage)",
+  "verhalten": "Avec un servomoteur (I-Strecke), la vanne s'ouvre ou se ferme et s'arrête dès que x se trouve dans la zone morte.",
+  "einsatz": "Vannes mélangeuses et clapets avec servomoteur dans la technique de chauffage et de ventilation, climatiseurs avec chauffage et refroidissement.",
+  "fehler": "Si la zone morte est plus étroite qu'une étape de déplacement, le moteur oscille en permanence entre Marche et Arrêt."
+ },
+ "f10.totzone": {
+  "titel": "Zone morte (seuil de réponse)",
+  "was": "Élément caractéristique non linéaire: Petites valeurs d'entrée dans ±b n'ont aucun effet, au-delà, la sortie suit avec l'écart b.",
+  "formel": "y = 0 pour |e| ≤ b; y = e − b pour e > b; y = e + b pour e < −b",
+  "verhalten": "Un sinus à l'entrée apparaît à la sortie avec un centre coupé et une amplitude plus petite.",
+  "einsatz": "Jeu dans l'engrenage, frottement statique d'une vanne, seuil de réponse d'un capteur, position centrale d'un joystick.",
+  "fehler": "Une zone morte dans la boucle de régulation provoque un petit écart permanent ou une oscillation lente."
+ },
+ "f10.schalter": {
+  "titel": "Interrupteur dans le chemin du signal",
+  "was": "Transmet un signal (fermé) ou met la sortie à zéro (ouvert). Cela permet d'ouvrir ou de fermer une boucle de régulation pendant le fonctionnement.",
+  "formel": "fermé: y = e; ouvert: y = 0",
+  "verhalten": "Lors de l'ouverture de la rétroaction, la régulation devient une commande; x prend alors la valeur du circuit ouvert.",
+  "einsatz": "Commutation manuelle/automatique sur le régulateur compact, mesure de la réponse indicielle de la boucle ouverte.",
+  "fehler": "Lors de la commutation, la grandeur de commande saute si la commutation n'est pas progressive."
+ },
+ "f10.zusammenschaltung": {
+  "titel": "Combinaison de blocs fonctionnels",
+  "was": "Les blocs peuvent être connectés en série, en parallèle ou avec rétroaction. Le résultat est un nouveau bloc fonctionnel avec sa propre réponse indicielle.",
+  "formel": "Série G = G_1 · G_2; parallèle G = G_1 + G_2; Contre-réaction G = G_1/(1 + G_1 · G_2)",
+  "verhalten": "Le montage en parallèle de P, I et D donne des régulateurs PI, PD et PID; la contre-réaction rend un bloc plus rapide et plus petit.",
+  "einsatz": "Construction de régulateurs à partir d'amplificateurs opérationnels, modélisation d'un processus à partir de sous-processus.",
+  "fehler": "Lors de la rétroaction, faire attention au signe au point de sommation: + au lieu de − donne une contre-réaction."
+ },
+ "f10.rueckfuehrung": {
+  "titel": "Contre-réaction et rétroaction",
+  "was": "La contre-réaction renvoie la sortie avec un signe négatif vers l'entrée et stabilise. La rétroaction la renvoie positivement et amplifie le signal.",
+  "formel": "PT1 avec contre-réaction: K_g = K/(1 + K), T_g = T/(1 + K); élément I avec contre-réaction: PT1 avec T = 1/K_I",
+  "verhalten": "En contre-réaction, le signal atteint plus rapidement une valeur finale plus petite; en rétroaction, il croît jusqu'à ce qu'une limitation intervienne.",
+  "einsatz": "Contre-réaction dans l'amplificateur et dans chaque boucle de régulation; rétroaction dans le déclencheur de Schmitt et dans la rétroaction microphone–haut-parleur.",
+  "fehler": "Une erreur de signe au point de sommation transforme une boucle de régulation en circuit basculant ou oscillant."
+ },
+ "f10.frequenzgang": {
+  "titel": "Réponse à un signal sinusoïdal",
+  "was": "Un élément linéaire répond à un sinus par un sinus de même fréquence, mais d'amplitude et de phase différentes après le régime permanent.",
+  "formel": "PT1: Amplitudenverhältnis 1/√(1 + (ω·T)²), Phase φ = −arctan(ω·T); bei ω = 1/T: 0,707 und −45°",
+  "verhalten": "Plus la fréquence est élevée, plus la sortie d'un élément PT1 est petite et retardée.",
+  "einsatz": "Filtre passe-bas, filtrage de signaux de mesure, diagramme de Bode d'une boucle de régulation.",
+  "fehler": "Lire l'amplitude et la phase seulement après le régime permanent, pas pendant les premières périodes."
+ },
+ "f10.wendetangente": {
+  "titel": "Tangente de changement (T_u et T_g)",
+  "was": "Pour les systèmes d'ordre supérieur, on applique une tangente au point d'inflexion de la réponse indicielle. Son intersection avec la ligne nulle donne le temps de retard T_u, la distance jusqu'à l'intersection avec la valeur finale donne le temps de réglage T_g.",
+  "formel": "trois PT1 identiques (T) : T_u ≈ 0,8 · T, T_g ≈ 3,7 · T; bonne régulation T_g/T_u > 10, difficile < 3",
+  "verhalten": "La réponse indicielle commence horizontalement, monte en forme de S et atteint la valeur finale sans dépassement.",
+  "einsatz": "Paramètres pour les règles de réglage de Ziegler-Nichols ou Chien-Hrones-Reswick; remplacement du système par un PT1 avec temps mort.",
+  "fehler": "Appliquer la tangente exactement au point d'inflexion; de petites erreurs modifient fortement T_u."
+ },
+ "f10.stabilitaet": {
+  "titel": "Stabilité et limite de stabilité",
+  "was": "Une boucle de régulation est stable si les oscillations s'amortissent après un changement. À la limite de stabilité (K_P = K_krit), elle oscille en permanence avec la période T_krit.",
+  "formel": "trois mêmes PT1 avec régulateur P: K_krit = 8/K_S, T_krit = 2·π·T/√3 ≈ 3,63 · T",
+  "verhalten": "En dessous de K_krit, les oscillations s'amortissent, au-dessus, elles croissent jusqu'à la limitation.",
+  "einsatz": "Essai d'oscillation selon Ziegler-Nichols; sifflements de rétroaction; oscillations des chauffages mal réglés.",
+  "fehler": "Le temps mort et les nombreuses temporisations réduisent K_krit; un K_P trop grand rend toute boucle instable."
+ },
+ "f10.windup": {
+  "titel": "Wind-up de la composante I",
+  "was": "Si la grandeur de commande est à la limite, une simple composante I continue à intégrer. Si l'écart devient plus petit, elle doit d'abord être réduite, x oscille donc largement au-delà.",
+  "formel": "Solution (Anti-Wind-up) : Arrêter l'intégration tant que y est limité et e continue à pousser dans la même direction",
+  "verhalten": "Sans Anti-Wind-up, grande oscillation et temps d'établissement long ; avec Anti-Wind-up, x se stabilise presque sans oscillation.",
+  "einsatz": "Démarrage de moteurs, chauffage de fours, vannes en butée ; chaque régulateur compact possède une fonction Anti-Wind-up.",
+  "fehler": "Le Wind-up n'apparaît qu'avec de grands sauts de consigne ; en régime de petits signaux, on ne le voit pas."
+ },
+ "f10.kaskade": {
+  "titel": "Régulation en cascade",
+  "was": "Deux boucles de régulation imbriquées: Le régulateur extérieur (de référence) fixe la consigne du régulateur intérieur (suiveur). La boucle intérieure est rapide et compense les perturbations près de l'organe de commande.",
+  "formel": "innen T_i klein; außen gilt der innere Kreis näherungsweise als PT1 mit T_i",
+  "verhalten": "Les perturbations dans la boucle intérieure n'affectent presque pas la grandeur réglée; la consigne de la boucle intérieure peut être limitée.",
+  "einsatz": "Régulateur de courant dans le régulateur de vitesse d'un entraînement, régulateur de débit dans le régulateur de température, régulation de position d'axes.",
+  "fehler": "Toujours régler d'abord la boucle intérieure, puis la boucle extérieure; la boucle intérieure doit être nettement plus rapide."
+ },
+ "f10.vorsteuerung": {
+  "titel": "Préaction et compensation des perturbations",
+  "was": "En plus du régulateur, une partie connue de la grandeur de commande est injectée directement : à partir de la consigne (préaction) ou à partir d'une perturbation mesurée (compensation des perturbations).",
+  "formel": "Préaction y_v = w/K_S; Compensation y_z = −z (en cas de perturbation à l'entrée de la boucle)",
+  "verhalten": "Le régulateur ne doit plus compenser que le reste ; x suit plus rapidement et les perturbations ont peu d'effet.",
+  "einsatz": "Régulation de chauffage avec capteur de température extérieure, préaction de la vitesse de rotation et du couple dans les machines-outils.",
+  "fehler": "Une mauvaise préaction détériore la boucle ; le régulateur reste toujours nécessaire en plus."
  }
 };
