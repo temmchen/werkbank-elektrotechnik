@@ -34,11 +34,13 @@ function fuelle() {
   const q = (suche.value ?? '').trim().toLowerCase();
   let html = '', treffer = 0;
   for (const ber of bereiche) {
-    if (!ber.bauteile.length) continue;
+    if (!ber.bauteile.length && !ber.auch?.length) continue;
     const passt = (d) => !q || [d.name?.de, d.name?.fr, d.typ, d.kb].some((x) => String(x ?? '').toLowerCase().includes(q));
     const gruppen = (ber.gruppen?.length ? ber.gruppen : [{ id: null, name: ber.name }]).map((g) => ({ g, teile: ber.bauteile.filter((d) => (g.id == null || d.gruppe === g.id) && passt(d)) }));
     const ohne = ber.bauteile.filter((d) => passt(d) && !(ber.gruppen ?? []).some((g) => g.id === d.gruppe));
     if (ber.gruppen?.length && ohne.length) gruppen.push({ g: { name: { de: 'Weitere', fr: 'Autres' } }, teile: ohne });
+    // Grundbauteile, die zu diesem Bereich gehören, stehen unter denselben Gruppennamen wie bei den Grundbauteilen
+    for (const g of ber.auchGruppen ?? []) gruppen.push({ g, teile: (ber.auch ?? []).filter((d) => d.gruppe === g.id && passt(d)) });
     const zahl = gruppen.reduce((n, x) => n + x.teile.length, 0); if (!zahl) continue;
     treffer += zahl;
     const offen = q || offeneBereiche.has(ber.id);

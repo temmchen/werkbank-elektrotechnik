@@ -13,3 +13,15 @@ for (const b of bereiche) {
   for (const k in b.steckbriefe) { if (steckbriefe[k]) throw new Error('Steckbrief doppelt: ' + k); steckbriefe[k] = b.steckbriefe[k]; }
 }
 for (const k in fr) if (steckbriefe[k]) steckbriefe[k].fr = fr[k];
+
+// Grundbauteile, die ein Bereich zusätzlich in seiner eigenen Liste zeigt: alles, was seine Schaltungen verwenden,
+// dazu Messgeräte und Beschriftung. So liegen z. B. bei der Wechselstromtechnik R, L, C und die Quelle gleich dabei.
+const immer = { f2: [], f3: [], f4: ['FG', 'Poti', 'TasterS', 'Wechsler'], f5: [], f6: ['Schalter'], f7: ['Wechsler'] };
+for (const b of bereiche) {
+  if (b === basis) continue;
+  const w = new Set();
+  for (const e of b.beispiele ?? []) for (const t of e.schaltung?.bauteile ?? []) if (katalog[t.typ]?.bereich === 'basis') w.add(t.typ);
+  if (immer[b.id]) for (const typ of [...immer[b.id], 'Masse', 'VM', 'AM', 'WM', 'Tastkopf', 'Text']) w.add(typ);
+  b.auch = basis.bauteile.filter((d) => w.has(d.typ));
+  b.auchGruppen = basis.gruppen;
+}
