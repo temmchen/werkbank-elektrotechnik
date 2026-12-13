@@ -1,0 +1,14 @@
+{
+  "name": "werkbank-zugang",
+  "private": true,
+  "description": "Zugangs-Server der Werkbank Elektrotechnik (Cloudflare Worker mit Durable Object)",
+  "type": "module",
+  "scripts": {
+    "lokal": "wrangler dev --local",
+    "test": "node --test ../tests/zugang*.test.mjs",
+    "ablauf": "node tests/ablauf-lokal.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}

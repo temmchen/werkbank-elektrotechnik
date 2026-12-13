@@ -7,7 +7,7 @@ const ber = bereiche.find((b) => b.id === bid); if (!ber) { console.log('Bereich
 for (const bsp of ber.beispiele) {
   if (eid && bsp.id !== eid) continue;
   const s = structuredClone(bsp.schaltung), sim = new Simulation(s, katalog, bsp.sim ?? {});
-  for (const a of bsp.ablauf ?? []) { sim.weiter(Math.max(0, a.t - sim.t)); sim.bedienen(s.bauteile.find((b) => b.name === a.name).id, a.aktion); }
+  for (const a of bsp.ablauf ?? []) { sim.weiter(Math.max(0, a.t - sim.t)); sim.bedienen((s.bauteile.find((b) => b.name === a.name && katalog[b.typ]?.bedien) ?? s.bauteile.find((b) => b.name === a.name))?.id, a.aktion); }
   sim.weiter(Math.max(0, (T ?? bsp.dauer ?? sim.fenster) - sim.t));
   console.log(`\n== ${bsp.id} · ${bsp.titel?.de} · Modus ${sim.modus} · t = ${fmt(sim.t, 's')} · Meldungen: ${JSON.stringify(sim.meldungen)}`);
   for (const b of s.bauteile) {

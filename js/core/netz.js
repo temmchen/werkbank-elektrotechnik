@@ -20,7 +20,7 @@ export function quellwert(e, t) {
     case 'rechteck': { const x = ((f * t + (e.phi ?? 0) / 360) % 1 + 1) % 1; return off + (x < (e.tast ?? 0.5) ? U : (e.unten ?? -U)); }
     case 'dreieck': { const x = ((f * t + (e.phi ?? 0) / 360) % 1 + 1) % 1; return off + U * (x < 0.25 ? 4 * x : x < 0.75 ? 2 - 4 * x : 4 * x - 4); }
     case 'puls': return off + (t >= (e.t0 ?? 0) && t < (e.t1 ?? Infinity) ? U : 0);
-    case 'pwm': { const x = ((f * t) % 1 + 1) % 1; return off + (x < (e.tast ?? 0.5) ? U : 0); }
+    case 'pwm': { const x = ((f * t + (e.phi ?? 0) / 360) % 1 + 1) % 1; return off + (x < (e.tast ?? 0.5) ? U : 0); }
     default: return U;
   }
 }
@@ -282,7 +282,7 @@ function loeseReell(netz, c, mem) {
       erg.el[e.id] = { u, i: x[e.j], p: 0, w: [{ u, i: x[e.j] }, { u: u2, i: -e.ue * x[e.j] }] };
       continue;
     }
-    if (e.art === 'OP') { erg.el[e.id] = { u, i: x[e.j], p: 0, zust: m.zust }; continue; }
+    if (e.art === 'OP') { erg.el[e.id] = { u, i: -x[e.j], p: 0, zust: m.zust }; continue; }   // i = Strom aus dem Ausgang in die Last
     i = strom(e, v, x, c, m);
     erg.el[e.id] = { u, i, p: u * i };
     if (m.zust) erg.el[e.id].zust = m.zust;

@@ -24,7 +24,8 @@ export class Digitalwerk {
         const e = {}; for (const [p, n] of teil.ein) e[p] = this.netz.get(n) ? 1 : 0;
         teil.e = e;
         const a = teil.d.schritt(e, teil.z, teil.b, t) ?? {};
-        for (const [p, n] of teil.aus) { const v = a[p] ? 1 : 0; teil.a[p] = v; if (this.netz.get(n) !== v) neu.push([n, v]); }
+        // gleichzeitig schalten; schwingt eine symmetrische Rückkopplung (RS aus zwei NOR beim Einschalten), der Reihe nach
+        for (const [p, n] of teil.aus) { const v = a[p] ? 1 : 0; teil.a[p] = v; if (this.netz.get(n) !== v) { neu.push([n, v]); if (it > 60) this.netz.set(n, v); } }
       }
       if (!neu.length) return;
       for (const [n, v] of neu) this.netz.set(n, v);

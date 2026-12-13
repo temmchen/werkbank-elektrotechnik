@@ -1,5 +1,5 @@
 // Jedes Beispiel jedes Bereichs muss ladbar und rechenbar sein; Sollwerte (bsp.soll) werden geprüft.
-// soll: [{ name:'R1', groesse:'u'|'i'|'p'|'q'|'s'|'phi'|'y'|'U'|'I'|'P'|'Um'|'Im'|'an'|'pegel.<pin>'|'z.<feld>', wert, tol (relativ, Vorgabe 0.01), abs }]
+// soll: [{ name:'R1', groesse:'u'|'i'|'p'|'q'|'s'|'phi'|'y'|'U'|'I'|'P'|'Um'|'Im'|'an'|'leistung' (Wattmeter)|'pegel.<pin>'|'z.<feld>', wert, tol (relativ, Vorgabe 0.01), abs }]
 // ablauf: [{ t, name, aktion:'druck'|'los'|'klick' }], dauer: Sekunden (Vorgabe: ein Fenster)
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { bereiche, katalog } from '../js/bereiche/index.js';
@@ -27,7 +27,7 @@ for (const ber of bereiche) {
       const g = sim.verb.gruppe.get(b.id + '.' + p.id); const draht = (s.draehte ?? []).some((d) => d.punkte.some((q) => sim.verb.punkte.get(q[0] + ',' + q[1]) === g));
       assert.ok(draht || zahl.get(g) > 1 || katalog[b.typ].offenErlaubt?.includes(p.id), `${b.name}.${p.id} ist nicht angeschlossen`);
     }
-    for (const a of bsp.ablauf ?? []) { sim.weiter(Math.max(0, a.t - sim.t)); assert.ok(sim.bedienen(s.bauteile.find((b) => b.name === a.name)?.id, a.aktion), `Bedienen ${a.name}`); }
+    for (const a of bsp.ablauf ?? []) { sim.weiter(Math.max(0, a.t - sim.t)); assert.ok(sim.bedienen((s.bauteile.find((b) => b.name === a.name && katalog[b.typ]?.bedien) ?? s.bauteile.find((b) => b.name === a.name))?.id, a.aktion), `Bedienen ${a.name}`); }
     sim.weiter(Math.max(0, (bsp.dauer ?? sim.fenster) - sim.t));
     const schlimm = sim.meldungen.filter((m) => !(bsp.meldungErlaubt ?? []).includes(m.art));
     assert.deepEqual(schlimm, [], 'Meldungen');
@@ -35,7 +35,8 @@ for (const ber of bereiche) {
       const b = s.bauteile.find((x) => x.name === so.name && (!so.typ || x.typ === so.typ)); assert.ok(b, `Soll: ${so.name} fehlt`);
       const w = sim.wert(so.el ? b.id + '.' + so.el : b.id) ?? {}; let ist;
       if (so.groesse === 'an') ist = b.z.an ? 1 : 0;
-      else if (so.groesse.startsWith('z.')) ist = +b.z[so.groesse.slice(2)] || 0;
+      else if (so.groesse === 'leistung') ist = katalog[b.typ].leistung?.(b, sim);
+      else if (so.groesse.startsWith('z.')) ist = +(b.z[so.groesse.slice(2)] ?? w.z?.[so.groesse.slice(2)]) || 0;
       else if (so.groesse.startsWith('pegel.')) ist = w.pegel?.[so.groesse.slice(6)];
       else if (['U', 'I', 'P', 'Um', 'Im'].includes(so.groesse)) ist = sim.kennwerte(so.el ? b.id + '.' + so.el : b.id)?.[so.groesse];
       else ist = w[so.groesse];

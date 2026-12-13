@@ -1,0 +1,6 @@
+# Vorlage für lokale Testwerte: kopieren nach .dev.vars (steht in .gitignore) und eigene Testwerte eintragen.
+# Nur für `npm run lokal` – im Betrieb setzt man die Geheimnisse mit `npx wrangler secret put …`.
+SIGNATUR=hier-einen-langen-testwert-eintragen-mindestens-16-zeichen
+EINRICHTUNG=hier-einen-test-einrichtungscode
+RP_ID=localhost
+JURISDICTION=

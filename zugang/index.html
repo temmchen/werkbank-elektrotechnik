@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0f2236">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Freigabe">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Freigabe – Werkbank Elektrotechnik</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="symbol-180.png">
+  <link rel="icon" type="image/png" href="symbol-180.png">
+  <link rel="stylesheet" href="freigabe.css">
+  <script type="module" src="../js/zugang/freigabe.js"></script>
+</head>
+<body>
+  <header class="kopf">
+    <h1 id="titel">Freigabe</h1>
+    <button type="button" id="sprache" class="klein">FR</button>
+    <button type="button" id="abmelden" class="klein" hidden>Abmelden</button>
+  </header>
+
+  <div id="alarm" class="alarm" hidden role="status" aria-live="assertive"></div>
+  <p id="meldung" class="meldung" role="status" aria-live="polite"></p>
+
+  <main id="inhalt">
+    <noscript>JavaScript wird benötigt. / JavaScript est nécessaire.</noscript>
+  </main>
+
+  <div id="qr-ebene" class="qr-ebene" hidden>
+    <div class="qr-blatt">
+      <h2 id="qr-titel"></h2>
+      <div id="qr-bild" class="qr-bild"></div>
+      <p id="qr-hinweis" class="qr-hinweis"></p>
+      <p id="qr-adresse" class="qr-adresse"></p>
+      <div class="qr-knoepfe">
+        <button type="button" id="qr-drucken"></button>
+        <button type="button" id="qr-kopieren"></button>
+        <button type="button" id="qr-schliessen"></button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -57,7 +57,7 @@ export class Simulation {
   // ------------------------------------------------------------ Rechnen
   loese() {
     if (this.schmutz) { this.baue(); this.zl?.setzeNetz(this.netz); }
-    if (!this.analog) return;
+    if (!this.analog) { this.pruefeFehler(null); return; }
     if (this.modus === 'gleich') this.erg = dc(this.netz, this.mem);
     else if (this.modus === 'wechsel') { this.zeigerErg = ac(this.netz, this.f); this.erg = this.zeigerErg; }
     this.klemmen(this.erg);
@@ -107,12 +107,14 @@ export class Simulation {
       this.pruefeFehler(this.erg);
       return;
     }
-    for (let schutz = 0; schutz < 10000; schutz++) {
-      const tn = Math.min(ziel, this.schaltwerk.naechstes());
+    for (let schutz = 0; schutz < 2000000; schutz++) {
+      // Digitalteil in kleinen Schritten, damit keine Taktflanke verloren geht
+      const tn = Math.min(ziel, this.schaltwerk.naechstes(), this.digital.aktiv ? this.t + (this.opt.dtDigital ?? 1e-3) : Infinity);
       this.regelBis(tn); this.t = Math.max(this.t, tn);
       const neu = this.schaltwerk.faellig(this.t);
       if (neu) this.schmutz = true;
       if (neu || this.schmutz || schutz === 0) { this.digital.weiter(this.t); this.loese(); this.nachSchaltwerk(); this.schreibe(); }
+      else if (this.digital.aktiv) { this.digital.weiter(this.t); this.schreibe(); }
       if (this.t >= ziel - 1e-12 && this.schaltwerk.naechstes() > this.t) break;
     }
     this.digital.weiter(this.t); this.puffere(this.erg); this.schreibe();
@@ -142,7 +144,9 @@ export class Simulation {
     if (this.kat[this.s.bauteile.find((b) => b.id === id)?.typ]?.signal) return { y: this.regel.ausgang(id), e: this.regel.eingang(id) };
     const r = this.erg?.el?.[id]; if (!r) return null;
     if (this.modus !== 'wechsel') return r;
-    const U = bet(r.u), I = bet(r.i); let phi = (arg(r.u) - arg(r.i)) * 180 / Math.PI; phi = ((phi + 540) % 360) - 180;
+    const U = bet(r.u), I = bet(r.i), qu = this.kat[this.s.bauteile.find((b) => b.id === id)?.typ]?.quelle;
+    // φ = φu − φi; bei Quellen im Erzeugerpfeil (Strom aus dem Pluspol), damit dort der Winkel der Gesamtschaltung steht
+    let phi = (arg(r.u) - arg(r.i)) * 180 / Math.PI + (qu ? 180 : 0); phi = ((phi + 540) % 360) - 180;
     return { u: U, i: I, p: r.s.re, q: r.s.im, s: U * I, phi: U < 1e-12 || I < 1e-12 ? 0 : phi, zeiger: { u: r.u, i: r.i }, w: r.w };
   }
   zeiger(id) { const r = this.zeigerErg?.el?.[id]; return r ? { u: r.u, i: r.i, s: r.s, w: r.w } : null; }

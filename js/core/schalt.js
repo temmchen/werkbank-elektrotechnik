@@ -36,8 +36,10 @@ export class Schaltwerk {
   // modus 'zeit' | 'gleich' | 'wechsel'. dt nur im Zeitverlauf.
   nach(wert, t, modus, dt = 0) {
     for (const g of this.geber) {
-      const b = g.b, w = wert(b.id) ?? { u: 0, i: 0 }, sch = g.sch;
+      const b = g.b, sch = g.sch; let w = wert(b.id) ?? { u: 0, i: 0 };
       if (sch.art === 'schutz') {
+        // mehrpolige Schutzgeräte: größter Strom aller Pole (schalt.pole = ['', 'p2', 'p3'] → Grundelemente bid, bid.p2, bid.p3)
+        if (sch.pole) w = { u: w.u, i: Math.max(...sch.pole.map((p) => Math.abs(wert(p ? b.id + '.' + p : b.id)?.i ?? 0))) };
         const zu = Math.abs(w.i) > (b.p.In ?? 1) * (sch.faktor ?? 1.2), ie = modus === 'zeit' ? Math.abs(w.i) : Math.abs(w.i);
         if (modus === 'zeit') { g.huell = Math.max(ie, g.huell * Math.exp(-dt / TAU)); }
         const ueber = modus === 'zeit' ? g.huell > (b.p.In ?? 1) * (sch.faktor ?? 1.2) * (b.p.ac === false ? 1 : Math.SQRT2) : zu;

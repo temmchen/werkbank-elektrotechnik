@@ -1,0 +1,32 @@
+// Symbole der Bedienleisten (viewBox 24 × 24, Strich in currentColor).
+const P = (d) => `<path d="${d}"/>`;
+const FORMEN = {
+  neu: P('M6 3h8l4 4v14H6z') + P('M14 3v4h4M12 10v7M8.5 13.5h7'),
+  oeffnen: P('M3 7h6l2 2h10v10H3z') + P('M3 7V5h6'),
+  speichern: P('M5 4h11l3 3v13H5z') + P('M8 4v5h7V4M8 20v-6h8v6'),
+  export: P('M12 3v12M7.5 7.5L12 3l4.5 4.5') + P('M5 13v7h14v-7'),
+  drucken: P('M7 9V4h10v5') + P('M5 9h14v7h-2M7 16H5V9') + P('M7 13h10v7H7z'),
+  zurueck: P('M9 14L4 9l5-5') + P('M4 9h10a5.5 5.5 0 0 1 0 11h-3'),
+  vor: P('M15 14l5-5-5-5') + P('M20 9H10a5.5 5.5 0 0 0 0 11h3'),
+  start: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>',
+  pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/>',
+  schritt: '<path d="M5 5v14l9-7z" fill="currentColor"/>' + P('M17 5v14'),
+  reset: P('M4.5 12a7.5 7.5 0 1 0 2.2-5.3') + P('M4 4v4h4'),
+  bauteile: P('M3 12h4M17 12h4') + '<rect x="7" y="8" width="10" height="8"/>',
+  seite: '<rect x="3.5" y="4" width="17" height="16" rx="1.5"/>' + P('M14 4v16'),
+  menue: P('M4 7h16M4 12h16M4 17h16'),
+  auswahl: P('M5 3.5l12 7.5-5.5 1.5-2.5 5.5z'),
+  draht: P('M4 18h6V6h10') + '<circle cx="4" cy="18" r="2"/><circle cx="20" cy="6" r="2"/>',
+  hand: P('M8 13V6.5a1.5 1.5 0 0 1 3 0V11M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v7.5c0 4-2.5 6.5-6 6.5-2.4 0-3.9-1.1-5.3-3.2l-2-3.2a1.4 1.4 0 0 1 2.3-1.6L8 14'),
+  plus: P('M12 5v14M5 12h14'), minus: P('M5 12h14'),
+  einpassen: P('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'),
+  drehen: P('M19 12a7 7 0 1 1-2-4.9') + P('M19 4v4h-4'),
+  spiegeln: P('M12 3v18') + P('M9 7L4 17h5zM15 7l5 10h-5z'),
+  loeschen: P('M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13'),
+  kopieren: '<rect x="8" y="8" width="12" height="12" rx="1.5"/>' + P('M16 8V4H4v12h4'),
+  oszi: '<rect x="3" y="4" width="18" height="16" rx="2"/>' + P('M5 14c2-6 3-6 4.5 0s3 6 4.5 0 3-6 5 0'),
+  zeiger: '<circle cx="12" cy="12" r="8" stroke-dasharray="2 2.5"/>' + P('M12 12l6-5M14 7h4v4'),
+  zu: P('M6 6l12 12M18 6L6 18'),
+  ab: P('M6 9l6 6 6-6'), auf: P('M6 15l6-6 6 6'),
+};
+export const symbol = (name) => `<svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FORMEN[name] ?? ''}</svg>`;

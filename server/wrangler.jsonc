@@ -1,0 +1,24 @@
+{
+  // Zugangs-Server der Werkbank Elektrotechnik: ein Worker mit einem Durable Object (SQLite-Speicher,
+  // im kostenlosen Tarif enthalten). Anleitung und Pfade: ../docs/ZUGANG.md
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "werkbank-zugang",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+
+  // Keine Protokolle/Auswertung: der Server soll nichts über Verbindungen aufbewahren.
+  "observability": { "enabled": false },
+
+  "durable_objects": {
+    "bindings": [{ "name": "ZUGANG", "class_name": "ZugangSpeicher" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ZugangSpeicher"] }],
+
+  // Öffentliche Einstellungen (keine Geheimnisse!). Die Geheimnisse SIGNATUR und EINRICHTUNG werden mit
+  // `npx wrangler secret put …` gesetzt, lokal stehen Testwerte in .dev.vars (nicht im Repository).
+  "vars": {
+    "RP_ID": "temmchen.github.io",
+    "ORIGINS": "https://temmchen.github.io,http://127.0.0.1:*,http://localhost:*",
+    "JURISDICTION": "eu"
+  }
+}

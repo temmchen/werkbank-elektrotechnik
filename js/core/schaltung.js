@@ -42,13 +42,15 @@ export function knotenplan(s, katalog, verb = verbinde(s, katalog)) {
   const erste = (filter) => { for (const b of s.bauteile) { const def = katalog[b.typ]; if (def?.netz && filter(def)) return verb.gruppe.get(b.id + '.' + (def.bezugPin ?? def.pins[def.pins.length - 1].id)); } return null; };
   bezug = erste((d) => d.masse) ?? erste((d) => d.quelle) ?? erste(() => true);
   const nr = new Map(); if (bezug != null) nr.set(bezug, 0);
+  // alle Masse-Bauteile liegen auf dem Bezug
+  for (const b of s.bauteile) { const def = katalog[b.typ]; if (def?.masse) { const g = verb.gruppe.get(b.id + '.' + (def.bezugPin ?? def.pins[def.pins.length - 1].id)); if (g != null) nr.set(g, 0); } }
   const knoten = new Map();
   for (const [key, g] of verb.gruppe) {
     if (verb.art[g] !== 'a') continue;
-    if (!nr.has(g)) nr.set(g, nr.size ? Math.max(...nr.values()) + 1 : 1);
+    if (!nr.has(g)) nr.set(g, Math.max(0, ...nr.values()) + 1);
     knoten.set(key, nr.get(g));
   }
-  const n = nr.size ? Math.max(...nr.values()) + 1 : 1;
+  const n = Math.max(0, ...nr.values()) + 1;
   return { knoten, n, verb, gruppeZuKnoten: nr };
 }
 
