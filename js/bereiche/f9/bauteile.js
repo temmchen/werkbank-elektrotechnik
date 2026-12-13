@@ -134,8 +134,8 @@ const speicher = [
   kasten({
     typ: 'f9.RS', name: { de: 'RS-Flipflop (rücksetzdominant)', fr: 'Bascule RS (reset prioritaire)' }, gruppe: G.speicher, sb: 'f9.rs', h: [-30, 30], symbol: '',
     ein: [['S', -20, 'S'], ['R', 20, 'R']], aus: QQ, init: () => ({ q: 0 }),
-    // wie zwei NOR-Glieder: R hat Vorrang; bei S = R = 1 sind Q und Q̅ beide 0
-    schritt: (e, z) => { if (e.R) z.q = 0; else if (e.S) z.q = 1; return ausQ(z.q, e.S && e.R ? 0 : 1 - z.q); },
+    // rücksetzdominant: R hat Vorrang (S = R = 1 → Q = 0, Q̅ = 1); Q̅ ist immer die Negation von Q
+    schritt: (e, z) => { if (e.R) z.q = 0; else if (e.S) z.q = 1; return ausQ(z.q); },
   }),
   kasten({
     typ: 'f9.RSLatch', name: { de: 'RS-Latch, taktzustandsgesteuert', fr: 'Verrou RS à niveau d’horloge' }, gruppe: G.speicher, sb: 'f9.rslatch', h: [-30, 30],
@@ -261,6 +261,46 @@ const anzeigen = [
     typ: 'f9.Vergleicher', name: { de: '1-Bit-Vergleicher', fr: 'Comparateur 1 bit' }, gruppe: G.netz, sb: 'f9.vergleicher', w: 40, h: [-40, 40], symbol: 'COMP',
     ein: [['A', -20, 'A'], ['B', 20, 'B']], aus: [['GR', -20, 'A>B'], ['GL', 0, 'A=B'], ['KL', 20, 'A<B']],
     schritt: (e) => ({ GR: bit(e.A > e.B), GL: bit(e.A === e.B), KL: bit(e.A < e.B) }),
+  }),
+  kasten({
+    typ: 'f9.Dec38', name: { de: '3-zu-8-Decoder', fr: 'Décodeur 3 vers 8' }, gruppe: G.netz, sb: 'f9.dec38', w: 40, h: [-160, 160], symbol: 'X/Y',
+    ein: [['A0', -40, '1'], ['A1', 0, '2'], ['A2', 40, '4']],
+    aus: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ['Y' + k, -140 + 40 * k, String(k)]),
+    schritt: (e) => { const n = e.A0 + 2 * e.A1 + 4 * e.A2, a = {}; for (let k = 0; k < 8; k++) a['Y' + k] = bit(n === k); return a; },
+  }),
+  kasten({
+    typ: 'f9.DEMUX4', name: { de: '1-zu-4-Demultiplexer', fr: 'Démultiplexeur 1 vers 4' }, gruppe: G.netz, sb: 'f9.demux4', w: 40, h: [-80, 80], symbol: 'DX',
+    ein: [['S0', -60, 'S0'], ['S1', -20, 'S1'], ['D', 40, 'D']], aus: [['Y0', -60, '0'], ['Y1', -20, '1'], ['Y2', 20, '2'], ['Y3', 60, '3']],
+    // der Dateneingang D erscheint am gewählten Ausgang k = S0 + 2·S1, alle anderen bleiben 0
+    schritt: (e) => { const k = e.S0 + 2 * e.S1, a = {}; for (let j = 0; j < 4; j++) a['Y' + j] = bit(j === k && e.D); return a; },
+  }),
+  kasten({
+    typ: 'f9.Prio', name: { de: 'Prioritätscodierer 4 zu 2', fr: 'Encodeur de priorité 4 vers 2' }, gruppe: G.netz, sb: 'f9.prio', w: 40, h: [-80, 80], symbol: 'HPRI',
+    ein: [['E0', -60, '0'], ['E1', -20, '1'], ['E2', 20, '2'], ['E3', 60, '3']], aus: [['A0', -40, '1'], ['A1', 0, '2'], ['V', 40, 'V']],
+    // höchster aktiver Eingang gewinnt; V = 1, sobald irgendein Eingang 1 ist
+    schritt: (e) => { const k = e.E3 ? 3 : e.E2 ? 2 : e.E1 ? 1 : 0; return { A0: bits(k, 0), A1: bits(k, 1), V: bit(e.E0 || e.E1 || e.E2 || e.E3) }; },
+  }),
+  kasten({
+    typ: 'f9.ADD4', name: { de: '4-Bit-Addierer', fr: 'Additionneur 4 bits' }, gruppe: G.netz, sb: 'f9.add4', w: 40, h: [-180, 180], symbol: 'Σ',
+    ein: [['A0', -160, 'A0'], ['A1', -120, 'A1'], ['A2', -80, 'A2'], ['A3', -40, 'A3'], ['B0', 0, 'B0'], ['B1', 40, 'B1'], ['B2', 80, 'B2'], ['B3', 120, 'B3'], ['CI', 160, 'CI']],
+    aus: [['S0', -60, 'Σ0'], ['S1', -20, 'Σ1'], ['S2', 20, 'Σ2'], ['S3', 60, 'Σ3'], ['CO', 120, 'CO']],
+    schritt: (e) => { const s = e.A0 + 2 * e.A1 + 4 * e.A2 + 8 * e.A3 + e.B0 + 2 * e.B1 + 4 * e.B2 + 8 * e.B3 + e.CI; return { S0: bits(s, 0), S1: bits(s, 1), S2: bits(s, 2), S3: bits(s, 3), CO: bits(s, 4) }; },
+  }),
+  kasten({
+    typ: 'f9.Vergl4', name: { de: '4-Bit-Vergleicher', fr: 'Comparateur 4 bits' }, gruppe: G.netz, sb: 'f9.vergl4', w: 40, h: [-160, 160], symbol: 'COMP',
+    ein: [['A0', -140, 'A0'], ['A1', -100, 'A1'], ['A2', -60, 'A2'], ['A3', -20, 'A3'], ['B0', 20, 'B0'], ['B1', 60, 'B1'], ['B2', 100, 'B2'], ['B3', 140, 'B3']],
+    aus: [['GR', -40, 'A>B'], ['GL', 0, 'A=B'], ['KL', 40, 'A<B']],
+    schritt: (e) => { const a = e.A0 + 2 * e.A1 + 4 * e.A2 + 8 * e.A3, b = e.B0 + 2 * e.B1 + 4 * e.B2 + 8 * e.B3; return { GR: bit(a > b), GL: bit(a === b), KL: bit(a < b) }; },
+  }),
+  kasten({
+    typ: 'f9.Wuerfel', kb: 'P', name: { de: 'Würfelanzeige (7 Leuchtpunkte)', fr: 'Afficheur de dé (7 points)' }, gruppe: G.anzeige, sb: 'f9.wuerfel', w: 40, h: [-80, 80],
+    // a Mitte, b Diagonale (oben links, unten rechts), c Gegendiagonale, d Mittelpaar links/rechts
+    ein: [['A', -60, 'a'], ['B', -20, 'b'], ['C', 20, 'c'], ['D', 60, 'd']], aus: [], init: () => ({ augen: 0, a: 0, b: 0, c: 0, d: 0 }),
+    schritt: (e, z) => { Object.assign(z, { a: e.A, b: e.B, c: e.C, d: e.D, augen: e.A + 2 * (e.B + e.C + e.D) }); return {}; },
+    bild: (b, lauf) => {
+      const z = lauf?.w?.z ?? {}, p = (x, y, v) => `<circle cx="${x}" cy="${y}" r="6" class="leucht" style="--hell:${v ? 1 : 0}"/>`;
+      return R(-14, -36, 50, 72) + p(18, 0, z.a) + p(0, -24, z.b) + p(36, 24, z.b) + p(36, -24, z.c) + p(0, 24, z.c) + p(0, 0, z.d) + p(36, 0, z.d);
+    },
   }),
 ];
 

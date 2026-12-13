@@ -149,3 +149,12 @@ Ablauf und Datenhaltung: `docs/ZUGANG.md`.
   Freigabe über eine Passkey-Seite am iPhone, DE + FR). Veröffentlichen und Geheimnisse bleiben Toms Schritt.
 - Schütz- und Gleichstromschaltungen ohne Speicher rechnen stationär mit Ereignissen (schnell, stabiler Taktplan);
   sobald Speicher mit Gleichquellen, Halbleiter oder nichtsinusförmige Quellen vorkommen, läuft der Zeitverlauf.
+
+## 10 Bibliothek (ab 0.10)
+
+Die Beispiele aller Bereiche bilden die **Bibliothek**. Jedes Beispiel trägt zusätzlich:
+`thema: {de, fr}` (Untergruppe im Bereich, z. B. „Motorsteuerungen“, „RC-Glieder“; je Bereich 4–8 Themen),
+`stufe: 1|2|3` (1 Grundlagen, 2 Aufbau, 3 Vertiefung) und `stichworte: ['…']` (deutsche Suchwörter, auch
+umgangssprachliche: „Rechts-Links-Lauf“, „Wendeschütz“, „Drehrichtungsumkehr“). Reihenfolge in `beispiele` =
+Reihenfolge in der Bibliothek (vom Einfachen zum Schweren, nach Thema gruppiert).
+Export: PNG, SVG und PDF in A4 und A3, hoch und quer (siehe `js/ui/export.js`).

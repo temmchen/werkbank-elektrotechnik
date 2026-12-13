@@ -301,7 +301,7 @@ export default {
   "was": "R, L et C sont soumis à la même tension, les courants de branche sont additionnés géométriquement.",
   "formel": "I = √(I_R² + (I_L − I_C)²); I_R = U/R; I_L = U/X_L; I_C = U/X_C; tan φ = (I_L − I_C)/I_R",
   "verhalten": "Les courants réactifs de L et C se compensent partiellement. Le courant total peut être inférieur à un courant de branche.",
-  "einsatz": "Appareils connectés au réseau, compensation, circuit bouchon.",
+  "einsatz": "Appareils connectés au réseau, compensation, filtres.",
   "fehler": "Les résistances sont additionnées comme dans un circuit en courant continu, en oubliant la phase."
  },
  "f4.gemischt": {
@@ -325,7 +325,7 @@ export default {
   "was": "État d'un montage en série RLC où X_L et X_C s'annulent.",
   "formel": "f_0 = 1/(2·π·√(L·C)); Z = R; X_0 = √(L/C); facteur de qualité Q = X_0/R",
   "verhalten": "Le courant est maximal et en phase avec la tension. U_L et U_C sont Q fois plus grandes que U.",
-  "einsatz": "Circuit d'accord dans la radio, circuit bouchon, installations de test.",
+  "einsatz": "Circuit d'accord dans la radio, filtre passe-bande, installations de test.",
   "fehler": "Sursaut de tension aux bornes de L et C sous-estimé."
  },
  "f4.kompensation": {
@@ -411,7 +411,7 @@ export default {
  "f5.leiterbruch": {
   "titel": "Rupture de conducteur",
   "was": "Un conducteur de phase est interrompu, par exemple par un fusible déclenché.",
-  "formel": "Stern ohne N, Bruch L1: I = U_23/(2 · Z); Dreieck, Bruch L1: P = P_normal/2",
+  "formel": "Étoile sans N, rupture de L1: I = U_23/(2 · Z); triangle, rupture de L1: P = P_normal/2",
   "verhalten": "Avec N, les autres phases continuent normalement; sans N, deux phases sont en série à la tension composée.",
   "einsatz": "Recherche de pannes, justification de la protection contre la perte de phase pour les moteurs.",
   "fehler": "Supposer que sans N, les autres phases reçoivent encore 230 V."
@@ -426,11 +426,11 @@ export default {
  },
  "f6.trafoReal": {
   "titel": "Transformateur réel (schéma équivalent)",
-  "was": "Transducteur idéal avec résistances de bobinage R1, R2, inductances de fuite Lσ1, Lσ2 et branche transversale composée de L_h et R_Fe.",
+  "was": "Transformateur idéal avec résistances de bobinage R1, R2, inductances de fuite Lσ1, Lσ2 et branche transversale composée de L_h et R_Fe.",
   "formel": "R2′ = ü² · R2, X2′ = ü² · X2, P_Fe ≈ U_1²/R_Fe, P_Cu = I_1² · R1 + I_2² · R2",
   "verhalten": "Sous charge, la tension U_2 diminue à cause des éléments en série; en marche à vide, seul le petit courant de magnétisation circule.",
   "einsatz": "Chute de tension, rendement, essai à vide et essai en court-circuit.",
-  "fehler": "Ne pas convertir les grandeurs secondaires en ü² vers le côté primaire avant de les additionner."
+  "fehler": "Additionner les grandeurs secondaires sans les ramener d'abord au primaire avec ü²."
  },
  "f6.uebersetzung": {
   "titel": "Rapport de transformation",
@@ -545,12 +545,12 @@ export default {
   "fehler": "L'émetteur et le collecteur sont souvent intervertis. Pour bloquer, la base doit être au potentiel de l'émetteur."
  },
  "f7.nmos": {
-  "titel": "MOSFET N-Kanal",
+  "titel": "MOSFET canal N",
   "was": "Transistor à effet de champ, commuté presque sans puissance via la tension Gate-Source.",
   "formel": "passant : U_GS > U_th; U_DS = I_D · R_DSon; P = I_D² · R_DSon",
   "verhalten": "Au-dessus de la tension de seuil, le trajet Drain-Source conduit comme une petite résistance. En dessous, il bloque.",
   "einsatz": "Commutateur côté moins (Low-Side), modulation de largeur d'impulsion, alimentations à découpage.",
-  "fehler": "Gate ouvert commute aléatoirement. Utiliser une résistance de Pull-down. Choisir le type de niveau logique pour 3,3 V ou 5 V de commande."
+  "fehler": "Gate ouvert commute aléatoirement. Utiliser une résistance de rappel (pull-down). Choisir le type de niveau logique pour 3,3 V ou 5 V de commande."
  },
  "f7.pmos": {
   "titel": "MOSFET P-Kanal",
@@ -558,7 +558,7 @@ export default {
   "formel": "passant : U_SG > U_th",
   "verhalten": "Source au pôle positif; grille à la masse allume, grille au plus éteint.",
   "einsatz": "Interrupteur côté positif (High-Side), protection contre l'inversion de polarité.",
-  "fehler": "Résistance R_DSon plus élevée qu'un type N-Kanal de même taille. Respecter la tension de grille admissible (généralement ±20 V)."
+  "fehler": "Résistance R_DSon plus élevée qu'un type canal N de même taille. Respecter la tension de grille admissible (généralement ±20 V)."
  },
  "f7.igbt": {
   "titel": "IGBT",
@@ -675,7 +675,7 @@ export default {
  "f8.Schliesser": {
   "titel": "Contact à fermeture (NO)",
   "was": "Contact qui est ouvert au repos et se ferme lors de l'actionnement de l'actionneur associé (bornes 3-4, 13-14).",
-  "formel": "zu = Antrieb angezogen",
+  "formel": "fermé = organe de commande excité",
   "verhalten": "Suivi de l'actionneur de même nom.",
   "einsatz": "Auto-maintien, voyants, circuits de commande.",
   "fehler": "Un nom incorrect associe le contact à l'actionneur incorrect."
@@ -683,7 +683,7 @@ export default {
  "f8.Oeffner": {
   "titel": "Contact à ouverture (NF)",
   "was": "Contact qui est fermé au repos et s'ouvre lors de l'actionnement de l'actionneur associé (bornes 1-2, 21-22).",
-  "formel": "zu = NICHT Antrieb angezogen",
+  "formel": "fermé = organe de commande non excité",
   "verhalten": "Suivi de l'actionneur de même nom, mais inversé.",
   "einsatz": "Verrouillage, fonction d'arrêt, coupure de défaut.",
   "fehler": "Confusion entre contact à ouverture et contact à fermeture : le verrouillage agit de manière inverse."
@@ -747,7 +747,7 @@ export default {
  "f8.Motorschutz": {
   "titel": "Relais thermique (relais de surcharge)",
   "was": "Appareil de protection tripolaire dans le circuit de puissance. Il commute ses contacts auxiliaires (95-96 ouverture, 97-98 fermeture) en cas de courant moteur trop élevé.",
-  "formel": "Déclenchement si I > 1,2 · I_{einstell} pendant plus que le temps de déclenchement",
+  "formel": "Déclenchement si I > 1,2 · I_{régl} pendant plus que le temps de déclenchement",
   "verhalten": "Après déclenchement, les contacts auxiliaires restent commutés jusqu'à ce que le bouton de réarmement soit pressé.",
   "einsatz": "Protection des moteurs contre la surcharge, par exemple arbre bloqué ou perte de phase.",
   "fehler": "Le courant de réglage doit correspondre au courant nominal du moteur. Les contacts principaux du relais ne s'ouvrent pas eux-mêmes."
@@ -897,7 +897,7 @@ export default {
   "fehler": "A = B = 1 donne 1 avec OU, pas 0 (ce serait XOR)."
  },
  "f9.nicht": {
-  "titel": "élément NICHT",
+  "titel": "Porte NON",
   "was": "Négation: inverse le niveau.",
   "formel": "Y = A̅",
   "verhalten": "0 devient 1 et 1 devient 0; le cercle à la sortie indique la négation.",
@@ -914,10 +914,10 @@ export default {
  },
  "f9.nor": {
   "titel": "élément NOR",
-  "was": "élément ODER avec sortie inversée.",
+  "was": "Porte OU avec sortie inversée.",
   "formel": "Y = A̅∨̅B̅ (barre au-dessus de A ∨ B)",
   "verhalten": "Y est seulement 1 lorsque toutes les entrées sont 0.",
-  "einsatz": "Également universel ; deux NOR rétroaction donnent un RS-Flipflop.",
+  "einsatz": "Également universel ; deux NOR rétroaction donnent une bascule RS.",
   "fehler": "De Morgan: A̅∨̅B̅ = A̅ ∧ B̅, pas A̅ ∨ B̅."
  },
  "f9.xor": {
@@ -937,7 +937,7 @@ export default {
   "fehler": "Cercle à la sortie à vérifier: sans lui, c'est un XOR."
  },
  "f9.rs": {
-  "titel": "RS-Flipflop",
+  "titel": "Bascule RS",
   "was": "Élément de mémoire pour un bit avec entrée de positionnement et de réinitialisation.",
   "formel": "Q_{nouveau} = S ∨ (R̅ ∧ Q); avec priorité à R : Q_{nouveau} = R̅ ∧ (S ∨ Q)",
   "verhalten": "S = 1 positionne Q = 1, R = 1 réinitialise Q = 0. Si S = R = 0, l'état reste mémorisé. Si S = R = 1, R a la priorité (comme dans le circuit NOR, Q et Q̅ sont alors tous deux 0).",
@@ -987,7 +987,7 @@ export default {
  "f9.zaehlerV": {
   "titel": "Compteur avant 4 bits",
   "was": "Compteur binaire synchrone 0 … 15.",
-  "formel": "n_{neu} = (n + 1) mod 16",
+  "formel": "n_{nouv} = (n + 1) mod 16",
   "verhalten": "Chaque front montant sur C incrémente le compteur de 1, après 15 suit 0; R = 1 remet immédiatement à 0.",
   "einsatz": "Compter des événements, diviseur de fréquence, commandes séquentielles.",
   "fehler": "Q0 est le bit de poids faible (valeur 1), Q3 le bit de poids fort (8)."
@@ -995,7 +995,7 @@ export default {
  "f9.zaehlerR": {
   "titel": "Compteur rétrograde 4 bits",
   "was": "Compteur binaire synchrone qui compte à rebours.",
-  "formel": "n_{neu} = (n − 1) mod 16",
+  "formel": "n_{nouv} = (n − 1) mod 16",
   "verhalten": "Chaque front montant diminue la valeur de 1, après 0 suit 15.",
   "einsatz": "Compte à rebours, affichage des quantités restantes.",
   "fehler": "Sans chargement, le compte à rebours commence à 0 et saute directement à 15."
@@ -1011,7 +1011,7 @@ export default {
  "f9.dekade": {
   "titel": "Compteur décimal (BCD)",
   "was": "Compteur synchrone 0 … 9 avec validation EN et report CO.",
-  "formel": "n_{neu} = (n + 1) mod 10; CO = EN ∧ (n = 9)",
+  "formel": "n_{nouv} = (n + 1) mod 10; CO = EN ∧ (n = 9)",
   "verhalten": "Si EN = 1, chaque front montant incrémente le compteur; CO signale l'état 9 et libère le chiffre suivant.",
   "einsatz": "Compteurs décimaux et horloges avec affichage 7 segments.",
   "fehler": "EN laissé ouvert signifie ici 0: le compteur est bloqué."
@@ -1250,7 +1250,7 @@ export default {
  },
  "f10.pi": {
   "titel": "Régulateur PI",
-  "was": "Combinaison d'une partie P et d'une partie I: la partie P réagit immédiatement, la partie I continue jusqu'à ce que e = 0. Paramètres K_P et temps de réglage T_n.",
+  "was": "Combinaison d'une partie P et d'une partie I: la partie P réagit immédiatement, la partie I continue jusqu'à ce que e = 0. Paramètres K_P et temps d'intégration T_n.",
   "formel": "G_R(s) = K_P · (1 + 1/(T_n·s)); réponse indicielle y(t) = K_P · e · (1 + t/T_n)",
   "verhalten": "Paliers K_P · e, puis droite; après T_n, la grandeur de commande a doublé.",
   "einsatz": "Régulation de température ambiante, de vitesse de rotation et de pression – le régulateur le plus courant dans l'industrie.",
@@ -1266,7 +1266,7 @@ export default {
  },
  "f10.pid": {
   "titel": "Régulateur PID",
-  "was": "Combine les parties P, I et D : rapide, sans écart permanent et bien amorti. Paramètres K_P, temps de réglage T_n et temps de préaction T_v.",
+  "was": "Combine les parties P, I et D : rapide, sans écart permanent et bien amorti. Paramètres K_P, temps d'intégration T_n et temps de dérivation T_v.",
   "formel": "G_R(s) = K_P · (1 + 1/(T_n·s) + T_v·s/(1 + T_1·s)); réponse indicielle y(t) = K_P · e · (1 + t/T_n + T_v/T_1 · e^(−t/T_1))",
   "verhalten": "Pic (D), palier (P) et augmentation ultérieure (I).",
   "einsatz": "Régulation de température des fours et extrudeuses, régulateurs de processus en chimie, drones, régulateurs compacts dans l'armoire de commande.",
@@ -1315,7 +1315,7 @@ export default {
  "f10.bleibend": {
   "titel": "Erreur de réglage permanente",
   "was": "Reste de l'écart de réglage qui subsiste après l'établissement du régime permanent. Il apparaît avec un régulateur P et une boucle P, car le régulateur ne fournit pas de grandeur de commande sans écart.",
-  "formel": "e_bleibend = w/(1 + K_0) avec K_0 = K_P · K_S",
+  "formel": "e_∞ = w/(1 + K_0) avec K_0 = K_P · K_S",
   "verhalten": "x tend vers une valeur finale inférieure à w; avec un K_P plus grand, la distance diminue, mais ne devient jamais nulle.",
   "einsatz": "Régulation simple de niveau avec flotteur, vitesse d'un moteur régulé en P sous charge.",
   "fehler": "La solution est un terme I dans le régulateur (PI, PID), pas un K_P toujours plus grand."

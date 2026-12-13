@@ -224,6 +224,420 @@ beispiele.push({ id: 'resonanz', steckbrief: 'f4.resonanz', titel: N('Reihenreso
     soll: [{ name: 'P1', groesse: 'i', wert: 2.3271 }, { name: 'P3', groesse: 'u', wert: 230 }, { name: 'R1', groesse: 'p', wert: 324.92 }, { name: 'L1', groesse: 'q', wert: 425.32 }, { name: 'G1', groesse: 's', wert: 535.23 }] });
 }
 
+// ================================================================ Erweiterung der Bibliothek
+const wf = (f) => 2 * Math.PI * f;
+const neu = (o) => beispiele.push(o);
+
+// ---------------------------------------------------------------- Spule bei verschiedenen Frequenzen
+// f = 100 Hz: X_L = 2π·100·0,1 = 62,83 Ω; I = 10 V/62,83 Ω = 0,1592 A (bei 50 Hz: 31,42 Ω, 0,3183 A)
+neu({ id: 'l-frequenz', steckbrief: 'f4.frequenz', titel: N('Spule: Blindwiderstand und Frequenz', 'Bobine : réactance et fréquence'),
+  text: N('Die Frequenz der Quelle lässt sich im Lauf verstellen. X_L wächst proportional mit f, der Strom sinkt im gleichen Verhältnis – bei 100 Hz fließt halb so viel Strom wie bei 50 Hz.',
+    'La fréquence de la source se règle pendant la simulation. X_L croît proportionnellement à f et le courant diminue dans le même rapport – à 100 Hz il circule moitié moins de courant qu’à 50 Hz.'),
+  frage: N('Welcher Strom fließt bei 1 kHz, und was geschieht bei Gleichspannung?', 'Quel courant circule à 1 kHz, et que se passe-t-il en continu ?'),
+  schaltung: reihe('L und Frequenz', [['L', 'L1', { L: 0.1 }]], 10, 100), oszi, zeiger: zeigerU('L1'),
+  soll: [{ name: 'P1', groesse: 'i', wert: 10 / (wf(100) * 0.1) }, { name: 'L1', groesse: 'phi', wert: 90 }, { name: 'L1', groesse: 'u', wert: 10 }] });
+
+// ---------------------------------------------------------------- Kondensator bei verschiedenen Frequenzen
+// f = 1 kHz: X_C = 1/(2π·1000·1 µF) = 159,15 Ω; I = 10/159,15 = 62,83 mA (bei 100 Hz: 1591,5 Ω, 6,283 mA)
+neu({ id: 'c-frequenz', steckbrief: 'f4.frequenz', titel: N('Kondensator: Blindwiderstand und Frequenz', 'Condensateur : réactance et fréquence'),
+  text: N('Beim Kondensator ist es umgekehrt wie bei der Spule: X_C = 1/(2π·f·C) sinkt mit steigender Frequenz. Bei 1 kHz fließt zehnmal mehr Strom als bei 100 Hz.',
+    'Pour le condensateur c’est l’inverse de la bobine : X_C = 1/(2π·f·C) diminue quand la fréquence augmente. À 1 kHz il circule dix fois plus de courant qu’à 100 Hz.'),
+  frage: N('Warum sperrt ein Kondensator Gleichstrom?', 'Pourquoi un condensateur bloque-t-il le courant continu ?'),
+  schaltung: reihe('C und Frequenz', [['C', 'C1', { C: 1e-6 }]], 10, 1000), oszi, zeiger: zeigerU('C1'),
+  soll: [{ name: 'P1', groesse: 'i', wert: 10 * wf(1000) * 1e-6 }, { name: 'C1', groesse: 'phi', wert: -90 }, { name: 'C1', groesse: 'q', wert: -100 * wf(1000) * 1e-6 }] });
+
+// ---------------------------------------------------------------- RL-Reihe, zweites Zahlenbeispiel
+// X_L = 2π·50·0,127 = 39,90 Ω; Z = √(30² + 39,90²) = 49,92 Ω; I = 230/49,92 = 4,608 A
+// U_R = 138,2 V; U_L = 183,8 V; φ = arctan(39,90/30) = 53,06°; P = I²·R = 636,9 W
+neu({ id: 'rl-reihe-2', steckbrief: 'f4.rlglied', titel: N('RL-Reihenschaltung: stark induktiv', 'Circuit RL série : fortement inductif'),
+  text: N('Hier ist X_L größer als R, die Spulenspannung überwiegt und der Strom eilt der Netzspannung um 53° nach. Das Spannungsdreieck aus U_R, U_L und U ist rechtwinklig.',
+    'Ici X_L est supérieure à R, la tension de la bobine domine et le courant est en retard de 53° sur la tension du réseau. Le triangle des tensions U_R, U_L et U est rectangle.'),
+  frage: N('Wie groß ist der Leistungsfaktor cos φ?', 'Que vaut le facteur de puissance cos φ ?'),
+  schaltung: reihe('RL-Reihe 2', [['R', 'R1', { R: 30 }], ['L', 'L1', { L: 0.127 }]]), oszi, zeiger: zeigerU('R1', 'L1'),
+  soll: [{ name: 'P1', groesse: 'i', wert: 230 / Math.hypot(30, XL(0.127)) }, { name: 'R1', groesse: 'u', wert: 230 * 30 / Math.hypot(30, XL(0.127)) },
+    { name: 'L1', groesse: 'u', wert: 230 * XL(0.127) / Math.hypot(30, XL(0.127)) }, { name: 'R1', groesse: 'p', wert: (230 / Math.hypot(30, XL(0.127))) ** 2 * 30 }] });
+
+// ---------------------------------------------------------------- RC-Reihe, zweites Zahlenbeispiel
+// X_C = 1/(2π·50·4,7 µF) = 677,3 Ω; Z = √(1000² + 677,3²) = 1207,8 Ω; I = 0,1904 A
+// U_R = 190,4 V; U_C = 129,0 V; φ = −arctan(677,3/1000) = −34,11° (Wirkanteil überwiegt)
+neu({ id: 'rc-reihe-2', steckbrief: 'f4.rcglied', titel: N('RC-Reihenschaltung: überwiegend ohmsch', 'Circuit RC série : surtout résistif'),
+  text: N('Der Widerstand ist größer als der Blindwiderstand des Kondensators. Darum liegt der größere Teil der Spannung an R1, die Phasenverschiebung beträgt nur −34°.',
+    'La résistance est plus grande que la réactance du condensateur. La plus grande partie de la tension est donc aux bornes de R1, le déphasage n’est que de −34°.'),
+  frage: N('Welche Kapazität ergäbe φ = −45°?', 'Quelle capacité donnerait φ = −45° ?'),
+  schaltung: reihe('RC-Reihe 2', [['R', 'R1', { R: 1000 }], ['C', 'C1', { C: 4.7e-6 }]]), oszi, zeiger: zeigerU('R1', 'C1'),
+  soll: [{ name: 'P1', groesse: 'i', wert: 230 / Math.hypot(1000, XC(4.7e-6)) }, { name: 'R1', groesse: 'u', wert: 230 * 1000 / Math.hypot(1000, XC(4.7e-6)) },
+    { name: 'C1', groesse: 'u', wert: 230 * XC(4.7e-6) / Math.hypot(1000, XC(4.7e-6)) }] });
+
+// ---------------------------------------------------------------- RLC-Reihe kapazitiv
+// X_L = 62,83 Ω; X_C = 1/(2π·50·33 µF) = 96,46 Ω; X = −33,63 Ω; Z = √(50² + 33,63²) = 60,26 Ω; I = 3,817 A
+// U_R = 190,9 V; U_L = 239,8 V; U_C = 368,2 V; φ = −33,92° (kapazitiv)
+{
+  const X = XL(0.2) - XC(33e-6), I = 230 / Math.hypot(50, X);
+  neu({ id: 'rlc-reihe-kap', steckbrief: 'f4.rlcreihe', titel: N('RLC-Reihenschaltung: kapazitiv', 'Circuit RLC série : capacitif'),
+    text: N('Jetzt ist X_C größer als X_L, die Schaltung wirkt kapazitiv und der Strom eilt der Netzspannung voraus. Auch hier ist die Kondensatorspannung größer als die Netzspannung.',
+      'Ici X_C est supérieure à X_L, le circuit est capacitif et le courant est en avance sur la tension du réseau. Ici aussi la tension du condensateur dépasse celle du réseau.'),
+    frage: N('In welche Richtung muss man die Frequenz ändern, um Resonanz zu erreichen?', 'Dans quel sens faut-il modifier la fréquence pour atteindre la résonance ?'),
+    schaltung: reihe('RLC-Reihe kapazitiv', [['R', 'R1', { R: 50 }], ['L', 'L1', { L: 0.2 }], ['C', 'C1', { C: 33e-6 }]]), oszi, zeiger: zeigerU('R1', 'L1', 'C1'),
+    soll: [{ name: 'P1', groesse: 'i', wert: I }, { name: 'R1', groesse: 'u', wert: 50 * I }, { name: 'L1', groesse: 'u', wert: XL(0.2) * I }, { name: 'C1', groesse: 'u', wert: XC(33e-6) * I }] });
+}
+
+// ---------------------------------------------------------------- Zwei Spulen in Reihe
+// L = 0,2 + 0,3 = 0,5 H; X_L = 157,08 Ω; I = 1,4642 A; U_L1 = 230 · 0,2/0,5 = 92 V; U_L2 = 138 V
+neu({ id: 'spulen-reihe', steckbrief: 'f4.blindschaltung', titel: N('Zwei Spulen in Reihe', 'Deux bobines en série'),
+  text: N('Die Induktivitäten addieren sich, ebenso die Blindwiderstände. Die Spannungen sind in Phase und teilen sich im Verhältnis der Induktivitäten auf.',
+    'Les inductances s’additionnent, de même que les réactances. Les tensions sont en phase et se partagent dans le rapport des inductances.'),
+  frage: N('Welcher Strom fließt, wenn die beiden Spulen parallel geschaltet werden?', 'Quel courant circule si les deux bobines sont en parallèle ?'),
+  schaltung: reihe('Spulen in Reihe', [['L', 'L1', { L: 0.2 }], ['L', 'L2', { L: 0.3 }]]), oszi, zeiger: zeigerU('L1', 'L2'),
+  soll: [{ name: 'P1', groesse: 'i', wert: 230 / XL(0.5) }, { name: 'L1', groesse: 'u', wert: 92 }, { name: 'L2', groesse: 'u', wert: 138 }] });
+
+// ---------------------------------------------------------------- Zwei Kondensatoren in Reihe
+// C = 10·10/20 = 5 µF; X_C = 636,6 Ω; I = 0,3613 A; je Kondensator 115 V
+neu({ id: 'kondensatoren-reihe', steckbrief: 'f4.blindschaltung', titel: N('Zwei Kondensatoren in Reihe', 'Deux condensateurs en série'),
+  text: N('In Reihe wird die Gesamtkapazität kleiner, der Blindwiderstand größer. Bei gleichen Kondensatoren teilt sich die Netzspannung je zur Hälfte auf.',
+    'En série la capacité totale diminue et la réactance augmente. Avec des condensateurs identiques, la tension du réseau se partage par moitié.'),
+  frage: N('Welche Spannung liegt an C1, wenn C2 auf 22 µF vergrößert wird?', 'Quelle tension apparaît aux bornes de C1 si C2 passe à 22 µF ?'),
+  schaltung: reihe('Kondensatoren in Reihe', [['C', 'C1', { C: 10e-6 }], ['C', 'C2', { C: 10e-6 }]]), oszi, zeiger: zeigerU('C1', 'C2'),
+  soll: [{ name: 'P1', groesse: 'i', wert: 230 / XC(5e-6) }, { name: 'C1', groesse: 'u', wert: 115 }, { name: 'C2', groesse: 'u', wert: 115 }] });
+
+// ---------------------------------------------------------------- Kapazitiver Spannungsteiler
+// C1 = 1 µF, C2 = 2,2 µF in Reihe: U_2 = U · C1/(C1 + C2) = 230/3,2 = 71,88 V; U_1 = 158,13 V
+// C = 1·2,2/3,2 = 0,6875 µF; I = 230 · ω · 0,6875 µF = 49,68 mA
+neu({ id: 'kapazitiver-teiler', steckbrief: 'f4.blindschaltung', titel: N('Kapazitiver Spannungsteiler', 'Diviseur de tension capacitif'),
+  text: N('Zwei Kondensatoren teilen die Wechselspannung ohne Wirkverluste. Der kleinere Kondensator hat den größeren Blindwiderstand und erhält die größere Teilspannung.',
+    'Deux condensateurs divisent la tension alternative sans pertes actives. Le plus petit condensateur a la plus grande réactance et reçoit la plus grande tension partielle.'),
+  frage: N('Hängt das Teilerverhältnis von der Frequenz ab?', 'Le rapport de division dépend-il de la fréquence ?'),
+  schaltung: reihe('Kapazitiver Teiler', [['C', 'C1', { C: 1e-6 }], ['C', 'C2', { C: 2.2e-6 }]]), oszi, zeiger: zeigerU('C1', 'C2'),
+  soll: [{ name: 'C2', groesse: 'u', wert: 230 / 3.2 }, { name: 'C1', groesse: 'u', wert: 230 * 2.2 / 3.2 }, { name: 'P1', groesse: 'i', wert: 230 * w * 0.6875e-6 }] });
+
+// ---------------------------------------------------------------- RL-Parallel, zweites Zahlenbeispiel
+// I_R = 230/470 = 0,4894 A; X_L = 314,16 Ω → I_L = 0,7321 A; I = √(0,4894² + 0,7321²) = 0,8806 A; φ = 56,24°
+neu({ id: 'rl-parallel-2', steckbrief: 'f4.parallel', titel: N('RL-Parallelschaltung: Blindstrom überwiegt', 'Circuit RL parallèle : courant réactif dominant'),
+  text: N('Der Spulenstrom ist hier größer als der Wirkstrom. Der Gesamtstrom eilt der Spannung darum um mehr als 45° nach.',
+    'Le courant de la bobine est ici plus grand que le courant actif. Le courant total est donc en retard de plus de 45° sur la tension.'),
+  frage: N('Welcher Widerstand ergäbe genau φ = 45°?', 'Quelle résistance donnerait exactement φ = 45° ?'),
+  schaltung: parallel('RL-parallel 2', [['R', 'R1', { R: 470 }], ['L', 'L1', { L: 1 }]]), oszi, zeiger: zeigerI('R1', 'L1'),
+  soll: [{ name: 'P1', groesse: 'i', wert: Math.hypot(230 / 470, 230 / XL(1)) }, { name: 'R1', groesse: 'i', wert: 230 / 470 }, { name: 'L1', groesse: 'i', wert: 230 / XL(1) }] });
+
+// ---------------------------------------------------------------- RC-Parallel, zweites Zahlenbeispiel
+// I_R = 2,3 A; X_C = 1/(2π·50·47 µF) = 67,73 Ω → I_C = 3,396 A; I = 4,102 A; φ = −55,89°
+neu({ id: 'rc-parallel-2', steckbrief: 'f4.parallel', titel: N('RC-Parallelschaltung: Blindstrom überwiegt', 'Circuit RC parallèle : courant réactif dominant'),
+  text: N('Mit 47 µF ist der Kondensatorstrom größer als der Strom durch R1. Der Gesamtstrom eilt der Spannung um 56° voraus.',
+    'Avec 47 µF, le courant du condensateur dépasse celui de R1. Le courant total est en avance de 56° sur la tension.'),
+  frage: N('Wie groß ist der Scheinleitwert Y der Schaltung?', 'Que vaut l’admittance Y du circuit ?'),
+  schaltung: parallel('RC-parallel 2', [['R', 'R1', { R: 100 }], ['C', 'C1', { C: 47e-6 }]]), oszi, zeiger: zeigerI('R1', 'C1'),
+  soll: [{ name: 'P1', groesse: 'i', wert: Math.hypot(2.3, 230 / XC(47e-6)) }, { name: 'C1', groesse: 'i', wert: 230 / XC(47e-6) }, { name: 'R1', groesse: 'i', wert: 2.3 }] });
+
+// ---------------------------------------------------------------- RLC-Parallel kapazitiv (100 Hz)
+// f = 100 Hz: X_L = 314,16 Ω → I_L = 0,7321 A; X_C = 159,15 Ω → I_C = 1,4451 A; I_R = 2,3 A
+// I_B = I_C − I_L = 0,7130 A (kapazitiv); I = √(2,3² + 0,713²) = 2,408 A; Q = 230 · (I_L − I_C) = −164,0 var
+neu({ id: 'rlc-parallel-kap', steckbrief: 'f4.frequenz', titel: N('RLC-Parallelschaltung bei 100 Hz: kapazitiv', 'Circuit RLC parallèle à 100 Hz : capacitif'),
+  text: N('Dieselben Bauteile wie bei 50 Hz, aber bei doppelter Frequenz: Der Spulenstrom halbiert sich, der Kondensatorstrom verdoppelt sich. Die Schaltung ist nun kapazitiv.',
+    'Les mêmes composants qu’à 50 Hz, mais à fréquence double : le courant de la bobine est divisé par deux, celui du condensateur doublé. Le circuit est maintenant capacitif.'),
+  frage: N('Bei welcher Frequenz zwischen 50 Hz und 100 Hz ist der Gesamtstrom am kleinsten?', 'À quelle fréquence entre 50 Hz et 100 Hz le courant total est-il minimal ?'),
+  schaltung: parallel('RLC-parallel 100 Hz', [['R', 'R1', { R: 100 }], ['L', 'L1', { L: 0.5 }], ['C', 'C1', { C: 10e-6 }]], 230, 100), oszi, zeiger: zeigerI('R1', 'L1', 'C1'),
+  soll: [{ name: 'P1', groesse: 'i', wert: Math.hypot(2.3, 230 * wf(100) * 10e-6 - 230 / (wf(100) * 0.5)) }, { name: 'L1', groesse: 'i', wert: 230 / (wf(100) * 0.5) },
+    { name: 'C1', groesse: 'i', wert: 230 * wf(100) * 10e-6 }, { name: 'G1', groesse: 'q', wert: 230 * (230 * wf(100) * 10e-6 - 230 / (wf(100) * 0.5)) }] });
+
+// ---------------------------------------------------------------- Zwei Kondensatoren parallel
+// C = 10 + 22 = 32 µF; I_C1 = 230·ω·10 µF = 0,7226 A; I_C2 = 1,5897 A; I = 2,3122 A (in Phase, Beträge addieren sich)
+neu({ id: 'kondensatoren-parallel', steckbrief: 'f4.blindschaltung', titel: N('Zwei Kondensatoren parallel', 'Deux condensateurs en parallèle'),
+  text: N('Parallel addieren sich die Kapazitäten und die Ströme. Weil beide Ströme in Phase sind, ist der Gesamtstrom hier die einfache Summe.',
+    'En parallèle les capacités et les courants s’additionnent. Comme les deux courants sont en phase, le courant total est ici la simple somme.'),
+  frage: N('Warum darf man hier die Ströme einfach addieren, bei R ∥ C aber nicht?', 'Pourquoi peut-on ici simplement additionner les courants, mais pas pour R ∥ C ?'),
+  schaltung: parallel('Kondensatoren parallel', [['C', 'C1', { C: 10e-6 }], ['C', 'C2', { C: 22e-6 }]]), oszi, zeiger: zeigerI('C1', 'C2'),
+  soll: [{ name: 'P1', groesse: 'i', wert: 230 * w * 32e-6 }, { name: 'C1', groesse: 'i', wert: 230 * w * 10e-6 }, { name: 'C2', groesse: 'i', wert: 230 * w * 22e-6 }] });
+
+// ---------------------------------------------------------------- Realer Kondensator
+// Verlustwiderstand R_p = 10 kΩ parallel zu C = 10 µF: I_R = 230/10 000 = 23 mA; I_C = 0,7226 A
+// I = √(0,023² + 0,7226²) = 0,7229 A; Verlustfaktor tan δ = I_R/I_C = 0,0318; P = 230 · 0,023 = 5,29 W
+neu({ id: 'realer-kondensator', steckbrief: 'f4.realerkondensator', titel: N('Realer Kondensator mit Verlusten', 'Condensateur réel avec pertes'),
+  text: N('Ein echter Kondensator hat Verluste im Dielektrikum, dargestellt durch den Parallelwiderstand R1. Der Strom eilt der Spannung darum nicht ganz 90° voraus; die Abweichung heißt Verlustwinkel δ.',
+    'Un condensateur réel présente des pertes dans le diélectrique, représentées par la résistance parallèle R1. Le courant n’est donc pas tout à fait en avance de 90° ; l’écart s’appelle angle de pertes δ.'),
+  frage: N('Wie groß ist der Verlustwinkel δ in Grad?', 'Que vaut l’angle de pertes δ en degrés ?'),
+  schaltung: parallel('Realer Kondensator', [['R', 'R1', { R: 10000 }], ['C', 'C1', { C: 10e-6 }]]), oszi, zeiger: zeigerI('R1', 'C1'),
+  soll: [{ name: 'P1', groesse: 'i', wert: Math.hypot(0.023, 230 / XC(10e-6)) }, { name: 'R1', groesse: 'i', wert: 0.023 }, { name: 'R1', groesse: 'p', wert: 5.29 }] });
+
+// ---------------------------------------------------------------- Reale Spule: Gleichstrommessung
+// Gleichspannung 12 V: X_L = 0 → I = U/R = 12/20 = 0,6 A → R = 20 Ω
+{
+  const a = aufbau('Spule an Gleichspannung');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 12 }), p1 = a.b('AM', 'P1', 180, 100), l1 = a.b('f4.RealeSpule', 'L1', 320, 220, { R: 20, L: 0.2 }, 90), p2 = a.b('VM', 'P2', 440, 220, {}, 90);
+  a.d([g, 'a'], [80, 100], [p1, 'a']); a.d([p1, 'b'], [440, 100], [p2, 'a']); a.d([320, 100], [l1, 'a']); a.d([p2, 'b'], [440, 340], [80, 340], [g, 'b']); a.d([l1, 'b'], [320, 340]);
+  neu({ id: 'reale-spule-gleich', steckbrief: 'f4.realespule', titel: N('Reale Spule: Messung mit Gleichspannung', 'Bobine réelle : mesure en continu'),
+    text: N('Bei Gleichspannung wirkt nur der Drahtwiderstand der Spule, die Induktivität spielt keine Rolle. Aus Spannung und Strom folgt R = U/I = 20 Ω.',
+      'En continu, seule la résistance du fil de la bobine intervient, l’inductance ne joue aucun rôle. La tension et le courant donnent R = U/I = 20 Ω.'),
+    frage: N('Warum muss man bei der Gleichstrommessung an einer großen Spule einen Moment warten?', 'Pourquoi faut-il attendre un instant lors de la mesure en continu sur une grosse bobine ?'),
+    schaltung: a.fertig(), sim: { modus: 'gleich' },
+    soll: [{ name: 'P1', groesse: 'i', wert: 0.6 }, { name: 'P2', groesse: 'u', wert: 12 }] });
+}
+
+// ---------------------------------------------------------------- Reale Spule: Wechselstrommessung mit Leistungsmesser
+// Spule R = 20 Ω, L = 0,2 H an 230 V/50 Hz: X_L = 62,83 Ω; Z = 65,94 Ω; I = 3,488 A
+// P = I²·R = 243,3 W; S = U·I = 802,3 VA; cos φ = P/S = 0,3033 → φ = 72,34°
+// Rückrechnung: R = P/I² = 20 Ω; Z = U/I = 65,94 Ω; X_L = √(Z² − R²) = 62,83 Ω; L = X_L/ω = 0,2 H
+{
+  const a = aufbau('Spule an Wechselspannung');
+  const g = a.b('UW', 'G1', 80, 220, { U: 230, f: 50 }), w1 = a.b('WM', 'P2', 220, 100), p1 = a.b('AM', 'P1', 360, 100);
+  const l1 = a.b('f4.RealeSpule', 'L1', 480, 220, { R: 20, L: 0.2 }, 90), p3 = a.b('VM', 'P3', 600, 220, {}, 90);
+  a.d([g, 'a'], [80, 100], [w1, 'a']); a.d([w1, 'u1'], [220, 40], [140, 40], [140, 100]); a.d([w1, 'b'], [p1, 'a']); a.d([p1, 'b'], [600, 100], [p3, 'a']);
+  a.d([480, 100], [l1, 'a']); a.d([w1, 'u2'], [220, 340]); a.d([p3, 'b'], [600, 340], [80, 340], [g, 'b']); a.d([l1, 'b'], [480, 340]);
+  const Z = Math.hypot(20, XL(0.2)), I = 230 / Z;
+  neu({ id: 'reale-spule-wechsel', steckbrief: 'f4.realespule', titel: N('Reale Spule: R und L aus der Wechselstrommessung', 'Bobine réelle : R et L par mesure en alternatif'),
+    text: N('Spannungs-, Strom- und Leistungsmesser liefern U, I und P. Daraus folgen R = P/I², Z = U/I, X_L = √(Z² − R²) und L = X_L/ω – das Ergebnis passt zur Gleichstrommessung.',
+      'Le voltmètre, l’ampèremètre et le wattmètre donnent U, I et P. On en déduit R = P/I², Z = U/I, X_L = √(Z² − R²) et L = X_L/ω – le résultat concorde avec la mesure en continu.'),
+    frage: N('Wie groß ist der Leistungsfaktor der Spule?', 'Que vaut le facteur de puissance de la bobine ?'),
+    schaltung: a.fertig(), oszi, zeiger: zeigerU('L1'),
+    soll: [{ name: 'P1', groesse: 'i', wert: I }, { name: 'P2', groesse: 'leistung', wert: I * I * 20 }, { name: 'G1', groesse: 's', wert: 230 * I }, { name: 'L1', groesse: 'phi', wert: Math.atan(XL(0.2) / 20) * 180 / Math.PI }] });
+}
+
+// ---------------------------------------------------------------- Gemischt: (R + L) ∥ C
+// Zweig 1: Z1 = 30 + j·62,83 Ω, |Z1| = 69,63 Ω → I1 = 3,303 A (I1 = 1,423 − j·2,981 A); U_R = 99,1 V; U_L = 207,6 V
+// Zweig 2: X_C = 159,15 Ω → I_C = j·1,4451 A; I = 1,423 − j·1,536 A → |I| = 2,094 A (kleiner als I1!)
+{
+  const { a, g, p1 } = rahmen('R-L parallel C');
+  const r1 = a.b('R', 'R1', 320, 160, { R: 30 }, 90), l1 = a.b('L', 'L1', 320, 280, { L: 0.2 }, 90), c1 = a.b('C', 'C1', 460, 220, { C: 20e-6 }, 90);
+  a.d([p1, 'b'], [460, 100], [c1, 'a']); a.d([320, 100], [r1, 'a']); a.d([r1, 'b'], [l1, 'a']); a.d([c1, 'b'], [460, 340], [80, 340], [g, 'b']); a.d([l1, 'b'], [320, 340]);
+  const z1 = Math.hypot(30, XL(0.2)), i1 = 230 / z1, re = i1 * 30 / z1, im = -i1 * XL(0.2) / z1 + 230 / XC(20e-6);
+  neu({ id: 'gemischt-c', steckbrief: 'f4.gemischt', titel: N('Gemischte Schaltung: (R + L) ∥ C', 'Montage mixte : (R + L) ∥ C'),
+    text: N('Ein RL-Zweig liegt parallel zu einem Kondensator. Der Kondensatorstrom hebt einen Teil des induktiven Blindstroms auf, darum ist der Netzstrom kleiner als der Strom im RL-Zweig.',
+      'Une branche RL est en parallèle avec un condensateur. Le courant du condensateur compense une partie du courant réactif inductif, le courant de ligne est donc plus petit que celui de la branche RL.'),
+    frage: N('Für welche Kapazität wäre der Netzstrom in Phase mit der Spannung?', 'Pour quelle capacité le courant de ligne serait-il en phase avec la tension ?'),
+    schaltung: a.fertig(), oszi, zeiger: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'i' }, { name: 'C1', groesse: 'i' }, { name: 'P1', groesse: 'i' }],
+    soll: [{ name: 'P1', groesse: 'i', wert: Math.hypot(re, im) }, { name: 'R1', groesse: 'i', wert: i1 }, { name: 'C1', groesse: 'i', wert: 230 / XC(20e-6) }, { name: 'L1', groesse: 'u', wert: i1 * XL(0.2) }] });
+}
+
+// ---------------------------------------------------------------- Kapazitive Messbrücke
+// R1 = 2,2 kΩ, R2 = 1 kΩ (links); C_N = 1 µF (C1), C_x = 2,2 µF (C2) rechts; 10 V, 1 kHz
+// φ_links = 10 · R2/(R1 + R2) = 3,125 V; φ_rechts = 10 · X_{Cx}/(X_{CN} + X_{Cx}) = 10 · C_N/(C_N + C_x) = 3,125 V → U_Br = 0
+// Abgleich: R2/R1 = C_N/C_x → C_x = C_N · R1/R2 = 2,2 µF
+{
+  const a = aufbau('Kapazitive Messbrücke');
+  const g = a.b('UW', 'G1', 80, 220, { U: 10, f: 1000 });
+  const r1 = a.b('R', 'R1', 240, 140, { R: 2200 }, 90), r2 = a.b('R', 'R2', 240, 300, { R: 1000 }, 90), c1 = a.b('C', 'C1', 440, 140, { C: 1e-6 }, 90), c2 = a.b('C', 'C2', 440, 300, { C: 2.2e-6 }, 90), p1 = a.b('VM', 'P1', 340, 220);
+  a.d([g, 'a'], [80, 60], [440, 60], [c1, 'a']); a.d([240, 60], [r1, 'a']); a.d([r1, 'b'], [r2, 'a']); a.d([c1, 'b'], [c2, 'a']);
+  a.d([240, 220], [p1, 'a']); a.d([p1, 'b'], [440, 220]); a.d([c2, 'b'], [440, 380], [80, 380], [g, 'b']); a.d([r2, 'b'], [240, 380]);
+  neu({ id: 'messbruecke-c', steckbrief: 'f4.messbruecke', titel: N('Kapazitive Messbrücke', 'Pont de mesure capacitif'),
+    text: N('Links teilen zwei Widerstände die Spannung, rechts zwei Kondensatoren. Die Brücke ist abgeglichen, wenn R2/R1 = C1/C2 gilt; dann zeigt P1 null und C2 ist bestimmt.',
+      'À gauche deux résistances divisent la tension, à droite deux condensateurs. Le pont est équilibré si R2/R1 = C1/C2 ; P1 indique alors zéro et C2 est déterminé.'),
+    frage: N('Warum hängt der Abgleich hier nicht von der Frequenz ab?', 'Pourquoi l’équilibre ne dépend-il pas ici de la fréquence ?'),
+    schaltung: a.fertig(), zeiger: [{ name: 'G1', groesse: 'u' }, { name: 'R2', groesse: 'u' }, { name: 'C2', groesse: 'u' }],
+    soll: [{ name: 'P1', groesse: 'u', wert: 0, abs: 1e-3 }, { name: 'R2', groesse: 'u', wert: 3.125 }, { name: 'C2', groesse: 'u', wert: 3.125 }] });
+}
+
+// ---------------------------------------------------------------- Reihenresonanz mit hoher Güte
+// L = 0,1 H, C = 100 µF, R = 2 Ω; f_0 = 50,33 Hz; X_0 = √(L/C) = 31,62 Ω; Güte Q = X_0/R = 15,8
+// I = 10 V/2 Ω = 5 A; U_L = U_C = 5 · 31,62 = 158,1 V (15,8-fache Quellenspannung)
+neu({ id: 'resonanz-guete', steckbrief: 'f4.resonanz', titel: N('Reihenresonanz: Güte und Spannungsüberhöhung', 'Résonance série : facteur de qualité et surtension'),
+  text: N('Mit nur 2 Ω Widerstand ist die Güte Q = 15,8. Bei Resonanz liegen an Spule und Kondensator je 158 V, obwohl die Quelle nur 10 V liefert – das muss man bei der Spannungsfestigkeit beachten.',
+    'Avec seulement 2 Ω, le facteur de qualité vaut Q = 15,8. À la résonance, la bobine et le condensateur supportent chacun 158 V alors que la source ne fournit que 10 V – il faut en tenir compte pour la tenue en tension.'),
+  frage: N('Wie groß ist die Bandbreite B = f_0/Q?', 'Que vaut la bande passante B = f_0/Q ?'),
+  schaltung: reihe('Resonanz Güte', [['R', 'R1', { R: 2 }], ['L', 'L1', { L: 0.1 }], ['C', 'C1', { C: 100e-6 }]], 10, 1 / (2 * Math.PI * Math.sqrt(0.1 * 100e-6))), oszi, zeiger: zeigerU('R1', 'L1', 'C1'),
+  soll: [{ name: 'P1', groesse: 'i', wert: 5 }, { name: 'L1', groesse: 'u', wert: 5 * Math.sqrt(1000) }, { name: 'C1', groesse: 'u', wert: 5 * Math.sqrt(1000) }] });
+
+// ---------------------------------------------------------------- Parallelresonanz
+// L = 0,1 H ∥ C = 100 µF ∥ R = 1 kΩ, f = f_0 = 50,33 Hz: I_L = I_C = 10 V/31,62 Ω = 0,3162 A heben sich auf
+// Netzstrom nur I = I_R = 10 V/1 kΩ = 10 mA (Stromüberhöhung Q = 1000/31,62 = 31,6)
+neu({ id: 'parallelresonanz', steckbrief: 'f4.parallelresonanz', titel: N('Parallelresonanz', 'Résonance parallèle'),
+  text: N('Bei der Resonanzfrequenz sind Spulen- und Kondensatorstrom gleich groß und gegenphasig. Sie pendeln nur zwischen L und C, aus dem Netz fließt lediglich der kleine Wirkstrom durch R1.',
+    'À la fréquence de résonance, les courants de la bobine et du condensateur sont égaux et en opposition de phase. Ils circulent seulement entre L et C, le réseau ne fournit que le faible courant actif de R1.'),
+  frage: N('Wie verhält sich der Netzstrom unterhalb und oberhalb der Resonanzfrequenz?', 'Comment évolue le courant de ligne au-dessous et au-dessus de la fréquence de résonance ?'),
+  schaltung: parallel('Parallelresonanz', [['R', 'R1', { R: 1000 }], ['L', 'L1', { L: 0.1 }], ['C', 'C1', { C: 100e-6 }]], 10, 1 / (2 * Math.PI * Math.sqrt(0.1 * 100e-6))), oszi, zeiger: zeigerI('R1', 'L1', 'C1'),
+  soll: [{ name: 'P1', groesse: 'i', wert: 0.01 }, { name: 'L1', groesse: 'i', wert: 10 / Math.sqrt(1000) }, { name: 'C1', groesse: 'i', wert: 10 / Math.sqrt(1000) }] });
+
+// ---------------------------------------------------------------- Filter an der Grenzfrequenz
+// Bei f_g ist der Blindwiderstand gleich dem Wirkwiderstand: U_a/U_e = 1/√2 = 0,7071; Phasenwinkel ∓45°
+// RC-Tiefpass: R = 1 kΩ, C = 1 µF → f_g = 1/(2π·R·C) = 159,15 Hz; U_C = 7,071 V; I = 7,071 mA
+// RC-Hochpass: C = 100 nF, R = 1 kΩ → f_g = 1591,5 Hz; U_R = 7,071 V
+// RL-Tiefpass: L = 10 mH, R = 100 Ω → f_g = R/(2π·L) = 1591,5 Hz; U_R = 7,071 V
+// RL-Hochpass: R = 1 kΩ, L = 0,1 H → f_g = 1591,5 Hz; U_L = 7,071 V
+const filter = (id, titel, teile, fg, aus, text, frage) => neu({ id, steckbrief: 'f4.filter', titel, text, frage,
+  schaltung: reihe(titel.de, teile, 10, fg), oszi: [{ name: 'G1', groesse: 'u' }, { name: aus, groesse: 'u' }], zeiger: zeigerU(...teile.map((t) => t[1])),
+  soll: [{ name: aus, groesse: 'u', wert: 10 / Math.SQRT2 }, { name: teile[0][1], groesse: 'u', wert: 10 / Math.SQRT2 }, { name: 'P1', groesse: 'i', wert: 10 / Math.SQRT2 / (teile.find((t) => t[0] === 'R')[2].R) }] });
+filter('tiefpass-rc', N('RC-Tiefpass an der Grenzfrequenz', 'Passe-bas RC à la fréquence de coupure'), [['R', 'R1', { R: 1000 }], ['C', 'C1', { C: 1e-6 }]], 1 / (2 * Math.PI * 1e-3), 'C1',
+  N('Die Ausgangsspannung wird am Kondensator abgegriffen. Bei der Grenzfrequenz f_g = 159 Hz ist X_C = R, die Ausgangsspannung beträgt 70,7 % der Eingangsspannung und eilt ihr um 45° nach; höhere Frequenzen werden stärker gedämpft.',
+    'La tension de sortie est prélevée aux bornes du condensateur. À la fréquence de coupure f_g = 159 Hz, X_C = R, la tension de sortie vaut 70,7 % de la tension d’entrée et est en retard de 45° ; les fréquences plus élevées sont davantage atténuées.'),
+  N('Wie groß ist U_C bei 1,59 kHz?', 'Que vaut U_C à 1,59 kHz ?'));
+filter('hochpass-rc', N('RC-Hochpass an der Grenzfrequenz', 'Passe-haut RC à la fréquence de coupure'), [['C', 'C1', { C: 100e-9 }], ['R', 'R1', { R: 1000 }]], 1 / (2 * Math.PI * 1e-4), 'R1',
+  N('Kondensator und Widerstand sind vertauscht, der Ausgang liegt an R1. Tiefe Frequenzen sperrt der Kondensator, bei f_g = 1,59 kHz kommen 70,7 % durch, die Ausgangsspannung eilt um 45° voraus.',
+    'Condensateur et résistance sont permutés, la sortie est aux bornes de R1. Le condensateur bloque les basses fréquences ; à f_g = 1,59 kHz, 70,7 % passent, la tension de sortie est en avance de 45°.'),
+  N('Wofür setzt man einen Hochpass in einem Lautsprecher ein?', 'À quoi sert un passe-haut dans une enceinte ?'));
+filter('tiefpass-rl', N('RL-Tiefpass an der Grenzfrequenz', 'Passe-bas RL à la fréquence de coupure'), [['L', 'L1', { L: 0.01 }], ['R', 'R1', { R: 100 }]], 100 / (2 * Math.PI * 0.01), 'R1',
+  N('Die Spule liegt im Längszweig und lässt tiefe Frequenzen durch. Bei f_g = R/(2π·L) = 1,59 kHz ist X_L = R und am Ausgang R1 liegen 70,7 % der Eingangsspannung.',
+    'La bobine est dans la branche longitudinale et laisse passer les basses fréquences. À f_g = R/(2π·L) = 1,59 kHz, X_L = R et la sortie R1 reçoit 70,7 % de la tension d’entrée.'),
+  N('Wie ändert sich f_g, wenn R1 verdoppelt wird?', 'Comment varie f_g si R1 est doublée ?'));
+filter('hochpass-rl', N('RL-Hochpass an der Grenzfrequenz', 'Passe-haut RL à la fréquence de coupure'), [['R', 'R1', { R: 1000 }], ['L', 'L1', { L: 0.1 }]], 1000 / (2 * Math.PI * 0.1), 'L1',
+  N('Hier wird die Spannung an der Spule abgegriffen. Tiefe Frequenzen schließt die Spule fast kurz, hohe kommen durch; bei f_g = 1,59 kHz sind es 70,7 %.',
+    'Ici la tension est prélevée aux bornes de la bobine. La bobine court-circuite presque les basses fréquences, les hautes passent ; à f_g = 1,59 kHz on obtient 70,7 %.'),
+  N('Was zeigt der Spannungsmesser am Ausgang bei Gleichspannung?', 'Qu’indique un voltmètre en sortie en courant continu ?'));
+
+// ---------------------------------------------------------------- Bandpass (Reihenschwingkreis), obere Grenzfrequenz
+// L = 0,1 H, C = 0,1 µF, R = 100 Ω: f_0 = 1/(2π·√(L·C)) = 1591,5 Hz; Q = √(L/C)/R = 1000/100 = 10; B = f_0/Q = 159,2 Hz
+// obere Grenzfrequenz f_o = f_0 · (√(1 + 1/(4Q²)) + 1/(2Q)) = 1673,1 Hz: X_L − X_C = R = 100 Ω
+// → Z = √2 · 100 Ω = 141,4 Ω; I = 10 V/141,4 Ω = 70,71 mA; U_R = 7,071 V (Ausgang)
+{
+  const f0 = 1 / (2 * Math.PI * Math.sqrt(0.1 * 0.1e-6)), fo = f0 * (Math.sqrt(1 + 1 / 400) + 0.05);
+  neu({ id: 'bandpass', steckbrief: 'f4.bandpass', titel: N('Bandpass: Reihenschwingkreis an der Grenzfrequenz', 'Passe-bande : circuit résonant série à la fréquence de coupure'),
+    text: N('Der Ausgang liegt an R1. Bei f_0 = 1,59 kHz käme die volle Spannung durch; hier ist die Quelle auf die obere Grenzfrequenz 1,67 kHz gestellt, wo nur noch 70,7 % ankommen. Die Bandbreite beträgt f_0/Q = 159 Hz.',
+      'La sortie est aux bornes de R1. À f_0 = 1,59 kHz toute la tension passerait ; ici la source est réglée sur la fréquence de coupure haute de 1,67 kHz, où il n’arrive plus que 70,7 %. La bande passante vaut f_0/Q = 159 Hz.'),
+    frage: N('Wie verändert sich die Bandbreite, wenn R1 auf 50 Ω verkleinert wird?', 'Comment évolue la bande passante si R1 est réduite à 50 Ω ?'),
+    schaltung: reihe('Bandpass', [['L', 'L1', { L: 0.1 }], ['C', 'C1', { C: 0.1e-6 }], ['R', 'R1', { R: 100 }]], 10, fo), oszi: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }], zeiger: zeigerU('L1', 'C1', 'R1'),
+    soll: [{ name: 'R1', groesse: 'u', wert: 10 / Math.SQRT2 }, { name: 'P1', groesse: 'i', wert: 0.1 / Math.SQRT2 }, { name: 'R1', groesse: 'p', wert: 0.5 }] });
+}
+
+// ---------------------------------------------------------------- Kompensation: Leuchtstofflampe, Motor, Überkompensation
+// Aufbau wie „Blindleistungskompensation“: induktiver Verbraucher (R, L in Reihe), Kondensator über S1 zugeschaltet
+function komp(id, R, Lw, C, titel, text, frage, soll) {
+  const { a, g, p1 } = rahmen(titel.de);
+  const r1 = a.b('R', 'R1', 320, 160, { R }, 90), l1 = a.b('L', 'L1', 320, 280, { L: Lw }, 90);
+  const s1 = a.b('Schalter', 'S1', 480, 160, {}, 90), c1 = a.b('C', 'C1', 480, 280, { C }, 90);
+  a.d([p1, 'b'], [480, 100], [s1, 'a']); a.d([320, 100], [r1, 'a']); a.d([r1, 'b'], [l1, 'a']); a.d([s1, 'b'], [c1, 'a']);
+  a.d([c1, 'b'], [480, 340], [80, 340], [g, 'b']); a.d([l1, 'b'], [320, 340]);
+  neu({ id, steckbrief: 'f4.kompensation', titel, text, frage, schaltung: a.fertig(), ablauf: [{ t: 0.04, name: 'S1', aktion: 'klick' }], dauer: 0.08, oszi,
+    zeiger: [{ name: 'G1', groesse: 'u' }, { name: 'P1', groesse: 'i' }, { name: 'R1', groesse: 'i' }, { name: 'C1', groesse: 'i' }], soll });
+}
+// Leuchtstofflampe (Ersatz R = 170 Ω, L = 0,94 H): X_L = 295,3 Ω; Z = 340,8 Ω; I = 0,6750 A; P = I²·R = 77,45 W; Q_L = 134,5 var; cos φ1 = 0,499
+// Ziel cos φ2 = 0,95: Q_C = P · (tan φ1 − tan φ2) = 77,45 · (1,7371 − 0,3287) = 109,1 var → C = Q_C/(U²·ω) = 6,564 µF
+// danach S = P/0,95 = 81,53 VA; I = 0,3545 A; Q = P · tan φ2 = 25,46 var
+{
+  const Z = Math.hypot(170, XL(0.94)), I = 230 / Z, P = I * I * 170, t2 = Math.tan(Math.acos(0.95)), QC = P * (XL(0.94) / 170 - t2), C = QC / (230 * 230 * w);
+  komp('komp-leuchtstoff', 170, 0.94, C, N('Kompensation einer Leuchtstofflampe auf cos φ = 0,95', 'Compensation d’une lampe fluorescente à cos φ = 0,95'),
+    N('Die Leuchtstofflampe mit Drossel hat nur cos φ ≈ 0,5. Mit S1 wird ein Kondensator von 6,6 µF parallel geschaltet; der Netzstrom sinkt fast auf die Hälfte und cos φ steigt auf 0,95.',
+      'La lampe fluorescente avec ballast n’a qu’un cos φ d’environ 0,5. S1 branche un condensateur de 6,6 µF en parallèle ; le courant de ligne baisse presque de moitié et cos φ monte à 0,95.'),
+    N('Warum kompensiert man in der Praxis meist nur auf 0,95 und nicht auf 1?', 'Pourquoi compense-t-on en pratique généralement à 0,95 et non à 1 ?'),
+    [{ name: 'P1', groesse: 'i', wert: P / 0.95 / 230 }, { name: 'R1', groesse: 'i', wert: I }, { name: 'C1', groesse: 'q', wert: -QC }, { name: 'G1', groesse: 'q', wert: -P * t2 }]);
+}
+// Motor (Ersatz R = 20 Ω, L = 50 mH): X_L = 15,71 Ω; Z = 25,43 Ω; I = 9,044 A; P = 1636 W; Q = 1285 var; cos φ = 0,786
+// Ziel cos φ = 1: Q_C = Q_L → C = L/Z² = 0,05/646,7 = 77,31 µF; danach I = P/U = 7,113 A; Q = 0
+{
+  const Z = Math.hypot(20, XL(0.05)), I = 230 / Z, P = I * I * 20;
+  komp('komp-motor', 20, 0.05, 0.05 / Z ** 2, N('Kompensation eines Motors auf cos φ = 1', 'Compensation d’un moteur à cos φ = 1'),
+    N('Der Wechselstrommotor ist durch R1 und L1 ersetzt (cos φ = 0,79). Der Kondensator deckt seinen ganzen Blindleistungsbedarf; das Netz liefert danach nur noch Wirkleistung, der Strom sinkt von 9,0 A auf 7,1 A.',
+      'Le moteur monophasé est remplacé par R1 et L1 (cos φ = 0,79). Le condensateur couvre tout son besoin en puissance réactive ; le réseau ne fournit ensuite que de la puissance active, le courant baisse de 9,0 A à 7,1 A.'),
+    N('Welche Kapazität bräuchte man nur für cos φ = 0,95?', 'Quelle capacité faudrait-il seulement pour cos φ = 0,95 ?'),
+    [{ name: 'P1', groesse: 'i', wert: P / 230 }, { name: 'R1', groesse: 'i', wert: I }, { name: 'G1', groesse: 'q', wert: 0, abs: 0.5 }, { name: 'C1', groesse: 'q', wert: -I * I * XL(0.05) }]);
+}
+// Überkompensation: derselbe Motor mit C = 150 µF: Q_C = U²·ω·C = 2493 var > Q_L = 1285 var → Q = −1208 var (kapazitiv)
+// S = √(1636² + 1208²) = 2034 VA; I = 8,842 A; cos φ = 0,804 kapazitiv – der Strom ist wieder größer als bei richtiger Kompensation
+{
+  const Z = Math.hypot(20, XL(0.05)), I = 230 / Z, P = I * I * 20, Q = I * I * XL(0.05) - 230 * 230 * w * 150e-6;
+  komp('ueberkompensation', 20, 0.05, 150e-6, N('Überkompensation', 'Surcompensation'),
+    N('Wird ein zu großer Kondensator zugeschaltet, kippt die Schaltung ins Kapazitive. Der Netzstrom steigt wieder an und eilt der Spannung voraus – das ist genauso unerwünscht wie zu wenig Kompensation.',
+      'Si l’on branche un condensateur trop grand, le circuit devient capacitif. Le courant de ligne augmente de nouveau et est en avance sur la tension – c’est aussi indésirable qu’une compensation insuffisante.'),
+    N('Wann kann Überkompensation in einem Betrieb auftreten?', 'Quand une surcompensation peut-elle se produire dans une entreprise ?'),
+    [{ name: 'P1', groesse: 'i', wert: Math.hypot(P, Q) / 230 }, { name: 'G1', groesse: 'q', wert: -Q }, { name: 'R1', groesse: 'p', wert: P }]);
+}
+
+// ---------------------------------------------------------------- Leuchtstofflampe mit Drossel
+// Lampe 103 V / 58 W → R_La = 103²/58 = 182,9 Ω; Drossel R_D = 40 Ω, L = 0,9 H (X_L = 282,7 Ω)
+// Z = √((182,9 + 40)² + 282,7²) = 360,1 Ω; I = 0,6388 A; U_La = 116,8 V; U_D = I·√(40² + 282,7²) = 182,4 V
+// P = I²·222,9 Ω = 90,96 W (davon Lampe 74,6 W); cos φ = 222,9/360,1 = 0,619
+{
+  const Rl = 103 ** 2 / 58, Z = Math.hypot(Rl + 40, XL(0.9)), I = 230 / Z;
+  neu({ id: 'leuchtstofflampe', steckbrief: 'f4.leuchtstofflampe', titel: N('Leuchtstofflampe mit Drossel', 'Lampe fluorescente avec ballast'),
+    text: N('Im Betrieb wirkt die Leuchtstofflampe wie ein Widerstand, die Drossel L1 begrenzt den Strom. Lampen- und Drosselspannung ergeben geometrisch die Netzspannung, ihre Summe ist deutlich größer als 230 V.',
+      'En fonctionnement la lampe fluorescente se comporte comme une résistance, le ballast L1 limite le courant. Les tensions de la lampe et du ballast s’additionnent géométriquement pour donner la tension du réseau, leur somme dépasse nettement 230 V.'),
+    frage: N('Wie viel Leistung geht in der Drossel verloren?', 'Quelle puissance est perdue dans le ballast ?'),
+    schaltung: reihe('Leuchtstofflampe', [['f4.RealeSpule', 'L1', { R: 40, L: 0.9 }], ['Lampe', 'E1', { Un: 103, Pn: 58 }]]), oszi, zeiger: zeigerU('L1', 'E1'),
+    soll: [{ name: 'P1', groesse: 'i', wert: I }, { name: 'E1', groesse: 'u', wert: I * Rl }, { name: 'L1', groesse: 'u', wert: I * Math.hypot(40, XL(0.9)) }, { name: 'E1', groesse: 'p', wert: I * I * Rl }] });
+}
+
+// ---------------------------------------------------------------- RC-Phasenschieber (Brücke)
+// Zweig links R1 oben, C1 unten; Zweig rechts C2 oben, R2 unten; R = 1 kΩ, C = 1 µF, f = 1/(2π·R·C) = 159,15 Hz (X_C = R)
+// φ_A = U · X_C/(R − jX_C)·(−j) = U·(1 − j)/2; φ_B = U·(1 + j)/2 → U_AB = −j·U: Betrag 10 V, um 90° verschoben
+// Teilspannungen U_R1 = U_C1 = 10/√2 = 7,071 V
+{
+  const a = aufbau('Phasenschieber');
+  const g = a.b('UW', 'G1', 80, 220, { U: 10, f: 1 / (2 * Math.PI * 1e-3) });
+  const r1 = a.b('R', 'R1', 240, 140, { R: 1000 }, 90), c1 = a.b('C', 'C1', 240, 300, { C: 1e-6 }, 90), c2 = a.b('C', 'C2', 440, 140, { C: 1e-6 }, 90), r2 = a.b('R', 'R2', 440, 300, { R: 1000 }, 90), p1 = a.b('VM', 'P1', 340, 220);
+  a.d([g, 'a'], [80, 60], [440, 60], [c2, 'a']); a.d([240, 60], [r1, 'a']); a.d([r1, 'b'], [c1, 'a']); a.d([c2, 'b'], [r2, 'a']);
+  a.d([240, 220], [p1, 'a']); a.d([p1, 'b'], [440, 220]); a.d([r2, 'b'], [440, 380], [80, 380], [g, 'b']); a.d([c1, 'b'], [240, 380]);
+  neu({ id: 'phasenschieber', steckbrief: 'f4.phasenschieber', titel: N('RC-Phasenschieber', 'Déphaseur RC'),
+    text: N('Zwei RC-Zweige mit vertauschter Reihenfolge bilden eine Brücke. Die Spannung zwischen den Mittelpunkten ist immer so groß wie die Quellenspannung, ihre Phase lässt sich aber mit R oder f verschieben – bei X_C = R genau um 90°.',
+      'Deux branches RC d’ordre inversé forment un pont. La tension entre les points milieux est toujours égale à la tension de la source, mais sa phase se décale avec R ou f – exactement de 90° pour X_C = R.'),
+    frage: N('Welche Phasenverschiebung ergibt sich, wenn R1 und R2 gegen null gehen?', 'Quel déphasage obtient-on si R1 et R2 tendent vers zéro ?'),
+    schaltung: a.fertig(), zeiger: [{ name: 'G1', groesse: 'u' }, { name: 'P1', groesse: 'u' }, { name: 'R1', groesse: 'u' }, { name: 'C1', groesse: 'u' }],
+    soll: [{ name: 'P1', groesse: 'u', wert: 10 }, { name: 'R1', groesse: 'u', wert: 10 / Math.SQRT2 }, { name: 'C1', groesse: 'u', wert: 10 / Math.SQRT2 }] });
+}
+
+// ---------------------------------------------------------------- Überlagerung zweier Quellen gleicher Frequenz
+// G1 = 230 V ∠0°, G2 = 230 V ∠−90° in Reihe (gleichsinnig): U = √(230² + 230²) = 325,3 V (geometrische Summe, nicht 460 V)
+// R1 = 100 Ω: I = 3,253 A; P = 325,3 · 3,253 = 1058 W
+{
+  const a = aufbau('Zwei Wechselquellen');
+  const g1 = a.b('UW', 'G1', 80, 220, { U: 230, f: 50 }), p1 = a.b('AM', 'P1', 180, 100), r1 = a.b('R', 'R1', 320, 100, { R: 100 }), g2 = a.b('UW', 'G2', 440, 220, { U: 230, f: 50, phi: -90 }, 180);
+  a.d([g1, 'a'], [80, 100], [p1, 'a']); a.d([p1, 'b'], [r1, 'a']); a.d([r1, 'b'], [440, 100], [g2, 'b']); a.d([g2, 'a'], [440, 340], [80, 340], [g1, 'b']);
+  neu({ id: 'ueberlagerung-ac', steckbrief: 'f4.ueberlagerung', titel: N('Zwei Wechselquellen mit Phasenverschiebung', 'Deux sources alternatives déphasées'),
+    text: N('Zwei Quellen mit je 230 V, aber um 90° gegeneinander verschoben, liegen in Reihe. Ihre Spannungen addieren sich als Zeiger zu 325 V und nicht zu 460 V.',
+      'Deux sources de 230 V chacune, mais déphasées de 90°, sont en série. Leurs tensions s’additionnent vectoriellement pour donner 325 V et non 460 V.'),
+    frage: N('Welche Spannung ergibt sich bei einer Verschiebung von 120°, wie zwischen zwei Außenleitern?', 'Quelle tension obtient-on avec un déphasage de 120°, comme entre deux phases ?'),
+    schaltung: a.fertig(), oszi: [{ name: 'G1', groesse: 'u' }, { name: 'G2', groesse: 'u' }, { name: 'R1', groesse: 'u' }], zeiger: [{ name: 'G1', groesse: 'u' }, { name: 'G2', groesse: 'u' }, { name: 'R1', groesse: 'u' }],
+    soll: [{ name: 'R1', groesse: 'u', wert: 230 * Math.SQRT2 }, { name: 'P1', groesse: 'i', wert: 2.3 * Math.SQRT2 }, { name: 'R1', groesse: 'p', wert: 2 * 230 * 230 / 100 }] });
+}
+
+// ================================================================ Bibliothek: Themen, Stufen, Stichworte, Reihenfolge
+const THEMEN = {
+  grund: N('Grundzweipole R, L, C', 'Dipôles de base R, L, C'),
+  reihe: N('Reihenschaltungen', 'Montages série'),
+  par: N('Parallelschaltungen', 'Montages parallèle'),
+  gem: N('Gemischte Schaltungen und reale Bauteile', 'Montages mixtes et composants réels'),
+  res: N('Resonanz und Filter', 'Résonance et filtres'),
+  leist: N('Leistung und Kompensation', 'Puissance et compensation'),
+  anw: N('Anwendungen', 'Applications'),
+};
+const META = [
+  ['r', 'grund', 1, ['Widerstand', 'Wirkwiderstand', 'in Phase', 'Wechselstrom', 'ohmsch']],
+  ['l', 'grund', 1, ['Spule', 'Induktivität', 'X_L', 'induktiver Blindwiderstand', '90 Grad']],
+  ['c', 'grund', 1, ['Kondensator', 'Kapazität', 'X_C', 'kapazitiver Blindwiderstand', '90 Grad']],
+  ['l-frequenz', 'grund', 1, ['Frequenz', 'X_L', 'Frequenzabhängigkeit', 'Spule', 'Frequenzschieber']],
+  ['c-frequenz', 'grund', 1, ['Frequenz', 'X_C', 'Frequenzabhängigkeit', 'Kondensator', 'Frequenzschieber']],
+  ['rl-reihe', 'reihe', 1, ['RL-Reihe', 'Scheinwiderstand', 'Impedanz', 'Zeigerdiagramm', 'Spannungsdreieck']],
+  ['rl-reihe-2', 'reihe', 1, ['RL-Reihe', 'induktiv', 'Phasenverschiebung', 'cos phi']],
+  ['rc-reihe', 'reihe', 1, ['RC-Reihe', 'Scheinwiderstand', 'kapazitiv', 'Zeigerdiagramm']],
+  ['rc-reihe-2', 'reihe', 1, ['RC-Reihe', 'ohmsch überwiegend', 'Phasenverschiebung']],
+  ['spulen-reihe', 'reihe', 1, ['Spulen in Reihe', 'Induktivitäten addieren', 'Ersatzinduktivität']],
+  ['kondensatoren-reihe', 'reihe', 1, ['Kondensatoren in Reihe', 'Ersatzkapazität', 'Reihenschaltung C']],
+  ['rlc-reihe', 'reihe', 2, ['RLC-Reihe', 'Reihenschwingkreis', 'induktiv', 'Spannungsüberhöhung']],
+  ['rlc-reihe-kap', 'reihe', 2, ['RLC-Reihe', 'kapazitiv', 'voreilender Strom', 'Zeigerdiagramm']],
+  ['rl-parallel', 'par', 1, ['RL-parallel', 'Stromdreieck', 'Leitwert', 'Zweigströme']],
+  ['rl-parallel-2', 'par', 1, ['RL-parallel', 'Blindstrom', 'Leitwert', 'Admittanz']],
+  ['rc-parallel', 'par', 1, ['RC-parallel', 'Stromdreieck', 'Zweigströme', 'Leitwert']],
+  ['rc-parallel-2', 'par', 1, ['RC-parallel', 'Blindstrom', 'Scheinleitwert', 'Admittanz']],
+  ['kondensatoren-parallel', 'par', 1, ['Kondensatoren parallel', 'Kapazitäten addieren', 'Ersatzkapazität']],
+  ['rlc-parallel', 'par', 2, ['RLC-parallel', 'Parallelschwingkreis', 'induktiv', 'Blindströme']],
+  ['rlc-parallel-kap', 'par', 2, ['RLC-parallel', 'kapazitiv', 'Frequenz', '100 Hz']],
+  ['reale-spule', 'gem', 2, ['reale Spule', 'Drahtwiderstand', 'Wicklungswiderstand', 'Spule mit Verlusten']],
+  ['reale-spule-gleich', 'gem', 2, ['reale Spule', 'Gleichstrommessung', 'Drahtwiderstand bestimmen', 'R messen']],
+  ['reale-spule-wechsel', 'gem', 3, ['reale Spule', 'R und L bestimmen', 'Wattmeter', 'Leistungsmesser', 'Impedanz messen']],
+  ['realer-kondensator', 'gem', 2, ['realer Kondensator', 'Verlustfaktor', 'tan delta', 'Verlustwinkel', 'Dielektrikum']],
+  ['gemischt-a', 'gem', 3, ['gemischte Schaltung', 'R vor L ∥ C', 'komplexe Rechnung', 'Sperrkreis']],
+  ['gemischt-b', 'gem', 3, ['gemischte Schaltung', 'L vor R ∥ C', 'Spannungsanhebung', 'komplexe Rechnung']],
+  ['gemischt-c', 'gem', 3, ['gemischte Schaltung', 'RL parallel C', 'Kompensation', 'komplexe Rechnung']],
+  ['resonanz', 'res', 2, ['Reihenresonanz', 'Resonanzfrequenz', 'Thomsonsche Formel', 'Schwingkreis']],
+  ['resonanz-guete', 'res', 3, ['Güte', 'Spannungsüberhöhung', 'Resonanz', 'Bandbreite', 'Gütefaktor']],
+  ['parallelresonanz', 'res', 3, ['Parallelresonanz', 'Sperrkreis', 'Stromüberhöhung', 'Schwingkreis']],
+  ['tiefpass-rc', 'res', 2, ['Tiefpass', 'RC-Filter', 'Grenzfrequenz', '−3 dB', '0,707', '45 Grad']],
+  ['hochpass-rc', 'res', 2, ['Hochpass', 'RC-Filter', 'Grenzfrequenz', '−3 dB', 'Koppelkondensator']],
+  ['tiefpass-rl', 'res', 2, ['Tiefpass', 'RL-Filter', 'Grenzfrequenz', 'Drossel', '−3 dB']],
+  ['hochpass-rl', 'res', 2, ['Hochpass', 'RL-Filter', 'Grenzfrequenz', '−3 dB']],
+  ['bandpass', 'res', 3, ['Bandpass', 'Bandbreite', 'Reihenschwingkreis', 'Grenzfrequenz', 'Filter']],
+  ['leistung', 'leist', 2, ['Wirkleistung', 'Blindleistung', 'Scheinleistung', 'Leistungsdreieck', 'cos phi']],
+  ['kompensation', 'leist', 2, ['Kompensation', 'Blindleistungskompensation', 'Kondensator', 'cos phi verbessern']],
+  ['komp-leuchtstoff', 'leist', 2, ['Kompensation', 'Leuchtstofflampe', 'Neonröhre', 'cos phi 0,95']],
+  ['komp-motor', 'leist', 3, ['Kompensation', 'Motor', 'cos phi 1', 'Wechselstrommotor', 'Betriebskondensator']],
+  ['ueberkompensation', 'leist', 3, ['Überkompensation', 'kapazitiv', 'zu großer Kondensator', 'cos phi']],
+  ['leuchtstofflampe', 'anw', 2, ['Leuchtstofflampe', 'Drossel', 'Vorschaltgerät', 'Neonröhre', 'KVG']],
+  ['kapazitiver-teiler', 'anw', 2, ['kapazitiver Spannungsteiler', 'Kondensatorteiler', 'Spannungsprüfer']],
+  ['messbruecke-c', 'anw', 3, ['Messbrücke', 'Kapazitätsmessung', 'Wechselstrombrücke', 'Abgleich']],
+  ['phasenschieber', 'anw', 3, ['Phasenschieber', 'Allpass', 'Phasendrehung', '90 Grad']],
+  ['ueberlagerung-ac', 'anw', 3, ['Überlagerung', 'Zeigeraddition', 'zwei Quellen', 'Phasenverschiebung', 'Außenleiterspannung']],
+];
+{
+  const nach = new Map(beispiele.map((b) => [b.id, b]));
+  if (nach.size !== META.length || META.some(([id]) => !nach.has(id))) throw new Error('f4: Bibliotheksliste unvollständig ' + [...nach.keys()].filter((k) => !META.some(([i]) => i === k)));
+  beispiele.length = 0;
+  for (const [id, th, stufe, stichworte] of META) beispiele.push(Object.assign(nach.get(id), { thema: THEMEN[th], stufe, stichworte }));
+}
+
 export default {
   id: 'f4', name: N('Wechselstromtechnik', 'Courant alternatif'),
   gruppen: [{ id: 'wechsel', name: N('Wechselstrom-Bauteile', 'Composants pour l’alternatif') }],

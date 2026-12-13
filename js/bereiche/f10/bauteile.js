@@ -77,7 +77,7 @@ const quellen = [
     param: [Z('c', 'Wert', 'Valeur', '', 1)],
     signal: { ein: [], aus: ['y'], direkt: true, y: (e, z, p) => [p.c] }, bild: () => achsen() + pfad([[0, 0.6], [1, 0.6]]) },
   { typ: 'f10.Sollwert', kb: 'G', name: N('Sollwert (Führungsgröße w)', 'Consigne (grandeur de référence w)'), steckbrief: 'f10.sollwert',
-    param: [Z('w', 'Sollwert w', 'Consigne w', '', 1, { regler: true, min: -1000, max: 1000 })],
+    param: [Z('w', 'Sollwert w', 'Consigne w', '', 1, { regler: true, min: -10, max: 10, schritt: 0.1 })],
     signal: { ein: [], aus: ['y'], direkt: true, y: (e, z, p) => [p.w] }, bild: () => T(0, 6, 'w', { gr: 18 }) + L(-20, 14, 20, 14) },
   { typ: 'f10.Stoerung', kb: 'G', name: N('Störgröße z (Sprung)', 'Grandeur perturbatrice z (échelon)'), steckbrief: 'f10.stoerung',
     param: [Z('h', 'Sprunghöhe', 'Hauteur de l’échelon', '', 1), Z('t0', 'Zeitpunkt', 'Instant', 's', 1, { min: 0 })],
@@ -184,7 +184,30 @@ const regler = [
     param: [Z('ymax', 'Obergrenze', 'Limite haute', '', 1), Z('ymin', 'Untergrenze', 'Limite basse', '', -1)],
     signal: { ein: ['e'], aus: ['y'], direkt: true, y: (e, z, p) => [Math.min(p.ymax, Math.max(p.ymin, e[0]))] },
     zeichne: () => L(-40, 0, -30, 0) + L(30, 0, 40, 0) + rahmen() + L(-24, 0, 24, 0) + L(0, 20, 0, -20) + P('M-24 12 H-10 L10 -12 H24') },
+  { typ: 'f10.Dreipunkt', name: N('Dreipunktregler (Auf/Halt/Zu)', 'Régulateur à trois positions'), steckbrief: 'f10.dreipunkt',
+    param: [Z('yAuf', 'Stellgröße Auf / Heizen', 'Grandeur de réglage ouvrir / chauffer', '', 1), Z('yZu', 'Stellgröße Zu / Kühlen', 'Grandeur de réglage fermer / refroidir', '', -1),
+      Z('Xt', 'Tote Zone X_t (ganze Breite)', 'Zone morte X_t (largeur totale)', '', 0.2, { min: 0 }), Z('H', 'Schaltdifferenz (Hysterese)', 'Différentiel (hystérésis)', '', 0.02, { min: 0 })],
+    signal: { ein: ['e'], aus: ['y'], direkt: false, init: () => ({ s: 0 }), y: (e, z, p) => [z.s > 0 ? p.yAuf : z.s < 0 ? p.yZu : 0],
+      nach: (e, z, p) => { const a = p.Xt / 2, h = p.H / 2, v = e[0];
+        if (v > a + h) z.s = 1; else if (v < -a - h) z.s = -1; else if (Math.abs(v) < a - h || (z.s > 0 && v < a - h) || (z.s < 0 && v > -a + h)) z.s = 0; } },
+    zeichne: () => L(-40, 0, -30, 0) + L(30, 0, 40, 0) + rahmen() + L(-24, 0, 24, 0) + L(0, 20, 0, -20)
+      + P('M-24 14 H-8 V0 H8 V-14 H24') },
+  { typ: 'f10.Totzone', name: N('Totzone (Ansprechschwelle)', 'Zone morte (seuil de réponse)'), steckbrief: 'f10.totzone',
+    param: [Z('b', 'Halbe Breite der Totzone', 'Demi-largeur de la zone morte', '', 0.5, { min: 0 })],
+    signal: { ein: ['e'], aus: ['y'], direkt: true, y: (e, z, p) => { const v = e[0]; return [Math.abs(v) <= p.b ? 0 : v - Math.sign(v) * p.b]; } },
+    zeichne: () => L(-40, 0, -30, 0) + L(30, 0, 40, 0) + rahmen() + L(-24, 0, 24, 0) + L(0, 20, 0, -20) + P('M-22 16 L-8 0 H8 L22 -16') },
 ].map((d) => ({ kb: 'K', gruppe: 'regler', pins: EA, box: BOX, zeichne: d.zeichne ?? glied(d.bild), ...d }));
+
+// ------------------------------------------------------------ Schalter im Signalweg
+// Geschlossen: y = e; offen: y = 0. „zu“ von Hand (auch im Lauf), „tUm“ > 0 schaltet zum Zeitpunkt t_um einmal um.
+const schalter = [
+  { typ: 'f10.Schalter', kb: 'S', name: N('Schalter im Signalweg', 'Interrupteur de signal'), gruppe: 'verknuepfung', steckbrief: 'f10.schalter',
+    pins: EA, box: [-40, -20, 40, 12],
+    param: [{ id: 'zu', name: N('Geschlossen', 'Fermé'), art: 'bool', std: true, lauf: true },
+      Z('tUm', 'Umschalten bei t_um (0 = nie)', 'Commutation à t_um (0 = jamais)', 's', 0, { min: 0 })],
+    signal: { ein: ['e'], aus: ['y'], direkt: true, y: (e, z, p, t) => [(!!p.zu !== (p.tUm > 0 && t >= p.tUm - 1e-9)) ? e[0] : 0] },
+    zeichne: (b) => L(-40, 0, -16, 0) + L(16, 0, 40, 0) + K(-16, 0, 2) + K(16, 0, 2) + (b.p.zu ? L(-16, 0, 16, -2) : L(-16, 0, 14, -16)) },
+];
 
 // ------------------------------------------------------------ Anzeige
 const anzeige = [
@@ -196,4 +219,4 @@ const anzeige = [
     zeichne: () => L(-40, 0, -30, 0) + L(30, 0, 40, 0) + rahmen() + R(-22, -16, 44, 28) + P('M-18 6 Q-12 -14 -6 0 T6 0 T18 -6') + L(-12, 20, 12, 20) },
 ];
 
-export default [...quellen, ...summen, ...glieder, ...regler, ...anzeige];
+export default [...quellen, ...summen, ...schalter, ...glieder, ...regler, ...anzeige];

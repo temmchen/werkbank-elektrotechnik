@@ -17,9 +17,9 @@ const L24 = { Un: 24, Pn: 2 }, L230 = { Un: 230, Pn: 2 };
 // Wechselstrom-Steuerkreis aus L1 (nach F1) und N des Netzes: Steuersicherung F3 links neben dem Hauptstromkreis,
 // obere Schiene y0, untere yb. x = Achse des Hauptstromkreises (L2), yAbgriff = Abgriff an L1 zwischen F1 und Q1,
 // xn = senkrechter N-Leiter rechts vom Hauptstromkreis, xe = Schienenende
-function steuerAC(a, x, yNetz, yAbgriff, xn, y0, yb, xe) {
+function steuerAC(a, x, yNetz, yAbgriff, xn, y0, yb, xe, fname = 'F3') {
   const xf = x - 120;
-  a.teil('f8.Sicherung1', 'F3', xf, yAbgriff - 60, { In: 2 })
+  a.teil('f8.Sicherung1', fname, xf, yAbgriff - 60, { In: 2 })
     .draht([x - 40, yAbgriff], [xf, yAbgriff], [xf, yAbgriff - 40])
     .draht([xf, yAbgriff - 80], [xf, y0], [xe, y0])
     .draht([x + 100, yNetz], [xn, yNetz], [xn, yb], [xe, yb]);
@@ -212,7 +212,7 @@ const bsp = (id, de, fr, textDe, textFr, frageDe, frageFr, schaltung, ablauf, da
 const D = (t, name) => ({ t, name, aktion: 'druck' }), Lo = (t, name) => ({ t, name, aktion: 'los' }), Kl = (t, name) => ({ t, name, aktion: 'klick' });
 const sp = (name, typ) => ({ name, typ: 'f8.' + typ, groesse: 'an' });
 
-export const beispiele = [
+const alt = [
   // S1 gedrückt (ab 0,2 s) → Q1 angezogen (nach 10 ms); I_Q1 = 24 V / 480 Ω = 0,05 A; P1 über Q1 an 24 V → 2 W
   bsp('tipp', 'Tippbetrieb', 'Marche par impulsions',
     'Das Schütz Q1 zieht nur an, solange der Taster S1 gedrückt ist. Die Meldeleuchte P1 zeigt den Zustand über einen Schließer von Q1.',
@@ -336,3 +336,759 @@ export const beispiele = [
     meldung(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 1,
     [{ name: 'P1', groesse: 'p', wert: 2 }, { name: 'P3', groesse: 'p', wert: 0, abs: 1e-6 }, { name: 'M1', groesse: 'z.richtung', wert: 1 }, { name: 'M1', groesse: 'I', wert: 4.6 }]),
 ];
+
+// =================================================================== Erweiterung der Bibliothek
+const L230h = { Un: 230, Pn: 5 }, H24 = { Un: 24, Pn: 5 };      // Hupe 230 V / 5 W bzw. 24 V / 5 W
+const par = (...z) => ({ par: z }), parw = (dx, ...z) => ({ par: z, dx });
+const O = (name) => t('Oeffner', name), S = (name) => t('Schliesser', name);
+const TS = (name) => t('TasterS', name), TO = (name) => t('TasterO', name);
+const QS = (name, p = DC) => t('Schuetzspule', name, p), KS = (name, p = DC) => t('Relaisspule', name, p);
+
+// --------------------------------------------- Hauptstromkreise
+// ein Motor: Netz (100), F1 (200), Q1 (280), F2 (360), M1 (460); Steuerkreis: Abgriff L1 bei y 240, N bei x 300, Pfade ab 360
+function einMotor(titel, mitMotor = true) {
+  const a = plan(titel), x = 140;
+  a.haupt(x, 100, [t('Sicherung3', 'F1', { In: 16 }), t('Hauptkontakt', 'Q1'), t('Motorschutz', 'F2', { In: 5, T: 2 })], mitMotor ? t('Motor', 'M1') : null);
+  a.teil('f8.Ruecksteller', 'F2', x + 100, 360);
+  return a;
+}
+const ac1 = (a, yb, xe) => steuerAC(a, 140, 100, 240, 300, 40, yb, xe);
+// Wendeschaltung: wie im Beispiel „wendeschuetz“; Steuerkreis: N bei x 400, Pfade ab 480
+function wendeHaupt(a, mitMotor = true) {
+  const x = 140, x2 = x + 160;
+  a.teil('f8.Netz', 'X1', x, 100).teil('f8.Sicherung3', 'F1', x, 200, { In: 16 });
+  for (const dx of LEITER) a.draht([x + dx, 140], [x + dx, 180]).draht([x + dx, 220], [x + dx, 320]);
+  a.teil('f8.Hauptkontakt', 'Q1', x, 340).teil('f8.Hauptkontakt', 'Q2', x2, 340);
+  LEITER.forEach((dx, n) => a.draht([x + dx, 240 + 20 * n], [x2 + dx, 240 + 20 * n], [x2 + dx, 320]));
+  for (const dx of LEITER) a.draht([x + dx, 360], [x + dx, 480]);
+  a.draht([x2 + 40, 360], [x2 + 40, 400], [x - 40, 400]).draht([x2, 360], [x2, 420], [x, 420]).draht([x2 - 40, 360], [x2 - 40, 440], [x + 40, 440]);
+  a.teil('f8.Motorschutz', 'F2', x, 500, { In: 6, T: 2 }).teil('f8.Ruecksteller', 'F2', x + 100, 500);
+  if (mitMotor) { for (const dx of LEITER) a.draht([x + dx, 520], [x + dx, 560]); a.teil('f8.Motor', 'M1', x, 600); }
+}
+// zwei Motoren nebeneinander (x 140 und 300) hinter F1: Q1/Q2 (340), F2/F3 (420), M1/M2 (520); Steuersicherung F4, N bei x 400
+function zweiMotoren(titel) {
+  const a = plan(titel), x = 140, x2 = 300;
+  a.teil('f8.Netz', 'X1', x, 100).teil('f8.Sicherung3', 'F1', x, 200, { In: 25 });
+  for (const dx of LEITER) a.draht([x + dx, 140], [x + dx, 180]).draht([x + dx, 220], [x + dx, 320]);
+  LEITER.forEach((dx, n) => a.draht([x + dx, 240 + 20 * n], [x2 + dx, 240 + 20 * n], [x2 + dx, 320]));
+  for (const [xx, q, f, m] of [[x, 'Q1', 'F2', 'M1'], [x2, 'Q2', 'F3', 'M2']]) {
+    a.teil('f8.Hauptkontakt', q, xx, 340).teil('f8.Motorschutz', f, xx, 420, { In: 5, T: 2 }).teil('f8.Motor', m, xx, 520);
+    for (const dx of LEITER) a.draht([xx + dx, 360], [xx + dx, 400]).draht([xx + dx, 440], [xx + dx, 480]);
+  }
+  return a;
+}
+const ac2 = (a, yb, xe) => steuerAC(a, 140, 100, 240, 400, 40, yb, xe, 'F4');
+// Stern-Dreieck: wie im Beispiel „stern-dreieck“ (Q1 Netz, Q2 Dreieck, Q3 Stern); Steuerkreis: N bei x 440, Pfade ab 500
+function sdHaupt(a) {
+  const x = 140, ym = 540, xq = x + 200;
+  a.teil('f8.Netz', 'X1', x, 100).teil('f8.Sicherung3', 'F1', x, 200, { In: 16 }).teil('f8.Hauptkontakt', 'Q1', x, 280)
+    .teil('f8.Motorschutz', 'F2', x, 360, { In: 16, T: 5 }).teil('f8.Ruecksteller', 'F2', x + 100, 360);
+  for (const dx of LEITER) a.draht([x + dx, 140], [x + dx, 180]).draht([x + dx, 220], [x + dx, 260]).draht([x + dx, 300], [x + dx, 340]).draht([x + dx, 380], [x + dx, ym - 40]);
+  a.teil('f8.Motor6', 'M1', x, ym);
+  sdUnten(a, x, ym, xq, 420, 'Q2', 'Q3');
+}
+// Dreieckschütz (Abgriffe bei yt, yt+20, yt+40) und Sternschütz unter dem Motor bei ym
+function sdUnten(a, x, ym, xq, yt, qd, qs) {
+  a.teil('f8.Hauptkontakt', qd, xq, ym);
+  LEITER.forEach((dx, n) => a.draht([x + dx, yt + 20 * n], [xq + dx, yt + 20 * n], [xq + dx, ym - 20]));
+  a.draht([xq - 40, ym + 20], [xq - 40, ym + 60], [x + 40, ym + 60]).draht([xq + 40, ym + 20], [xq + 40, ym + 80], [x, ym + 80]).draht([xq, ym + 20], [xq, ym + 100], [x - 40, ym + 100]);
+  for (const dx of LEITER) a.draht([x + dx, ym + 40], [x + dx, ym + 140]);
+  a.teil('f8.Hauptkontakt', qs, x, ym + 160).draht([x - 40, ym + 180], [x - 40, ym + 200], [x + 40, ym + 200], [x + 40, ym + 180]).draht([x, ym + 180], [x, ym + 200]);
+}
+
+// --------------------------------------------- Grundschaltungen (24 V DC)
+function schuetzSchalter() {
+  const a = plan('Schütz mit Schalter'); a.steuerDC(40, 40, 200, 260);
+  a.pfad(140, 40, 200, [t('Rastschalter', 'S1'), QS('Q1')]);
+  a.pfad(260, 40, 200, [S('Q1'), t('Leuchte', 'P1', L24)]);
+  return a.s;
+}
+function schliesserOeffner() {
+  const a = plan('Schließer und Öffner eines Relais'); a.steuerDC(40, 40, 200, 380);
+  a.pfad(140, 40, 200, [TS('S1'), KS('K1')]);
+  a.pfad(260, 40, 200, [S('K1'), t('Leuchte', 'P1', L24)]);
+  a.pfad(380, 40, 200, [O('K1'), t('Leuchte', 'P2', L24)]);
+  return a.s;
+}
+function undSchaltung() {
+  const a = plan('UND-Verknüpfung (Reihenschaltung)'); a.steuerDC(40, 40, 280, 260);
+  a.pfad(140, 40, 280, [TS('S1'), TS('S2'), KS('K1')]);
+  a.pfad(260, 40, 280, [S('K1'), t('Leuchte', 'P1', L24)]);
+  return a.s;
+}
+function oderSchaltung() {
+  const a = plan('ODER-Verknüpfung (Parallelschaltung)'); a.steuerDC(40, 40, 200, 260);
+  a.pfad(140, 40, 200, [par(TS('S1'), TS('S2')), KS('K1')]);
+  a.pfad(260, 40, 200, [S('K1'), t('Leuchte', 'P1', L24)]);
+  return a.s;
+}
+function meldeEinAus() {
+  const a = plan('Schütz mit Meldeleuchten Ein, Aus und Störung'); a.steuerDC(40, 40, 360, 500);
+  a.pfad(140, 40, 360, [t('Thermostat', 'B1', { kontakt: 'O' }), TO('S0'), par(TS('S1'), S('Q1')), QS('Q1')]);
+  a.pfad(260, 40, 360, [S('Q1'), t('Leuchte', 'P1', L24)]);
+  a.pfad(380, 40, 360, [O('Q1'), t('Leuchte', 'P2', L24)]);
+  a.pfad(500, 40, 360, [t('Thermostat', 'B1', { kontakt: 'S' }), t('Leuchte', 'P3', L24)]);
+  return a.s;
+}
+// --------------------------------------------- Selbsthaltung und Verriegelung (24 V DC)
+function dreiStellen() {
+  const a = plan('Ein und Aus von drei Stellen'); a.steuerDC(40, 40, 440, 440);
+  a.pfad(140, 40, 440, [TO('S1'), TO('S2'), TO('S3'), par(TS('S4'), TS('S5'), TS('S6'), S('Q1')), QS('Q1')]);
+  a.pfad(440, 40, 440, [S('Q1'), t('Leuchte', 'P1', L24)]);
+  return a.s;
+}
+function tippenDauer() {
+  const a = plan('Tippen und Dauerbetrieb'); a.steuerDC(40, 40, 360, 380);
+  a.pfad(140, 40, 360, [TO('S0'), par(TS('S1'), TS('S2'), [TO('S2'), S('Q1')]), QS('Q1')]);
+  a.pfad(380, 40, 360, [S('Q1'), t('Leuchte', 'P1', L24)]);
+  return a.s;
+}
+function vorrang() {
+  const a = plan('Vorrangschaltung'); a.steuerDC(40, 40, 360, 260, 140);
+  a.pfad(140, 40, null, [TO('S0')]); a.draht([140, 120], [260, 120]);
+  a.pfad(140, 120, 360, [par(TS('S1'), S('Q1')), QS('Q1')]);
+  a.pfad(260, 120, 360, [O('Q1'), par(TS('S2'), S('Q2')), QS('Q2')]);
+  return a.s;
+}
+function zweihand() {
+  const a = plan('Zweihandbedienung (vereinfacht)'); a.steuerDC(40, 40, 360, 500);
+  a.pfad(140, 40, 360, [par(TS('S1'), TS('S2')), t('ZeitAn', 'K1', { T: 0.5 })]);
+  a.pfad(320, 40, 360, [TS('S1'), TS('S2'), par(t('OeffnerZ', 'K1', { art: 'an' }), S('Q1')), QS('Q1')]);
+  a.pfad(500, 40, 360, [S('Q1'), t('Leuchte', 'P1', L24)]);
+  return a.s;
+}
+// --------------------------------------------- Motorsteuerungen (Hauptstromkreis 400 V, Steuerkreis 230 V AC)
+function direktanlauf() {
+  const a = einMotor('Direktanlauf mit Motorschutz'); ac1(a, 360, 600);
+  a.pfad(360, 40, 360, [O('F2'), TO('S0'), par(TS('S1'), S('Q1')), QS('Q1', AC)]);
+  a.pfad(480, 40, 360, [S('Q1'), t('Leuchte', 'P1', L230)]);
+  a.pfad(600, 40, 360, [O('Q1'), t('Leuchte', 'P2', L230)]);
+  return a.s;
+}
+function wendeUeberAus() {
+  const a = plan('Wendeschützschaltung über AUS'); wendeHaupt(a); steuerAC(a, 140, 100, 240, 400, 40, 440, 600);
+  a.pfad(480, 40, null, [O('F2'), TO('S0')]); a.draht([480, 200], [600, 200]);
+  a.pfad(480, 200, 440, [par(TS('S1'), S('Q1')), O('Q2'), QS('Q1', AC)]);
+  a.pfad(600, 200, 440, [par(TS('S2'), S('Q2')), O('Q1'), QS('Q2', AC)]);
+  return a.s;
+}
+function wendeTippen() {
+  const a = plan('Wendeschaltung im Tippbetrieb (Einrichten)'); wendeHaupt(a); steuerAC(a, 140, 100, 240, 400, 40, 440, 600);
+  a.pfad(480, 40, null, [O('F2')]); a.draht([480, 120], [600, 120]);
+  a.pfad(480, 120, 440, [TS('S1'), TO('S2'), O('Q2'), QS('Q1', AC)]);
+  a.pfad(600, 120, 440, [TS('S2'), TO('S1'), O('Q1'), QS('Q2', AC)]);
+  return a.s;
+}
+function wendeEndschalter() {
+  const a = plan('Torsteuerung mit Endschaltern'); wendeHaupt(a); steuerAC(a, 140, 100, 240, 400, 40, 600, 600);
+  const B = (n) => t('Endschalter', n, { kontakt: 'O' });
+  a.pfad(480, 40, null, [O('F2'), TO('S0')]); a.draht([480, 200], [600, 200]);
+  a.pfad(480, 200, 600, [par(TS('S1'), S('Q1')), B('B1'), TO('S2'), O('Q2'), QS('Q1', AC)]);
+  a.pfad(600, 200, 600, [par(TS('S2'), S('Q2')), B('B2'), TO('S1'), O('Q1'), QS('Q2', AC)]);
+  return a.s;
+}
+function kompressor() {
+  const a = einMotor('Kompressor mit Druckschalter'); ac1(a, 440, 600);
+  a.pfad(360, 40, null, [O('F2'), TO('S0')]); a.draht([360, 200], [480, 200]);
+  a.pfad(360, 200, 440, [par(TS('S1'), S('K1')), KS('K1', AC)]);
+  a.pfad(480, 200, 440, [S('K1'), t('Druckschalter', 'B1', { kontakt: 'O' }), QS('Q1', AC)]);
+  a.pfad(600, 40, 440, [S('Q1'), t('Leuchte', 'P1', L230)]);
+  return a.s;
+}
+function pumpe() {
+  const a = einMotor('Pumpensteuerung Hand/Automatik mit Niveauschaltern'); ac1(a, 500, 660);
+  a.pfad(360, 40, null, [O('F2'), TO('S0')]);
+  a.draht([360, 200], [360, 220]).teil('f8.Wahlschalter', 'S3', 360, 240);
+  a.draht([360, 260], [360, 280]); a.pfad(360, 280, null, [par(TS('S1'), S('Q1'))]);          // Hand
+  a.draht([380, 260], [480, 260]);                                                           // Automatik
+  a.pfad(480, 260, null, [t('Niveauschalter', 'B1'), par(t('Niveauschalter', 'B2'), S('Q1'))]);
+  a.draht([360, 360], [360, 420], [480, 420]);
+  a.pfad(360, 420, 500, [QS('Q1', AC)]);
+  a.pfad(660, 40, 500, [S('Q1'), t('Leuchte', 'P1', L230)]);
+  return a.s;
+}
+function luefterNachlauf() {
+  const a = zweiMotoren('Motor mit Nachlauf des Lüfters'); ac2(a, 360, 720);
+  a.pfad(480, 40, 360, [O('F2'), TO('S0'), par(TS('S1'), S('Q1')), QS('Q1', AC)]);
+  a.pfad(600, 40, 360, [S('Q1'), t('ZeitAb', 'K1', { ...AC, T: 3 })]);
+  a.pfad(720, 40, 360, [O('F3'), t('SchliesserZ', 'K1', { art: 'ab' }), QS('Q2', AC)]);
+  return a.s;
+}
+function foerderbandFolge() {
+  const a = zweiMotoren('Förderbänder: M2 nur nach M1, Aus in umgekehrter Folge'); ac2(a, 440, 600);
+  a.pfad(480, 40, 440, [O('F2'), par(TO('S0'), S('Q2')), par(TS('S1'), S('Q1')), QS('Q1', AC)]);
+  a.pfad(600, 40, 440, [O('F3'), S('Q1'), TO('S3'), par(TS('S2'), S('Q2')), QS('Q2', AC)]);
+  return a.s;
+}
+// --------------------------------------------- Anlassverfahren
+function sternDreieckHand() {
+  const a = plan('Stern-Dreieck-Anlauf von Hand'); sdHaupt(a); steuerAC(a, 140, 100, 240, 440, 40, 520, 740);
+  a.pfad(500, 40, null, [O('F2'), TO('S0'), par(TS('S1'), S('Q1'))]); a.draht([500, 280], [740, 280]);
+  a.pfad(500, 280, 520, [QS('Q1', AC)]);
+  a.pfad(620, 280, 520, [TO('S2'), O('Q2'), QS('Q3', AC)]);
+  a.pfad(740, 280, 520, [par(TS('S2'), S('Q2')), O('Q3'), QS('Q2', AC)]);
+  return a.s;
+}
+function sternDreieckWende() {
+  const a = plan('Stern-Dreieck-Wendeschaltung'), x = 140, ym = 680;
+  wendeHaupt(a, false);
+  for (const dx of LEITER) a.draht([x + dx, 520], [x + dx, ym - 40]);
+  a.teil('f8.Motor6', 'M1', x, ym);
+  sdUnten(a, x, ym, x + 200, 560, 'Q4', 'Q3');
+  steuerAC(a, x, 100, 240, 440, 40, 520, 1000);
+  a.pfad(520, 40, null, [O('F2'), TO('S0')]); a.draht([520, 200], [760, 200]);
+  a.pfad(520, 200, 520, [par(TS('S1'), S('Q1')), TO('S2'), O('Q2'), QS('Q1', AC)]);
+  a.pfad(640, 200, 520, [par(TS('S2'), S('Q2')), TO('S1'), O('Q1'), QS('Q2', AC)]);
+  a.pfad(760, 200, null, [par(S('Q1'), S('Q2'))]); a.draht([760, 280], [1000, 280]);
+  a.pfad(760, 280, 520, [t('ZeitAn', 'K1', { ...AC, T: 3 })]);
+  a.pfad(880, 280, 520, [t('OeffnerZ', 'K1', { art: 'an' }), O('Q4'), QS('Q3', AC)]);
+  a.pfad(1000, 280, 520, [t('SchliesserZ', 'K1', { art: 'an' }), O('Q3'), QS('Q4', AC)]);
+  return a.s;
+}
+function stufenanlasser() {
+  const a = plan('Anlassen über Vorwiderstände (zwei Stufen)'), x = 140, x2 = 300;
+  a.haupt(x, 100, [t('Sicherung3', 'F1', { In: 16 }), t('Hauptkontakt', 'Q1'), t('Motorschutz', 'F2', { In: 5, T: 2 })]);
+  a.teil('f8.Ruecksteller', 'F2', x + 100, 360);
+  a.teil('f8.Widerstand3', 'R1', x, 480, { R: 20 }).teil('f8.Widerstand3', 'R2', x, 600, { R: 20 }).teil('f8.Motor', 'M1', x, 740);
+  a.teil('f8.Hauptkontakt', 'Q3', x2, 480).teil('f8.Hauptkontakt', 'Q2', x2, 600);
+  LEITER.forEach((dx, n) => {
+    a.draht([x + dx, 380], [x + dx, 460]).draht([x + dx, 500], [x + dx, 580]).draht([x + dx, 620], [x + dx, 700]);
+    a.draht([x + dx, 400 + 20 * n], [x2 + dx, 400 + 20 * n], [x2 + dx, 460]);            // Q3 überbrückt R1
+    a.draht([x2 + dx, 500], [x2 + dx, 580]).draht([x2 + dx, 520 + 20 * n], [x + dx, 520 + 20 * n]);   // Mitte R1–R2
+    a.draht([x2 + dx, 620], [x2 + dx, 640 + 20 * n], [x + dx, 640 + 20 * n]);             // Q2 überbrückt R2
+  });
+  steuerAC(a, x, 100, 240, 400, 40, 440, 960);
+  a.pfad(480, 40, null, [O('F2'), TO('S0'), par(TS('S1'), S('Q1'))]); a.draht([480, 280], [960, 280]);
+  a.pfad(480, 280, 440, [QS('Q1', AC)]);
+  a.pfad(600, 280, 440, [t('ZeitAn', 'K1', { ...AC, T: 2 })]);
+  a.pfad(720, 280, 440, [t('SchliesserZ', 'K1', { art: 'an' }), QS('Q2', AC)]);
+  a.pfad(840, 280, 440, [S('Q2'), t('ZeitAn', 'K2', { ...AC, T: 2 })]);
+  a.pfad(960, 280, 440, [t('SchliesserZ', 'K2', { art: 'an' }), QS('Q3', AC)]);
+  return a.s;
+}
+// --------------------------------------------- Zeitschaltungen (24 V DC)
+function einschaltwischer() {
+  const a = plan('Einschaltwischer'); a.steuerDC(40, 40, 280, 260, 140);
+  a.pfad(140, 40, null, [t('Rastschalter', 'S1')]); a.draht([140, 120], [260, 120]);
+  a.pfad(140, 120, 280, [t('ZeitAn', 'K1', { T: 2 })]);
+  a.pfad(260, 120, 280, [t('OeffnerZ', 'K1', { art: 'an' }), t('Leuchte', 'P1', L24)]);
+  return a.s;
+}
+function ausschaltwischer() {
+  const a = plan('Ausschaltwischer'); a.steuerDC(40, 40, 280, 380);
+  a.pfad(140, 40, null, [t('Rastschalter', 'S1')]); a.draht([140, 120], [260, 120]);
+  a.pfad(140, 120, 280, [KS('K2')]);
+  a.pfad(260, 120, 280, [t('ZeitAb', 'K1', { T: 2 })]);
+  a.pfad(380, 40, 280, [O('K2'), t('SchliesserZ', 'K1', { art: 'ab' }), t('Leuchte', 'P1', L24)]);
+  return a.s;
+}
+function taktgeber() {
+  const a = plan('Taktgeber mit Zeitrelais und Stromstoßschalter'); a.steuerDC(40, 40, 280, 380, 140);
+  a.pfad(140, 40, null, [t('Rastschalter', 'S1')]); a.draht([140, 120], [380, 120]);
+  a.pfad(140, 120, 280, [t('OeffnerZ', 'K1', { art: 'an' }), t('ZeitAn', 'K1', { T: 1 })]);
+  a.pfad(260, 120, 280, [t('SchliesserZ', 'K1', { art: 'an' }), t('Stromstoss', 'K2', DC)]);
+  a.pfad(380, 120, 280, [S('K2'), t('Leuchte', 'P1', L24)]);
+  return a.s;
+}
+function anlaufwarnung() {
+  const a = plan('Anlaufwarnung mit Hupe'); a.steuerDC(40, 40, 360, 500, 140);
+  a.pfad(140, 40, null, [TO('S0'), par(TS('S1'), S('K1'))]); a.draht([140, 200], [500, 200]);
+  a.pfad(140, 200, 360, [KS('K1')]);
+  a.pfad(260, 200, 360, [t('ZeitAn', 'K2', { T: 3 })]);
+  a.pfad(380, 200, 360, [t('OeffnerZ', 'K2', { art: 'an' }), t('Hupe', 'P2', H24)]);
+  a.pfad(500, 200, 360, [t('SchliesserZ', 'K2', { art: 'an' }), QS('Q1')]);
+  return a.s;
+}
+// --------------------------------------------- Folge- und Ablaufsteuerungen (24 V DC)
+function reihenfolge() {
+  const a = plan('Reihenfolgezwang für drei Schütze'); a.steuerDC(40, 40, 360, 380, 140);
+  a.pfad(140, 40, null, [TO('S0')]); a.draht([140, 120], [380, 120]);
+  a.pfad(140, 120, 360, [par(TS('S1'), S('Q1')), QS('Q1')]);
+  a.pfad(260, 120, 360, [S('Q1'), par(TS('S2'), S('Q2')), QS('Q2')]);
+  a.pfad(380, 120, 360, [S('Q2'), par(TS('S3'), S('Q3')), QS('Q3')]);
+  return a.s;
+}
+function folgeZeit() {
+  const a = plan('Drei Schütze im Zeitabstand'); a.steuerDC(40, 40, 360, 620, 140);
+  a.pfad(140, 40, null, [TO('S0'), par(TS('S1'), S('Q1'))]); a.draht([140, 200], [620, 200]);
+  a.pfad(140, 200, 360, [QS('Q1')]);
+  a.pfad(260, 200, 360, [t('ZeitAn', 'K1', { T: 2 })]);
+  a.pfad(380, 200, 360, [t('SchliesserZ', 'K1', { art: 'an' }), QS('Q2')]);
+  a.pfad(500, 200, 360, [S('Q2'), t('ZeitAn', 'K2', { T: 2 })]);
+  a.pfad(620, 200, 360, [t('SchliesserZ', 'K2', { art: 'an' }), QS('Q3')]);
+  return a.s;
+}
+function foerderbandZeit() {
+  const a = zweiMotoren('Förderbänder mit zeitverzögertem Start'); ac2(a, 520, 720);
+  a.pfad(480, 40, null, [O('F2'), O('F3'), TO('S0'), par(TS('S1'), S('Q1'))]); a.draht([480, 360], [720, 360]);
+  a.pfad(480, 360, 520, [QS('Q1', AC)]);
+  a.pfad(600, 360, 520, [t('ZeitAn', 'K1', { ...AC, T: 3 })]);
+  a.pfad(720, 360, 520, [t('SchliesserZ', 'K1', { art: 'an' }), QS('Q2', AC)]);
+  return a.s;
+}
+function schrittkette() {
+  const a = plan('Schrittkette mit drei Schritten'); a.steuerDC(40, 40, 360, 940);
+  a.pfad(140, 40, 360, [par(TS('S1'), S('K1')), O('K2'), O('K3'), KS('K1')]);
+  a.pfad(300, 40, 360, [par([S('K1'), t('Endschalter', 'B1')], S('K2')), O('K3'), KS('K2')]);
+  a.pfad(460, 40, 360, [TO('S0'), par([S('K2'), t('Endschalter', 'B2')], S('K3')), KS('K3')]);
+  a.pfad(620, 40, 360, [S('K1'), t('Leuchte', 'P1', L24)]);
+  a.pfad(780, 40, 360, [S('K2'), t('Leuchte', 'P2', L24)]);
+  a.pfad(940, 40, 360, [S('K3'), t('Leuchte', 'P3', L24)]);
+  return a.s;
+}
+function lauflicht() {
+  const a = plan('Lauflicht mit drei Zeitrelais'); a.steuerDC(40, 40, 360, 740, 140);
+  const OZ = (n) => t('OeffnerZ', n, { art: 'an' }), SZ = (n) => t('SchliesserZ', n, { art: 'an' }), ZA = (n) => t('ZeitAn', n, { T: 1 });
+  a.pfad(140, 40, null, [t('Rastschalter', 'S1')]); a.draht([140, 120], [740, 120]);
+  a.pfad(140, 120, 360, [OZ('K3'), ZA('K1')]);
+  a.pfad(260, 120, 360, [SZ('K1'), ZA('K2')]);
+  a.pfad(380, 120, 360, [SZ('K2'), ZA('K3')]);
+  a.pfad(500, 120, 360, [OZ('K1'), t('Leuchte', 'P1', L24)]);
+  a.pfad(620, 120, 360, [SZ('K1'), OZ('K2'), t('Leuchte', 'P2', L24)]);
+  a.pfad(740, 120, 360, [SZ('K2'), OZ('K3'), t('Leuchte', 'P3', L24)]);
+  return a.s;
+}
+// --------------------------------------------- Installationsschaltungen
+function zentralAus() {
+  const a = plan('Stromstoßschaltung mit Zentral-Aus'); a.steuerDC(40, 40, 280, 680);
+  a.pfad(140, 40, 280, [par(TS('S1'), [TS('S0'), S('K1')]), t('Stromstoss', 'K1', DC)]);
+  a.pfad(320, 40, 280, [par(TS('S2'), [TS('S0'), S('K2')]), t('Stromstoss', 'K2', DC)]);
+  a.pfad(500, 40, 280, [S('K1'), t('Leuchte', 'P1', L24)]);
+  a.pfad(680, 40, 280, [S('K2'), t('Leuchte', 'P2', L24)]);
+  return a.s;
+}
+function heizung() {
+  const a = plan('Lastschütz für eine Heizung mit Thermostat'), x = 140;
+  a.haupt(x, 100, [t('Sicherung3', 'F1', { In: 16 }), t('Hauptkontakt', 'Q1'), t('Widerstand3', 'E1', { R: 50 })]);
+  a.draht([x - 40, 380], [x - 40, 400], [x + 40, 400], [x + 40, 380]).draht([x, 380], [x, 400]);   // Sternpunkt
+  ac1(a, 280, 480);
+  a.pfad(360, 40, 280, [t('Rastschalter', 'S1'), t('Thermostat', 'B1', { kontakt: 'O' }), QS('Q1', AC)]);
+  a.pfad(480, 40, 280, [S('Q1'), t('Leuchte', 'P1', L230)]);
+  return a.s;
+}
+function notAusSperre() {
+  const a = plan('Not-Aus-Kreis mit Wiedereinschaltsperre'); a.steuerDC(40, 40, 360, 620);
+  a.pfad(140, 40, 360, [t('NotHalt', 'S9'), par(TS('S2'), S('K1')), KS('K1')]);
+  a.pfad(300, 40, 360, [S('K1'), TO('S0'), par(TS('S1'), S('Q1')), QS('Q1')]);
+  a.pfad(460, 40, 360, [O('K1'), t('Leuchte', 'P1', L24)]);
+  a.pfad(620, 40, 360, [S('Q1'), t('Leuchte', 'P2', L24)]);
+  return a.s;
+}
+// --------------------------------------------- Schutz und Meldung
+function stoermeldungHupe() {
+  const a = einMotor('Störmeldung mit Hupe und Quittierung'); ac1(a, 360, 840);
+  a.pfad(360, 40, 360, [O('F2'), TO('S0'), par(TS('S1'), S('Q1')), QS('Q1', AC)]);
+  a.pfad(480, 40, 360, [S('Q1'), t('Leuchte', 'P1', L230)]);
+  a.pfad(600, 40, null, [S('F2')]); a.draht([600, 120], [840, 120]);
+  a.pfad(600, 120, 360, [t('Leuchte', 'P2', L230)]);
+  a.pfad(720, 120, 360, [O('K1'), t('Hupe', 'P3', L230h)]);
+  a.pfad(840, 120, 360, [par(TS('S3'), S('K1')), KS('K1', AC)]);
+  return a.s;
+}
+function quittierung() {
+  const a = plan('Quittierschaltung für eine Störmeldung'); a.steuerDC(40, 40, 280, 380, 140);
+  a.pfad(140, 40, null, [t('Thermostat', 'B1')]); a.draht([140, 120], [380, 120]);
+  a.pfad(140, 120, 280, [par(TS('S1'), S('K1')), KS('K1')]);
+  a.pfad(260, 120, 280, [O('K1'), t('Hupe', 'P2', H24)]);
+  a.pfad(380, 120, 280, [t('Leuchte', 'P1', L24)]);
+  return a.s;
+}
+function kurzschluss() {
+  const a = einMotor('Sicherung löst bei Kurzschluss aus'); ac1(a, 480, 480);
+  a.draht([100, 400], [240, 400], [240, 420]).teil('f8.Fehler', 'X2', 240, 440, { art: 'kurzschluss', R: 0.5 }).draht([240, 460], [300, 460]);
+  a.pfad(360, 40, 480, [O('F2'), TO('S0'), par(TS('S1'), S('Q1')), QS('Q1', AC)]);
+  a.pfad(480, 40, 480, [S('Q1'), t('Leuchte', 'P1', L230)]);
+  return a.s;
+}
+function steuersicherung() {
+  const a = einMotor('Absicherung des Steuerstromkreises'); ac1(a, 360, 600);
+  a.pfad(360, 40, 360, [O('F2'), TO('S0'), par(TS('S1'), S('Q1')), QS('Q1', AC)]);
+  a.pfad(480, 40, 360, [S('Q1'), t('Leuchte', 'P1', L230)]);
+  a.pfad(600, 40, 360, [t('Fehler', 'X2', { art: 'kurzschluss', R: 20 })]);
+  return a.s;
+}
+function phasenausfall() {
+  const a = einMotor('Phasenausfall am Motor', false), x = 140;
+  a.draht([x - 40, 380], [x - 40, 420]).teil('f8.Fehler', 'X2', x - 40, 440, { art: 'unterbrechung' }).draht([x - 40, 460], [x - 40, 480]);
+  a.draht([x, 380], [x, 480]).draht([x + 40, 380], [x + 40, 480]).teil('f8.Motor', 'M1', x, 520);
+  ac1(a, 360, 480);
+  a.pfad(360, 40, 360, [O('F2'), TO('S0'), par(TS('S1'), S('Q1')), QS('Q1', AC)]);
+  a.pfad(480, 40, 360, [S('Q1'), t('Leuchte', 'P1', L230)]);
+  return a.s;
+}
+
+// =================================================================== Bibliothek: Themen, Stufen, Stichworte
+const TH = {
+  grund: N('Grundschaltungen', 'Circuits de base'),
+  halt: N('Selbsthaltung und Verriegelung', 'Auto-maintien et verrouillage'),
+  motor: N('Motorsteuerungen', 'Commandes de moteurs'),
+  anlass: N('Anlassverfahren', 'Procédés de démarrage'),
+  zeit: N('Zeitschaltungen', 'Circuits temporisés'),
+  folge: N('Folge- und Ablaufsteuerungen', 'Commandes séquentielles'),
+  inst: N('Installationsschaltungen', 'Circuits d’installation'),
+  schutz: N('Schutz und Meldung', 'Protection et signalisation'),
+};
+const THEMEN = Object.values(TH);
+const B = (id, thema, stufe, stichworte, steckbrief, [de, fr], [tde, tfr], [fde, ffr], schaltung, ablauf, dauer, soll) =>
+  ({ ...bsp(id, de, fr, tde, tfr, fde, ffr, schaltung, ablauf, dauer, soll), thema, stufe, stichworte, steckbrief });
+const W = ['Wendeschaltung', 'Wendeschütz', 'Rechts-Links-Lauf', 'Rechtslauf', 'Linkslauf', 'Drehrichtungsumkehr', 'Drehrichtung', 'Motor'];
+const YD = ['Stern-Dreieck', 'Stern-Dreieck-Anlauf', 'YΔ', 'Y-D', 'Sternschaltung', 'Dreieckschaltung', 'Anlauf', 'Anlaufstrom', 'Motor'];
+
+// Bibliotheksfelder der Beispiele bis 0.10
+const META = {
+  tipp: [TH.grund, 1, ['Tippen', 'Tippbetrieb', 'Taster', 'Schütz', 'Grundschaltung'], 'f8.Taster'],
+  'selbsthaltung-aus': [TH.halt, 1, ['Selbsthaltung', 'Haltekontakt', 'dominierend AUS', 'Aus-Vorrang', 'Ein-Aus'], 'f8.Selbsthaltung'],
+  'selbsthaltung-ein': [TH.halt, 1, ['Selbsthaltung', 'Haltekontakt', 'dominierend EIN', 'Ein-Vorrang'], 'f8.Selbsthaltung'],
+  'zwei-stellen': [TH.halt, 1, ['Selbsthaltung', 'zwei Stellen', 'mehrere Stellen', 'Ein-Aus'], 'f8.Selbsthaltung'],
+  folge: [TH.folge, 1, ['Folgeschaltung', 'Reihenfolge', 'nacheinander', 'Folgesteuerung'], 'f8.Folgesteuerung'],
+  verriegelung: [TH.halt, 2, ['Verriegelung', 'Schützverriegelung', 'gegenseitig', 'Hilfsöffner'], 'f8.Verriegelung'],
+  wendeschuetz: [TH.motor, 2, [...W, 'Tasterverriegelung', 'Schützverriegelung', 'direkt umschalten'], 'f8.Wendeschaltung'],
+  'stern-dreieck-stern': [TH.anlass, 2, [...YD, 'Zeitrelais'], 'f8.SternDreieck'],
+  'stern-dreieck': [TH.anlass, 2, [...YD, 'Zeitrelais', 'automatisch', 'Umschaltung'], 'f8.SternDreieck'],
+  anzugverzoegert: [TH.zeit, 1, ['Zeitrelais', 'anzugverzögert', 'Einschaltverzögerung', 'verzögert', 'Timer'], 'f8.ZeitAn'],
+  abfallverzoegert: [TH.zeit, 1, ['Zeitrelais', 'abfallverzögert', 'Ausschaltverzögerung', 'Nachlauf', 'Lüfter', 'Bad'], 'f8.ZeitAb'],
+  blink: [TH.zeit, 2, ['Blinker', 'Blinkschaltung', 'Taktgeber', 'Zeitrelais', 'Blinklicht'], 'f8.Taktgeber'],
+  stromstoss: [TH.inst, 1, ['Stromstoß', 'Stromstoßschalter', 'Fernschalter', 'Licht', 'mehrere Stellen', 'Taster'], 'f8.Stromstoss'],
+  treppenlicht: [TH.inst, 1, ['Treppenhaus', 'Treppenlicht', 'Treppenlichtautomat', 'Minuterie', 'Zeitrelais', 'Licht'], 'f8.ZeitAb'],
+  motorschutz: [TH.schutz, 2, ['Motorschutz', 'Überlast', 'blockiert', 'Bimetall', 'Überstromrelais', 'Störung', '95-96'], 'f8.Motorschutz'],
+  'not-halt': [TH.halt, 1, ['Not-Halt', 'Not-Aus', 'Pilztaster', 'Sicherheit', 'Selbsthaltung'], 'f8.NotHalt'],
+  meldeleuchten: [TH.schutz, 2, ['Meldeleuchte', 'Betrieb', 'Bereit', 'Störung', 'Wechsler', '97-98'], 'f8.Leuchte'],
+};
+for (const b of alt) { const m = META[b.id]; Object.assign(b, { thema: m[0], stufe: m[1], stichworte: m[2], steckbrief: m[3] }); }
+
+const neu = [
+  // ------------------------------------------------- Grundschaltungen
+  // S1 rastet ein → Q1 an; I_Q1 = 24 V / 480 Ω = 0,05 A; P1 über Schließer Q1 an 24 V → 2 W
+  B('schuetz-schalter', TH.grund, 1, ['Schütz', 'Schalter', 'Ein-Aus', 'Grundschaltung', 'Schließer'], 'f8.Schuetzspule',
+    ['Schütz mit Schalter', 'Contacteur commandé par interrupteur'],
+    ['Der rastende Schalter S1 legt die Spule von Q1 an 24 V; das Schütz zieht an und bleibt angezogen, bis S1 wieder geöffnet wird. Ein Schließer von Q1 schaltet die Meldeleuchte P1.',
+      'L’interrupteur à accrochage S1 met la bobine de Q1 sous 24 V ; le contacteur s’enclenche et le reste jusqu’à l’ouverture de S1. Un contact à fermeture de Q1 allume le voyant P1.'],
+    ['Was passiert nach einem Spannungsausfall, wenn S1 eingeschaltet bleibt?', 'Que se passe-t-il après une coupure de tension si S1 reste enclenché ?'],
+    schuetzSchalter(), [Kl(0.2, 'S1')], 0.5,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { name: 'Q1', typ: 'f8.Schuetzspule', groesse: 'i', wert: 0.05 }, { name: 'P1', groesse: 'p', wert: 2 }]),
+  // S1 gedrückt → K1 an: Schließer zu → P1 = 2 W, Öffner offen → P2 = 0 W
+  B('schliesser-oeffner', TH.grund, 1, ['Schließer', 'Öffner', 'Arbeitskontakt', 'Ruhekontakt', 'NICHT', 'Relais', 'Hilfsschütz'], 'f8.Oeffner',
+    ['Schließer und Öffner eines Relais', 'Contacts NO et NF d’un relais'],
+    ['Das Relais K1 hat einen Schließer und einen Öffner. In Ruhe leuchtet P2 über den Öffner; solange S1 gedrückt ist, wechselt das Licht zu P1.',
+      'Le relais K1 possède un contact à fermeture et un contact à ouverture. Au repos, P2 est allumé par le contact NF ; tant que S1 est maintenu, la lumière passe à P1.'],
+    ['Welche Leuchte brennt, wenn die Steuerspannung ausfällt?', 'Quel voyant est allumé si la tension de commande disparaît ?'],
+    schliesserOeffner(), [D(0.2, 'S1')], 0.5,
+    [{ ...sp('K1', 'Relaisspule'), wert: 1 }, { name: 'P1', groesse: 'p', wert: 2 }, { name: 'P2', groesse: 'p', wert: 0, abs: 1e-6 }]),
+  // S1 und S2 gedrückt → K1 an → P1 = 2 W
+  B('und-verknuepfung', TH.grund, 1, ['UND', 'Reihenschaltung', 'Verknüpfung', 'Logik', 'beide Taster'], 'f8.Grundschaltungen',
+    ['UND-Verknüpfung mit zwei Tastern', 'Fonction ET avec deux boutons'],
+    ['S1 und S2 liegen in Reihe vor der Spule K1. K1 zieht nur an, wenn beide Taster gleichzeitig gedrückt sind.',
+      'S1 et S2 sont en série devant la bobine K1. K1 ne s’enclenche que si les deux boutons sont actionnés en même temps.'],
+    ['Was passiert, wenn nur S1 gedrückt wird?', 'Que se passe-t-il si l’on n’actionne que S1 ?'],
+    undSchaltung(), [D(0.2, 'S1'), D(0.4, 'S2')], 0.6,
+    [{ ...sp('K1', 'Relaisspule'), wert: 1 }, { name: 'P1', groesse: 'p', wert: 2 }]),
+  // nur S2 gedrückt → K1 an → P1 = 2 W
+  B('oder-verknuepfung', TH.grund, 1, ['ODER', 'Parallelschaltung', 'Verknüpfung', 'Logik', 'zwei Stellen'], 'f8.Grundschaltungen',
+    ['ODER-Verknüpfung mit zwei Tastern', 'Fonction OU avec deux boutons'],
+    ['S1 und S2 liegen parallel. Schon ein gedrückter Taster legt K1 an Spannung, und P1 leuchtet.',
+      'S1 et S2 sont en parallèle. Un seul bouton actionné suffit pour alimenter K1, et P1 s’allume.'],
+    ['Wie viele Taster könnte man parallel schalten?', 'Combien de boutons pourrait-on mettre en parallèle ?'],
+    oderSchaltung(), [D(0.2, 'S2')], 0.5,
+    [{ ...sp('K1', 'Relaisspule'), wert: 1 }, { name: 'P1', groesse: 'p', wert: 2 }]),
+  // S1 → Q1 an (P1 Ein); Thermostat B1 schaltet um: Öffner trennt Q1, Schließer → P3 Störung 2 W; Öffner Q1 zu → P2 Aus 2 W
+  B('melde-ein-aus-stoerung', TH.grund, 2, ['Meldeleuchte', 'Ein', 'Aus', 'Störung', 'Thermostat', 'Selbsthaltung'], 'f8.Leuchte',
+    ['Schütz mit Meldeleuchten Ein, Aus und Störung', 'Contacteur avec voyants marche, arrêt et défaut'],
+    ['P1 meldet „Ein“ über einen Schließer von Q1, P2 „Aus“ über einen Öffner. Spricht der Thermostat B1 an, trennt sein Öffner die Selbsthaltung und sein Schließer schaltet die Störmeldung P3.',
+      'P1 signale « marche » par un contact NO de Q1, P2 « arrêt » par un contact NF. Si le thermostat B1 réagit, son contact NF coupe l’auto-maintien et son contact NO allume le voyant de défaut P3.'],
+    ['Läuft das Schütz wieder an, wenn B1 abgekühlt ist?', 'Le contacteur redémarre-t-il quand B1 a refroidi ?'],
+    meldeEinAus(), [D(0.2, 'S1'), Lo(0.4, 'S1'), Kl(1.0, 'B1')], 1.3,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 0 }, { name: 'P3', groesse: 'p', wert: 2 }, { name: 'P2', groesse: 'p', wert: 2 }, { name: 'P1', groesse: 'p', wert: 0, abs: 1e-6 }]),
+
+  // ------------------------------------------------- Selbsthaltung und Verriegelung
+  // Ein an Stelle 3 (S6), Aus an Stelle 2 (S2), Ein an Stelle 2 (S5) → Q1 an, P1 = 2 W
+  B('drei-stellen', TH.halt, 2, ['Selbsthaltung', 'drei Stellen', 'mehrere Stellen', 'Ein-Aus', 'Reihe', 'parallel'], 'f8.Selbsthaltung',
+    ['Ein und Aus von drei Stellen', 'Marche et arrêt depuis trois endroits'],
+    ['Die drei Aus-Taster S1 bis S3 liegen in Reihe, die drei Ein-Taster S4 bis S6 parallel zum Haltekontakt Q1. Jede Stelle kann ein- und ausschalten.',
+      'Les trois boutons d’arrêt S1 à S3 sont en série, les trois boutons de marche S4 à S6 en parallèle sur le contact de maintien Q1. Chaque poste peut mettre en marche et arrêter.'],
+    ['Wie wird eine vierte Bedienstelle angeschlossen?', 'Comment raccorder un quatrième poste de commande ?'],
+    dreiStellen(), [D(0.2, 'S6'), Lo(0.4, 'S6'), D(0.8, 'S2'), Lo(1.0, 'S2'), D(1.3, 'S5'), Lo(1.5, 'S5')], 1.8,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { name: 'P1', groesse: 'p', wert: 2 }]),
+  // S2 (Tippen): Q1 nur während des Drückens; danach S1 (Dauer) → Q1 hält sich, P1 = 2 W
+  B('tippen-dauer', TH.halt, 2, ['Tippen', 'Tippbetrieb', 'Dauerbetrieb', 'Einrichten', 'Selbsthaltung', 'umschaltbar'], 'f8.Selbsthaltung',
+    ['Tippen und Dauerbetrieb', 'Marche par impulsions et marche continue'],
+    ['S1 schaltet Dauerbetrieb mit Selbsthaltung. Der Tipptaster S2 hat einen Schließer parallel zu S1 und einen Öffner im Haltezweig: Solange er gedrückt ist, läuft Q1, beim Loslassen fällt es ab.',
+      'S1 commande la marche continue avec auto-maintien. Le bouton S2 possède un contact NO en parallèle sur S1 et un contact NF dans la branche de maintien : Q1 ne fonctionne que tant qu’il est maintenu.'],
+    ['Was passiert, wenn S2 im Dauerbetrieb gedrückt und losgelassen wird?', 'Que se passe-t-il si l’on actionne puis relâche S2 en marche continue ?'],
+    tippenDauer(), [D(0.2, 'S2'), Lo(0.4, 'S2'), D(0.8, 'S1'), Lo(1.0, 'S1')], 1.3,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { name: 'P1', groesse: 'p', wert: 2 }]),
+  // S2 → Q2 an; S1 → Q1 an, Öffner Q1 trennt Q2 → Q2 aus; S2 erneut ohne Wirkung
+  B('vorrang', TH.halt, 2, ['Vorrang', 'Vorrangschaltung', 'Priorität', 'Verriegelung', 'einseitig'], 'f8.Verriegelung',
+    ['Vorrangschaltung', 'Commande prioritaire'],
+    ['Nur Q2 enthält einen Öffner von Q1. Schaltet Q1 ein, wird Q2 abgeworfen und kann erst wieder einschalten, wenn Q1 aus ist.',
+      'Seul le circuit de Q2 contient un contact NF de Q1. Quand Q1 s’enclenche, Q2 est déclenché et ne peut redémarrer qu’après l’arrêt de Q1.'],
+    ['Was ändert sich gegenüber der gegenseitigen Verriegelung?', 'Qu’est-ce qui change par rapport au verrouillage mutuel ?'],
+    vorrang(), [D(0.2, 'S2'), Lo(0.4, 'S2'), D(0.8, 'S1'), Lo(1.0, 'S1'), D(1.3, 'S2'), Lo(1.5, 'S2')], 1.8,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { ...sp('Q2', 'Schuetzspule'), wert: 0 }]),
+  // S1 bei 0,2 s, S2 bei 0,4 s (innerhalb T = 0,5 s) → Q1 an (hält über eigenen Schließer, solange beide gedrückt), P1 = 2 W
+  B('zweihand', TH.halt, 3, ['Zweihand', 'Zweihandbedienung', 'Presse', 'beide Hände', 'Sicherheit', 'Zeitfenster'], 'f8.Zweihand',
+    ['Zweihandbedienung (vereinfacht)', 'Commande bimanuelle (simplifiée)'],
+    ['Q1 zieht nur an, wenn S1 und S2 gedrückt sind. Das Zeitrelais K1 startet mit dem ersten Taster und öffnet nach 0,5 s; danach ist kein Start mehr möglich.',
+      'Q1 ne s’enclenche que si S1 et S2 sont actionnés. Le relais temporisé K1 démarre avec le premier bouton et s’ouvre après 0,5 s ; ensuite plus aucun démarrage n’est possible.'],
+    ['Was passiert, wenn ein Taster losgelassen wird?', 'Que se passe-t-il si l’on relâche un bouton ?'],
+    zweihand(), [D(0.2, 'S1'), D(0.4, 'S2')], 1.2,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { ...sp('K1', 'ZeitAn'), wert: 1 }, { name: 'P1', groesse: 'p', wert: 2 }]),
+  // S2 erst bei 1,0 s: K1 hat bei 0,7 s geöffnet → Q1 bleibt aus, P1 = 0 W
+  B('zweihand-zu-spaet', TH.halt, 3, ['Zweihand', 'Zweihandbedienung', 'Zeitfenster', 'zu spät', 'Presse'], 'f8.Zweihand',
+    ['Zweihandbedienung: zweiter Taster zu spät', 'Commande bimanuelle : second bouton trop tard'],
+    ['Hier wird S2 erst 0,8 s nach S1 gedrückt. Der verzögerte Öffner von K1 ist dann schon offen, und Q1 bleibt aus.',
+      'Ici, S2 n’est actionné que 0,8 s après S1. Le contact temporisé de K1 est alors déjà ouvert et Q1 reste déclenché.'],
+    ['Was muss der Bediener tun, um die Presse doch zu starten?', 'Que doit faire l’opérateur pour démarrer quand même la presse ?'],
+    zweihand(), [D(0.2, 'S1'), D(1.0, 'S2')], 1.3,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 0 }, { ...sp('K1', 'ZeitAn'), wert: 1 }, { name: 'P1', groesse: 'p', wert: 0, abs: 1e-6 }]),
+
+  // ------------------------------------------------- Motorsteuerungen
+  // S1 → Q1 an; Motor in Stern (Klemmen U, V, W): I = 230 V / 50 Ω = 4,6 A < 1,2 · 5 A; P1 Betrieb 2 W, P2 Aus 0 W
+  B('direktanlauf', TH.motor, 1, ['Direktanlauf', 'Motor', 'Drehstrommotor', 'Motorschutz', 'Selbsthaltung', 'Hauptstromkreis', 'Steuerstromkreis', 'Ein-Aus'], 'f8.Hauptstromkreis',
+    ['Drehstrommotor im Direktanlauf mit Motorschutz', 'Moteur triphasé en démarrage direct avec relais thermique'],
+    ['Der Hauptstromkreis führt von F1 über die Hauptkontakte Q1 und das Motorschutzrelais F2 zum Motor. Im Steuerstromkreis (230 V aus L1–N über F3) liegen der Öffner F2, die Taster S0 und S1 und die Selbsthaltung; P1 meldet Betrieb, P2 Aus.',
+      'Le circuit de puissance va de F1 par les contacts principaux Q1 et le relais thermique F2 au moteur. Le circuit de commande (230 V entre L1 et N via F3) comprend le contact NF de F2, les boutons S0 et S1 et l’auto-maintien ; P1 signale la marche, P2 l’arrêt.'],
+    ['Warum liegt der Öffner F2 im Steuerstromkreis und nicht im Hauptstromkreis?', 'Pourquoi le contact NF de F2 est-il dans le circuit de commande et non dans le circuit de puissance ?'],
+    direktanlauf(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 0.8,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { name: 'M1', groesse: 'i', wert: 4.6 }, { name: 'M1', groesse: 'z.richtung', wert: 1 }, { name: 'P1', groesse: 'p', wert: 2 }, { name: 'P2', groesse: 'p', wert: 0, abs: 1e-6 }]),
+  // nur Schützverriegelung: S1 → Rechtslauf; S2 ohne Wirkung (Öffner Q1 offen) → Q1 = 1, Q2 = 0, richtung +1, I = 4,6 A
+  B('wende-ueber-aus', TH.motor, 2, [...W, 'über AUS', 'Schützverriegelung'], 'f8.Wendeschaltung',
+    ['Wendeschützschaltung über AUS', 'Inversion du sens de marche par l’arrêt'],
+    ['Q1 schaltet Rechtslauf, Q2 tauscht L1 und L3 für Linkslauf. Hier gibt es nur die Schützverriegelung: Zum Umsteuern muss zuerst S0 gedrückt werden.',
+      'Q1 commande la marche à droite, Q2 permute L1 et L3 pour la marche à gauche. Il n’y a ici que le verrouillage par contacteurs : pour inverser, il faut d’abord appuyer sur S0.'],
+    ['Was passiert, wenn bei Rechtslauf S2 gedrückt wird?', 'Que se passe-t-il si l’on appuie sur S2 en marche à droite ?'],
+    wendeUeberAus(), [D(0.2, 'S1'), Lo(0.4, 'S1'), D(0.8, 'S2'), Lo(1.0, 'S2')], 1.2,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { ...sp('Q2', 'Schuetzspule'), wert: 0 }, { name: 'M1', groesse: 'z.richtung', wert: 1 }, { name: 'M1', groesse: 'i', wert: 4.6 }]),
+  // ohne Selbsthaltung: S1 rechts nur beim Drücken; S2 gehalten → Q2 an, Linkslauf (−1), I = 4,6 A
+  B('wende-tippen', TH.motor, 2, [...W, 'Tippen', 'Tippbetrieb', 'Einrichtbetrieb', 'Einrichten'], 'f8.Wendeschaltung',
+    ['Wendeschaltung im Tippbetrieb (Einrichten)', 'Inverseur en marche par impulsions (réglage)'],
+    ['Ohne Haltekontakte läuft der Motor nur, solange S1 (rechts) oder S2 (links) gedrückt ist. So lässt sich eine Maschine beim Einrichten schrittweise verfahren; Taster- und Schützverriegelung bleiben wirksam.',
+      'Sans contacts de maintien, le moteur ne tourne que tant que S1 (droite) ou S2 (gauche) est maintenu. On peut ainsi déplacer une machine pas à pas pendant le réglage ; les verrouillages par boutons et par contacteurs restent actifs.'],
+    ['Was passiert, wenn S1 und S2 gleichzeitig gedrückt werden?', 'Que se passe-t-il si l’on appuie simultanément sur S1 et S2 ?'],
+    wendeTippen(), [D(0.2, 'S1'), Lo(0.5, 'S1'), D(0.8, 'S2')], 1.1,
+    [{ ...sp('Q2', 'Schuetzspule'), wert: 1 }, { ...sp('Q1', 'Schuetzspule'), wert: 0 }, { name: 'M1', groesse: 'z.richtung', wert: -1 }, { name: 'M1', groesse: 'i', wert: 4.6 }]),
+  // S1 → Auf (Q1); B1 Endlage Auf → Q1 aus; S1 erneut ohne Wirkung (B1 offen); S2 → Zu (Q2), Tor verlässt B1 → links, I = 4,6 A
+  B('wende-endschalter', TH.motor, 3, [...W, 'Endschalter', 'Endlage', 'Tor', 'Torsteuerung', 'Garagentor', 'Auf-Zu', 'Positionsschalter'], 'f8.Endschalter',
+    ['Torsteuerung mit Endschaltern', 'Commande de portail avec fins de course'],
+    ['Q1 fährt das Tor auf, Q2 zu. Die Endschalter B1 (offen) und B2 (zu) liegen als Öffner im jeweiligen Pfad und schalten den Motor in der Endlage selbst ab; S0 hält das Tor jederzeit an.',
+      'Q1 ouvre le portail, Q2 le ferme. Les fins de course B1 (ouvert) et B2 (fermé) sont des contacts NF dans chaque circuit et arrêtent le moteur en fin de course ; S0 arrête le portail à tout moment.'],
+    ['Warum lässt sich das Tor in der Endlage „Auf“ nicht weiter öffnen?', 'Pourquoi le portail ne peut-il plus s’ouvrir en position « ouvert » ?'],
+    wendeEndschalter(), [D(0.2, 'S1'), Lo(0.4, 'S1'), D(1.0, 'B1'), D(1.3, 'S1'), Lo(1.5, 'S1'), D(1.8, 'S2'), Lo(2.0, 'S2'), Lo(2.1, 'B1')], 2.5,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 0 }, { ...sp('Q2', 'Schuetzspule'), wert: 1 }, { name: 'M1', groesse: 'z.richtung', wert: -1 }, { name: 'B1', groesse: 'z.betaetigt', wert: 0 }]),
+  // S1 → K1 (Anlage ein) → Q1 über B1; Druck erreicht (B1 öffnet) → Q1 aus; Druck sinkt (B1 schließt) → Q1 an, I = 4,6 A
+  B('kompressor', TH.motor, 2, ['Kompressor', 'Druckschalter', 'Druckwächter', 'Druckluft', 'automatisch', 'Motor', 'Hilfsschütz'], 'f8.Druckschalter',
+    ['Kompressor mit Druckschalter', 'Compresseur avec pressostat'],
+    ['S1 schaltet das Hilfsschütz K1 (Anlage ein). Der Druckschalter B1 öffnet beim Höchstdruck und schaltet Q1 ab; sinkt der Druck, schließt er und der Kompressor läuft von selbst wieder an.',
+      'S1 enclenche le contacteur auxiliaire K1 (installation en service). Le pressostat B1 s’ouvre à la pression maximale et déclenche Q1 ; quand la pression baisse, il se referme et le compresseur redémarre seul.'],
+    ['Was passiert, wenn S0 gedrückt wird, während B1 offen ist?', 'Que se passe-t-il si l’on appuie sur S0 pendant que B1 est ouvert ?'],
+    kompressor(), [D(0.2, 'S1'), Lo(0.4, 'S1'), Kl(1.0, 'B1'), Kl(1.5, 'B1')], 2,
+    [{ ...sp('K1', 'Relaisspule'), wert: 1 }, { ...sp('Q1', 'Schuetzspule'), wert: 1 }, { name: 'M1', groesse: 'i', wert: 4.6 }, { name: 'P1', groesse: 'p', wert: 2 }]),
+  // Automatik (S3): B1 (über Minimum) und B2 (Maximum) → Q1 an; Wasser sinkt unter B2 → Q1 hält über Schließer bis B1 öffnet
+  B('pumpe-niveau', TH.motor, 3, ['Pumpe', 'Pumpensteuerung', 'Niveauschalter', 'Schwimmerschalter', 'Füllstand', 'Hand', 'Automatik', 'Wahlschalter', 'Behälter'], 'f8.Niveauschalter',
+    ['Pumpensteuerung Hand/Automatik mit zwei Niveauschaltern', 'Commande de pompe manuel/automatique à deux interrupteurs de niveau'],
+    ['Mit dem Wahlschalter S3 in „Hand“ wird die Pumpe über S1 und S0 geschaltet. In „Automatik“ startet sie, wenn der Wasserstand den oberen Niveauschalter B2 erreicht, und läuft über den Haltekontakt Q1, bis der untere Niveauschalter B1 öffnet.',
+      'Avec le sélecteur S3 sur « manuel », la pompe est commandée par S1 et S0. Sur « automatique », elle démarre quand le niveau atteint l’interrupteur haut B2 et fonctionne grâce au contact de maintien Q1 jusqu’à l’ouverture de l’interrupteur bas B1.'],
+    ['Warum braucht man zwei Niveauschalter und nicht nur einen?', 'Pourquoi faut-il deux interrupteurs de niveau et pas un seul ?'],
+    pumpe(), [Kl(0.2, 'S3'), Kl(0.4, 'B1'), Kl(0.6, 'B2'), Kl(1.0, 'B2')], 1.3,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { name: 'M1', groesse: 'i', wert: 4.6 }, { name: 'B2', groesse: 'z.betaetigt', wert: 0 }, { name: 'S3', groesse: 'z.betaetigt', wert: 1 }]),
+  // S1 → Q1 (M1) und K1 → Q2 (Lüfter M2); S0 bei 1,0 s: Q1 aus, K1 fällt erst bei 4,0 s ab → bei 2,5 s: M2 läuft (4,6 A), M1 steht
+  B('luefter-nachlauf', TH.motor, 2, ['Lüfter', 'Nachlauf', 'Nachlaufzeit', 'abfallverzögert', 'zwei Motoren', 'Kühlung', 'Motor'], 'f8.ZeitAb',
+    ['Motor mit Nachlauf des Lüfters', 'Moteur avec post-ventilation'],
+    ['Mit Q1 läuft auch der Lüfter M2 über Q2. Das abfallverzögerte Zeitrelais K1 hält den Lüfter nach dem Ausschalten des Motors noch 3 s in Betrieb, damit die Maschine abkühlt.',
+      'Avec Q1, le ventilateur M2 tourne aussi par Q2. Le relais temporisé au repos K1 maintient le ventilateur encore 3 s après l’arrêt du moteur pour refroidir la machine.'],
+    ['Wann bleibt der Lüfter stehen, wenn S0 bei 1 s gedrückt wird?', 'Quand le ventilateur s’arrête-t-il si l’on appuie sur S0 à 1 s ?'],
+    luefterNachlauf(), [D(0.2, 'S1'), Lo(0.4, 'S1'), D(1.0, 'S0'), Lo(1.2, 'S0')], 2.5,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 0 }, { ...sp('Q2', 'Schuetzspule'), wert: 1 }, { name: 'M2', groesse: 'z.richtung', wert: 1 }, { name: 'M1', groesse: 'z.richtung', wert: 0 }, { name: 'M2', groesse: 'i', wert: 4.6 }]),
+  // S2 allein ohne Wirkung; S1 → M1; S2 → M2; S0 ohne Wirkung, weil Schließer Q2 parallel zu S0 → beide laufen, I = 4,6 A
+  B('foerderband-folge', TH.motor, 3, ['Förderband', 'Förderbänder', 'zwei Motoren', 'Folgeschaltung', 'Reihenfolge', 'Abschalten umgekehrt', 'Motor'], 'f8.Folgesteuerung',
+    ['Förderbänder: M2 nur nach M1, Aus in umgekehrter Folge', 'Convoyeurs : M2 seulement après M1, arrêt dans l’ordre inverse'],
+    ['Das abgebende Band M2 darf nur laufen, wenn das aufnehmende Band M1 läuft (Schließer Q1 im Pfad von Q2). Der Schließer Q2 parallel zu S0 verhindert, dass M1 vor M2 abgeschaltet wird; sonst würde sich Fördergut stauen.',
+      'Le convoyeur amont M2 ne peut tourner que si le convoyeur aval M1 tourne (contact NO de Q1 dans le circuit de Q2). Le contact NO de Q2 en parallèle sur S0 empêche d’arrêter M1 avant M2 ; sinon la matière s’accumulerait.'],
+    ['In welcher Reihenfolge müssen S3 und S0 gedrückt werden, um alles abzuschalten?', 'Dans quel ordre faut-il appuyer sur S3 et S0 pour tout arrêter ?'],
+    foerderbandFolge(), [D(0.2, 'S2'), Lo(0.4, 'S2'), D(0.6, 'S1'), Lo(0.8, 'S1'), D(1.0, 'S2'), Lo(1.2, 'S2'), D(1.4, 'S0'), Lo(1.6, 'S0')], 1.8,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { ...sp('Q2', 'Schuetzspule'), wert: 1 }, { name: 'M2', groesse: 'z.richtung', wert: 1 }, { name: 'M1', groesse: 'i', wert: 4.6 }]),
+
+  // ------------------------------------------------- Anlassverfahren
+  // S1 → Q1 + Q3 (Stern); S2 → Öffner S2 trennt Q3, nach Abfall von Q3 zieht Q2 an und hält sich (Dreieck):
+  // I_Str = 400 V / 50 Ω = 8 A, I_L = √3 · 8 A = 13,86 A
+  B('stern-dreieck-hand', TH.anlass, 2, [...YD, 'von Hand', 'Taster', 'handbetätigt'], 'f8.SternDreieck',
+    ['Stern-Dreieck-Anlauf von Hand', 'Démarrage étoile-triangle manuel'],
+    ['S1 schaltet Netzschütz Q1 und Sternschütz Q3 ein. Mit S2 schaltet der Bediener auf Dreieck um: Der Öffner von S2 trennt Q3, danach zieht das Dreieckschütz Q2 an und hält sich selbst.',
+      'S1 enclenche le contacteur de ligne Q1 et le contacteur étoile Q3. Avec S2, l’opérateur passe en triangle : le contact NF de S2 coupe Q3, puis le contacteur triangle Q2 s’enclenche et s’auto-maintient.'],
+    ['Was passiert, wenn S2 schon vor S1 gedrückt wird?', 'Que se passe-t-il si l’on appuie sur S2 avant S1 ?'],
+    sternDreieckHand(), [D(0.2, 'S1'), Lo(0.4, 'S1'), D(1.0, 'S2'), Lo(1.3, 'S2')], 1.6,
+    [{ ...sp('Q2', 'Schuetzspule'), wert: 1 }, { ...sp('Q3', 'Schuetzspule'), wert: 0 }, { name: 'F2', typ: 'f8.Motorschutz', groesse: 'i', wert: 13.86 }, { name: 'M1', groesse: 'i', wert: 8 }]),
+  // Rechts: Q1 + Q3, nach 3 s Q4 (Dreieck); S0, dann S2 → Q2 + Q3 (Stern links): I_L = 230 V / 50 Ω = 4,6 A, richtung −1
+  B('stern-dreieck-wende', TH.anlass, 3, [...YD, ...W.slice(0, 6), 'Stern-Dreieck-Wendeschaltung'], 'f8.SternDreieck',
+    ['Stern-Dreieck-Wendeschaltung', 'Démarrage étoile-triangle avec inversion du sens de marche'],
+    ['Q1 (rechts) oder Q2 (links) schalten das Netz an, Q3 bildet den Sternpunkt, Q4 schaltet Dreieck. Das Zeitrelais K1 startet, sobald eines der Netzschütze angezogen ist, und schaltet nach 3 s von Stern auf Dreieck um.',
+      'Q1 (droite) ou Q2 (gauche) appliquent le réseau, Q3 forme le point étoile, Q4 commande le triangle. Le relais temporisé K1 démarre dès qu’un des contacteurs de ligne est enclenché et passe d’étoile en triangle après 3 s.'],
+    ['Warum beginnt nach dem Umsteuern wieder die Sternstufe?', 'Pourquoi l’étoile recommence-t-elle après l’inversion ?'],
+    sternDreieckWende(), [D(0.2, 'S1'), Lo(0.4, 'S1'), D(4.0, 'S0'), Lo(4.2, 'S0'), D(4.5, 'S2'), Lo(4.7, 'S2')], 5.5,
+    [{ ...sp('Q2', 'Schuetzspule'), wert: 1 }, { ...sp('Q3', 'Schuetzspule'), wert: 1 }, { ...sp('Q4', 'Schuetzspule'), wert: 0 }, { name: 'M1', groesse: 'z.richtung', wert: -1 }, { name: 'F2', typ: 'f8.Motorschutz', groesse: 'i', wert: 4.6 }]),
+  // Stufe 1 (beide Widerstände): R = 20 + 20 + 40 = 80 Ω, X_L = 30 Ω → Z = √(80² + 30²) = 85,44 Ω → I = 230 V / 85,44 Ω = 2,692 A
+  B('stufenanlasser-stufe1', TH.anlass, 3, ['Anlasser', 'Anlasswiderstand', 'Vorwiderstand', 'Sanftanlauf', 'Stufenanlasser', 'Anlauf', 'Anlaufstrom', 'Motor'], 'f8.Widerstand3',
+    ['Anlassen über Vorwiderstände: erste Stufe', 'Démarrage par résistances : premier cran'],
+    ['Nach dem Einschalten fließt der Motorstrom über die Vorwiderstände R1 und R2 je Strang. Der Strom ist dadurch kleiner als im Direktanlauf; das Zeitrelais K1 läuft.',
+      'Après l’enclenchement, le courant du moteur traverse les résistances R1 et R2 de chaque phase. Le courant est ainsi plus faible qu’en démarrage direct ; le relais temporisé K1 démarre.'],
+    ['Wie groß wäre der Strom ohne Vorwiderstände?', 'Quel serait le courant sans résistances ?'],
+    stufenanlasser(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 1,
+    [{ name: 'M1', groesse: 'i', wert: 2.692 }, { ...sp('Q2', 'Schuetzspule'), wert: 0 }, { ...sp('Q1', 'Schuetzspule'), wert: 1 }]),
+  // K1 nach 2 s → Q2 überbrückt R2 (Z = √(60² + 30²) = 67,08 Ω, I = 3,429 A); K2 nach weiteren 2 s → Q3 überbrückt R1: I = 230 V / 50 Ω = 4,6 A
+  B('stufenanlasser', TH.anlass, 3, ['Anlasser', 'Anlasswiderstand', 'Vorwiderstand', 'Sanftanlauf', 'Stufenanlasser', 'Zeitstufen', 'Zeitrelais', 'Motor'], 'f8.Widerstand3',
+    ['Anlassen über Vorwiderstände mit zwei Zeitstufen', 'Démarrage par résistances à deux temporisations'],
+    ['Nach 2 s überbrückt Q2 die Widerstände R2, nach weiteren 2 s überbrückt Q3 auch R1. Der Strom steigt in Stufen von 2,7 A über 3,4 A auf 4,6 A an.',
+      'Après 2 s, Q2 court-circuite les résistances R2, après 2 s de plus, Q3 court-circuite aussi R1. Le courant augmente par paliers de 2,7 A à 3,4 A puis 4,6 A.'],
+    ['Wie groß ist der Strom zwischen 2 s und 4 s?', 'Quel est le courant entre 2 s et 4 s ?'],
+    stufenanlasser(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 5,
+    [{ name: 'M1', groesse: 'i', wert: 4.6 }, { ...sp('Q2', 'Schuetzspule'), wert: 1 }, { ...sp('Q3', 'Schuetzspule'), wert: 1 }]),
+
+  // ------------------------------------------------- Zeitschaltungen
+  // S1 bei 0,2 s: P1 sofort an (Öffner K1 noch zu), K1 zieht bei 2,2 s an → bei 3 s: P1 = 0 W
+  B('einschaltwischer', TH.zeit, 2, ['Wischer', 'Einschaltwischer', 'Impuls', 'Zeitrelais', 'kurz einschalten'], 'f8.Wischer',
+    ['Einschaltwischer', 'Impulsion à l’enclenchement'],
+    ['Beim Einschalten von S1 leuchtet P1 sofort über den noch geschlossenen verzögerten Öffner von K1. Nach T = 2 s öffnet K1, P1 erlischt, obwohl S1 eingeschaltet bleibt.',
+      'À l’enclenchement de S1, P1 s’allume aussitôt par le contact temporisé encore fermé de K1. Après T = 2 s, K1 s’ouvre et P1 s’éteint, bien que S1 reste enclenché.'],
+    ['Wie lang ist der Impuls, wenn S1 schon nach 1 s ausgeschaltet wird?', 'Quelle est la durée de l’impulsion si S1 est coupé après 1 s ?'],
+    einschaltwischer(), [Kl(0.2, 'S1')], 3,
+    [{ name: 'P1', groesse: 'p', wert: 0, abs: 1e-6 }, { ...sp('K1', 'ZeitAn'), wert: 1 }, { name: 'S1', groesse: 'z.betaetigt', wert: 1 }]),
+  // S1 aus bei 1,0 s: K2 fällt sofort ab (Öffner zu), K1 hält bis 3,0 s → bei 2 s: P1 = 2 W
+  B('ausschaltwischer', TH.zeit, 2, ['Wischer', 'Ausschaltwischer', 'Impuls', 'Zeitrelais', 'nach dem Ausschalten'], 'f8.Wischer',
+    ['Ausschaltwischer', 'Impulsion au déclenchement'],
+    ['Solange S1 eingeschaltet ist, hält der Öffner von K2 die Leuchte dunkel. Nach dem Ausschalten fällt K2 sofort ab, das abfallverzögerte K1 aber erst nach T = 2 s: In dieser Zeit leuchtet P1.',
+      'Tant que S1 est enclenché, le contact NF de K2 maintient le voyant éteint. Après la coupure, K2 retombe aussitôt, mais K1 temporisé au repos seulement après T = 2 s : pendant ce temps, P1 est allumé.'],
+    ['Leuchtet P1 beim Einschalten von S1?', 'P1 s’allume-t-il à l’enclenchement de S1 ?'],
+    ausschaltwischer(), [Kl(0.2, 'S1'), Kl(1.0, 'S1')], 2,
+    [{ name: 'P1', groesse: 'p', wert: 2 }, { ...sp('K2', 'Relaisspule'), wert: 0 }, { ...sp('K1', 'ZeitAb'), wert: 1 }]),
+  // K1 schaltet sich nach T = 1 s mit dem eigenen verzögerten Öffner ab → Impuls alle ≈ 1 s; K2 wechselt bei 1,11 s auf Ein, bei 2,12 s auf Aus
+  // bei 1,6 s: K2 = 1, P1 = 2 W
+  B('taktgeber', TH.zeit, 3, ['Taktgeber', 'Takt', 'Impulsgeber', 'Blinker', 'Stromstoß', 'Zeitrelais'], 'f8.Taktgeber',
+    ['Taktgeber mit Zeitrelais und Stromstoßschalter', 'Générateur d’impulsions avec relais temporisé et télérupteur'],
+    ['Das Zeitrelais K1 unterbricht sich nach jeder Zeit T mit seinem eigenen verzögerten Öffner und gibt so alle 1 s einen kurzen Impuls. Der Stromstoßschalter K2 wechselt bei jedem Impuls: P1 ist 1 s an und 1 s aus.',
+      'Le relais temporisé K1 se coupe lui-même après chaque temporisation T par son propre contact temporisé et délivre ainsi une brève impulsion toutes les secondes. Le télérupteur K2 bascule à chaque impulsion : P1 est allumé 1 s et éteint 1 s.'],
+    ['Wie ändert sich die Blinkfrequenz, wenn T halbiert wird?', 'Comment la fréquence du clignotement change-t-elle si T est divisé par deux ?'],
+    taktgeber(), [Kl(0.1, 'S1')], 1.6,
+    [{ ...sp('K2', 'Stromstoss'), wert: 1 }, { name: 'P1', groesse: 'p', wert: 2 }]),
+  // S1 → K1 hält sich, K2 läuft (T = 3 s): Hupe P2 0,2 … 3,2 s; danach Q1 an → bei 4 s: Q1 = 1, P2 = 0 W
+  B('anlaufwarnung', TH.zeit, 2, ['Anlaufwarnung', 'Warnung', 'Hupe', 'Summer', 'Zeitrelais', 'Anlauf', 'Förderband'], 'f8.Hupe',
+    ['Anlaufwarnung mit Hupe', 'Avertissement de démarrage par klaxon'],
+    ['Nach dem Druck auf S1 ertönt zuerst die Hupe P2 über den verzögerten Öffner von K2. Erst nach T = 3 s schaltet der verzögerte Schließer das Motorschütz Q1 ein und die Hupe verstummt.',
+      'Après l’appui sur S1, le klaxon P2 retentit d’abord par le contact NF temporisé de K2. Ce n’est qu’après T = 3 s que le contact NO temporisé enclenche le contacteur moteur Q1 et que le klaxon se tait.'],
+    ['Warum braucht man das Hilfsschütz K1?', 'Pourquoi faut-il le contacteur auxiliaire K1 ?'],
+    anlaufwarnung(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 4,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { name: 'P2', groesse: 'p', wert: 0, abs: 1e-6 }, { ...sp('K1', 'Relaisspule'), wert: 1 }]),
+
+  // ------------------------------------------------- Folge- und Ablaufsteuerungen
+  // S3 zuerst: ohne Wirkung (Q2 aus); S1 → Q1; S3 erneut ohne Wirkung; S2 → Q2 ⇒ Q1 = 1, Q2 = 1, Q3 = 0
+  B('reihenfolgezwang', TH.folge, 2, ['Reihenfolge', 'Reihenfolgezwang', 'Folgeschaltung', 'nacheinander', 'drei Schütze'], 'f8.Folgesteuerung',
+    ['Reihenfolgezwang für drei Schütze', 'Ordre imposé pour trois contacteurs'],
+    ['Q2 lässt sich nur nach Q1 und Q3 nur nach Q2 einschalten, weil der Schließer des Vorgängers im Pfad liegt. S0 schaltet alle drei gemeinsam aus.',
+      'Q2 ne peut être enclenché qu’après Q1 et Q3 qu’après Q2, car le contact NO du précédent se trouve dans le circuit. S0 déclenche les trois ensemble.'],
+    ['Was passiert mit Q2 und Q3, wenn Q1 abfällt?', 'Que deviennent Q2 et Q3 si Q1 retombe ?'],
+    reihenfolge(), [D(0.2, 'S3'), Lo(0.4, 'S3'), D(0.6, 'S1'), Lo(0.8, 'S1'), D(1.0, 'S3'), Lo(1.2, 'S3'), D(1.4, 'S2'), Lo(1.6, 'S2')], 1.8,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { ...sp('Q2', 'Schuetzspule'), wert: 1 }, { ...sp('Q3', 'Schuetzspule'), wert: 0 }]),
+  // S1 bei 0,2 s: Q1 sofort, K1 nach 2 s → Q2 bei 2,21 s, K2 nach weiteren 2 s → Q3 bei 4,22 s; bei 3 s: Q1 = Q2 = 1, Q3 = 0
+  B('folge-zeit-drei', TH.folge, 2, ['Folgeschaltung', 'Zeitabstand', 'zeitverzögert', 'nacheinander', 'drei Schütze', 'Zeitrelais'], 'f8.Folgesteuerung',
+    ['Drei Schütze im Zeitabstand', 'Trois contacteurs décalés dans le temps'],
+    ['Ein Druck auf S1 schaltet Q1 sofort ein. Die Zeitrelais K1 und K2 schalten Q2 und Q3 jeweils 2 s später zu, damit die Anlaufströme nicht zusammenfallen.',
+      'Une impulsion sur S1 enclenche Q1 aussitôt. Les relais temporisés K1 et K2 enclenchent Q2 puis Q3 chacun 2 s plus tard, pour que les courants de démarrage ne s’additionnent pas.'],
+    ['Wann zieht Q3 an?', 'Quand Q3 s’enclenche-t-il ?'],
+    folgeZeit(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 3,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { ...sp('Q2', 'Schuetzspule'), wert: 1 }, { ...sp('Q3', 'Schuetzspule'), wert: 0 }]),
+  // S1 → Q1 (M1) sofort, K1 nach 3 s → Q2 (M2); bei 4 s beide Motoren, I = 4,6 A
+  B('foerderband-zeit', TH.folge, 2, ['Förderband', 'Förderbänder', 'zeitverzögert', 'Start', 'zwei Motoren', 'Folgeschaltung', 'Zeitrelais', 'Motor'], 'f8.Folgesteuerung',
+    ['Förderbänder mit zeitverzögertem Start', 'Convoyeurs à démarrage temporisé'],
+    ['S1 startet das Band M1 sofort und das Zeitrelais K1. Nach 3 s schaltet K1 das zweite Band M2 zu; die Öffner beider Motorschutzrelais schalten bei Überlast alles ab.',
+      'S1 démarre aussitôt le convoyeur M1 et le relais temporisé K1. Après 3 s, K1 enclenche le second convoyeur M2 ; les contacts NF des deux relais thermiques arrêtent tout en cas de surcharge.'],
+    ['Was passiert mit M1, wenn das Motorschutzrelais F3 von M2 auslöst?', 'Que devient M1 si le relais thermique F3 de M2 déclenche ?'],
+    foerderbandZeit(), [D(0.2, 'S1'), Lo(0.4, 'S1')], 4,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { ...sp('Q2', 'Schuetzspule'), wert: 1 }, { ...sp('K1', 'ZeitAn'), wert: 1 }, { name: 'M2', groesse: 'i', wert: 4.6 }]),
+  // S1 → Schritt 1 (K1); B1 → Schritt 2 (K2, löscht K1); B2 → Schritt 3 (K3, löscht K2) ⇒ K3 = 1, P3 = 2 W
+  B('schrittkette', TH.folge, 3, ['Schrittkette', 'Ablaufsteuerung', 'Schritt', 'Weiterschalten', 'Endschalter', 'Hilfsschütz', 'GRAFCET'], 'f8.Schrittkette',
+    ['Schrittkette mit drei Schritten', 'Séquence à trois étapes'],
+    ['Jeder Schritt ist ein Hilfsschütz mit Selbsthaltung. Ein Schritt wird gesetzt, wenn der vorige aktiv ist und die Weiterschaltbedingung (S1, B1, B2) erfüllt ist, und löscht dabei seinen Vorgänger; S0 beendet den letzten Schritt.',
+      'Chaque étape est un contacteur auxiliaire avec auto-maintien. Une étape est activée quand la précédente est active et que la condition de transition (S1, B1, B2) est remplie, et elle désactive alors la précédente ; S0 termine la dernière étape.'],
+    ['Was passiert, wenn B2 schon in Schritt 1 betätigt wird?', 'Que se passe-t-il si B2 est actionné dès l’étape 1 ?'],
+    schrittkette(), [D(0.2, 'S1'), Lo(0.4, 'S1'), D(0.6, 'B1'), Lo(0.8, 'B1'), D(1.0, 'B2'), Lo(1.2, 'B2')], 1.4,
+    [{ ...sp('K1', 'Relaisspule'), wert: 0 }, { ...sp('K2', 'Relaisspule'), wert: 0 }, { ...sp('K3', 'Relaisspule'), wert: 1 }, { name: 'P3', groesse: 'p', wert: 2 }]),
+  // T = 1 s: K1 an bei 1,1 s, K2 bei 2,1 s, K3 bei 3,1 s (setzt die Kette zurück) → bei 2,5 s leuchtet nur P3
+  B('lauflicht', TH.folge, 3, ['Lauflicht', 'Ampel', 'Zeitrelais', 'Ablauf', 'nacheinander', 'zyklisch'], 'f8.Schrittkette',
+    ['Lauflicht mit drei Zeitrelais', 'Chenillard à trois relais temporisés'],
+    ['Die Zeitrelais K1 bis K3 starten nacheinander, jedes mit T = 1 s. Die Leuchten P1, P2 und P3 brennen jeweils zwischen zwei Zeitrelais; K3 setzt die Kette zurück, und der Ablauf beginnt von vorn.',
+      'Les relais temporisés K1 à K3 démarrent l’un après l’autre, chacun avec T = 1 s. Les voyants P1, P2 et P3 s’allument chacun entre deux relais ; K3 remet la chaîne à zéro et le cycle recommence.'],
+    ['Wie lange dauert ein ganzer Umlauf?', 'Combien de temps dure un cycle complet ?'],
+    lauflicht(), [Kl(0.1, 'S1')], 2.5,
+    [{ name: 'P3', groesse: 'p', wert: 2 }, { name: 'P1', groesse: 'p', wert: 0, abs: 1e-6 }, { name: 'P2', groesse: 'p', wert: 0, abs: 1e-6 }]),
+
+  // ------------------------------------------------- Installationsschaltungen
+  // S1 → K1 ein, S2 → K2 ein; Zentral-Aus S0: Impuls nur an eingeschaltete Stromstoßschalter → beide aus
+  B('stromstoss-zentral-aus', TH.inst, 2, ['Stromstoß', 'Stromstoßschalter', 'Zentral-Aus', 'Zentralaus', 'alles aus', 'Licht', 'Fernschalter'], 'f8.Stromstoss',
+    ['Stromstoßschaltung mit Zentral-Aus', 'Télérupteurs avec extinction centralisée'],
+    ['Zwei Stromstoßschalter K1 und K2 schalten je eine Leuchte. Der Zentral-Aus-Taster S0 gibt seinen Impuls über einen Schließer des jeweiligen Stromstoßschalters: Nur eingeschaltete Leuchten werden umgeschaltet, also ausgeschaltet.',
+      'Deux télérupteurs K1 et K2 commandent chacun un voyant. Le bouton d’extinction S0 envoie son impulsion par un contact NO de chaque télérupteur : seuls les éclairages allumés basculent, donc s’éteignent.'],
+    ['Warum würde S0 ohne die Schließer K1 und K2 dunkle Leuchten einschalten?', 'Pourquoi S0 allumerait-il les éclairages éteints sans les contacts K1 et K2 ?'],
+    zentralAus(), [D(0.2, 'S1'), Lo(0.4, 'S1'), D(0.6, 'S2'), Lo(0.8, 'S2'), D(1.0, 'S0'), Lo(1.2, 'S0')], 1.5,
+    [{ ...sp('K1', 'Stromstoss'), wert: 0 }, { ...sp('K2', 'Stromstoss'), wert: 0 }, { name: 'P1', groesse: 'p', wert: 0, abs: 1e-6 }]),
+  // Heizung in Stern, R = 50 Ω je Strang: I = 230 V / 50 Ω = 4,6 A, P_Strang = 230² / 50 = 1058 W (gesamt 3174 W)
+  B('lastschuetz-heizung', TH.inst, 2, ['Heizung', 'Lastschütz', 'Thermostat', 'Temperatur', 'Speicherheizung', 'Drehstrom', 'Heizstab'], 'f8.Thermostat',
+    ['Lastschütz für eine Heizung mit Thermostat', 'Contacteur de puissance pour un chauffage avec thermostat'],
+    ['Die drei Heizstränge E1 (je 50 Ω in Stern) werden über das Lastschütz Q1 geschaltet. Schalter S1 und Thermostat B1 liegen in Reihe; erreicht der Raum die Solltemperatur, öffnet B1 und Q1 fällt ab.',
+      'Les trois résistances chauffantes E1 (50 Ω chacune en étoile) sont commandées par le contacteur Q1. L’interrupteur S1 et le thermostat B1 sont en série ; à la température de consigne, B1 s’ouvre et Q1 retombe.'],
+    ['Wie groß ist die Heizleistung insgesamt?', 'Quelle est la puissance de chauffage totale ?'],
+    heizung(), [Kl(0.2, 'S1'), Kl(0.6, 'B1'), Kl(1.0, 'B1')], 1.3,
+    [{ ...sp('Q1', 'Schuetzspule'), wert: 1 }, { name: 'E1', groesse: 'p', wert: 1058 }, { name: 'E1', groesse: 'i', wert: 4.6 }, { name: 'P1', groesse: 'p', wert: 2 }]),
+  // S2 setzt K1 (bereit); S1 → Q1; Not-Halt S9 → K1 und Q1 aus; S9 entriegelt; S1 ohne Wirkung, solange K1 nicht neu gesetzt ⇒ P1 = 2 W
+  B('not-aus-wiedereinschaltsperre', TH.inst, 3, ['Not-Aus', 'Not-Halt', 'Wiedereinschaltsperre', 'Quittieren', 'Entriegeln', 'Sicherheit', 'Selbsthaltung'], 'f8.NotHalt',
+    ['Not-Aus-Kreis mit Wiedereinschaltsperre', 'Circuit d’arrêt d’urgence avec verrouillage du réenclenchement'],
+    ['Das Not-Aus-Relais K1 wird mit S2 gesetzt und hält sich über den Not-Halt S9. Nach einem Not-Halt bleibt K1 auch nach dem Entriegeln aus, bis S2 erneut gedrückt wird; erst dann lässt sich Q1 wieder mit S1 einschalten.',
+      'Le relais d’arrêt d’urgence K1 est activé par S2 et s’auto-maintient par l’arrêt d’urgence S9. Après un arrêt d’urgence, K1 reste déclenché même après le déverrouillage, jusqu’à un nouvel appui sur S2 ; ce n’est qu’alors que Q1 peut être réenclenché par S1.'],
+    ['Warum genügt es nicht, den Not-Halt zu entriegeln?', 'Pourquoi ne suffit-il pas de déverrouiller l’arrêt d’urgence ?'],
+    notAusSperre(), [D(0.2, 'S2'), Lo(0.4, 'S2'), D(0.6, 'S1'), Lo(0.8, 'S1'), Kl(1.0, 'S9'), Kl(1.4, 'S9'), D(1.6, 'S1'), Lo(1.8, 'S1')], 2,
+    [{ ...sp('K1', 'Relaisspule'), wert: 0 }, { ...sp('Q1', 'Schuetzspule'), wert: 0 }, { name: 'P1', groesse: 'p', wert: 2 }, { name: 'S9', groesse: 'z.betaetigt', wert: 0 }]),
+
+  // ------------------------------------------------- Schutz und Meldung
+  // Welle blockiert bei 1 s: I = 3 · 4,6 A = 13,8 A > 6 A → F2 löst bei 3 s aus; Hupe P3 und Leuchte P2;
+  // Quittieren S3 → K1 hält sich über F2-Schließer → Hupe aus, P2 = 2 W bleibt
+  B('stoermeldung-hupe', TH.schutz, 3, ['Störmeldung', 'Hupe', 'Quittieren', 'Quittiertaster', 'Motorschutz', '95-96', '97-98', 'Überlast'], 'f8.Quittierung',
+    ['Störmeldung mit Hupe und Quittierung', 'Signalisation de défaut avec klaxon et acquittement'],
+    ['Löst das Motorschutzrelais F2 aus, öffnet 95-96 den Steuerkreis von Q1 und 97-98 schaltet Leuchte P2 und Hupe P3 ein. Mit dem Quittiertaster S3 zieht K1 an und schaltet die Hupe ab; die Leuchte bleibt, bis F2 zurückgestellt ist.',
+      'Quand le relais thermique F2 déclenche, 95-96 ouvre le circuit de Q1 et 97-98 allume le voyant P2 et le klaxon P3. Avec le bouton d’acquittement S3, K1 s’enclenche et coupe le klaxon ; le voyant reste allumé jusqu’au réarmement de F2.'],
+    ['Was passiert mit K1, wenn F2 zurückgestellt wird?', 'Que devient K1 quand F2 est réarmé ?'],
+    stoermeldungHupe(), [D(0.2, 'S1'), Lo(0.4, 'S1'), Kl(1.0, 'M1'), D(3.4, 'S3'), Lo(3.6, 'S3')], 4,
+    [{ name: 'F2', typ: 'f8.Motorschutz', groesse: 'an', wert: 1 }, { ...sp('Q1', 'Schuetzspule'), wert: 0 }, { name: 'P2', groesse: 'p', wert: 2 }, { name: 'P3', groesse: 'p', wert: 0, abs: 1e-6 }, { ...sp('K1', 'Relaisspule'), wert: 1 }]),
+  // Störung B1 → P1 und Hupe P2 (24 V / 5 W); Quittieren S1 → K1 hält über B1 → Hupe aus, P1 = 2 W bleibt
+  B('quittierschaltung', TH.schutz, 2, ['Quittieren', 'Quittierschaltung', 'Störmeldung', 'Hupe', 'Summer', 'Alarm'], 'f8.Quittierung',
+    ['Quittierschaltung für eine Störmeldung', 'Circuit d’acquittement d’un défaut'],
+    ['Meldet der Störmelder B1 einen Fehler, leuchtet P1 und die Hupe P2 ertönt. Der Quittiertaster S1 setzt K1, dessen Öffner die Hupe abschaltet; die Leuchte brennt weiter, bis die Störung behoben ist.',
+      'Quand le détecteur B1 signale un défaut, P1 s’allume et le klaxon P2 retentit. Le bouton d’acquittement S1 active K1, dont le contact NF coupe le klaxon ; le voyant reste allumé jusqu’à la suppression du défaut.'],
+    ['Was passiert bei der nächsten Störung, wenn B1 dazwischen zurückgeschaltet hat?', 'Que se passe-t-il au défaut suivant si B1 est revenu entre-temps ?'],
+    quittierung(), [Kl(0.2, 'B1'), D(0.6, 'S1'), Lo(0.8, 'S1')], 1,
+    [{ ...sp('K1', 'Relaisspule'), wert: 1 }, { name: 'P2', groesse: 'p', wert: 0, abs: 1e-6 }, { name: 'P1', groesse: 'p', wert: 2 }]),
+  // Kurzschluss L1–N über 0,5 Ω: I = 230 V / 0,5 Ω = 460 A > 1,45 · 16 A → F1 nach 0,1 s; Steuerkreis ohne Spannung → Q1 aus, Motor steht
+  B('kurzschluss-sicherung', TH.schutz, 2, ['Kurzschluss', 'Sicherung', 'Leitungsschutzschalter', 'LS-Schalter', 'Überstrom', 'Fehler'], 'f8.Sicherung',
+    ['Sicherung löst bei Kurzschluss aus', 'Le fusible coupe en cas de court-circuit'],
+    ['Ein Klick auf die Fehlerstelle X2 erzeugt am Motoranschluss einen Kurzschluss zwischen L1 und N. Der Strom steigt auf mehrere hundert Ampere, die Sicherung F1 trennt nach kurzer Zeit alle drei Außenleiter.',
+      'Un clic sur le défaut X2 provoque un court-circuit entre L1 et N au raccordement du moteur. Le courant monte à plusieurs centaines d’ampères et le fusible F1 coupe les trois phases après un bref instant.'],
+    ['Warum fällt dabei auch das Schütz Q1 ab?', 'Pourquoi le contacteur Q1 retombe-t-il aussi ?'],
+    kurzschluss(), [D(0.2, 'S1'), Lo(0.4, 'S1'), Kl(1.0, 'X2')], 1.5,
+    [{ name: 'F1', groesse: 'an', wert: 1 }, { name: 'F2', typ: 'f8.Motorschutz', groesse: 'an', wert: 0 }, { ...sp('Q1', 'Schuetzspule'), wert: 0 }, { name: 'M1', groesse: 'z.richtung', wert: 0 }]),
+  // Fehler im Steuerkreis über 20 Ω: I = 230 V / 20 Ω = 11,5 A > 1,45 · 2 A → F3 löst aus; in L1 höchstens 11,5 A + 4,6 A < 1,45 · 16 A → F1 bleibt
+  B('steuersicherung', TH.schutz, 2, ['Steuersicherung', 'Steuerstromkreis', 'Absicherung', 'Sicherung', 'Kurzschluss', 'Selektivität'], 'f8.Steuerstromkreis',
+    ['Absicherung des Steuerstromkreises', 'Protection du circuit de commande'],
+    ['Der Steuerstromkreis hat eine eigene kleine Sicherung F3 (2 A). Ein Fehler im Steuerkreis (X2) lässt nur F3 auslösen: Q1 fällt ab, der Motor bleibt stehen, die Hauptsicherung F1 bleibt eingeschaltet.',
+      'Le circuit de commande a son propre petit fusible F3 (2 A). Un défaut dans ce circuit (X2) ne fait déclencher que F3 : Q1 retombe, le moteur s’arrête, le fusible principal F1 reste enclenché.'],
+    ['Warum ist die Steuersicherung kleiner als die Hauptsicherung?', 'Pourquoi le fusible de commande est-il plus petit que le fusible principal ?'],
+    steuersicherung(), [D(0.2, 'S1'), Lo(0.4, 'S1'), Kl(1.0, 'X2')], 1.5,
+    [{ name: 'F3', groesse: 'an', wert: 1 }, { name: 'F1', groesse: 'an', wert: 0 }, { ...sp('Q1', 'Schuetzspule'), wert: 0 }, { name: 'M1', groesse: 'z.richtung', wert: 0 }]),
+  // L1 unterbrochen: Stränge V und W in Reihe an U_L2L3 = 400 V: I = 400 V / (2 · 50 Ω) = 4 A, Strang U stromlos; kein Drehfeld → richtung 0
+  B('phasenausfall', TH.schutz, 3, ['Phasenausfall', 'Phase fehlt', 'Leiterunterbrechung', 'Zweiphasenlauf', 'Sicherung durchgebrannt', 'Motor brummt', 'Motorschutz'], 'f8.Motor',
+    ['Phasenausfall am Motor', 'Coupure d’une phase au moteur'],
+    ['Ein Klick auf X2 unterbricht den Leiter L1 vor dem Motor, wie bei einer durchgebrannten Sicherung. Die Stränge V und W liegen dann in Reihe an 400 V, es entsteht kein Drehfeld: Der Motor brummt nur; unter Last würden die Ströme steigen und F2 auslösen.',
+      'Un clic sur X2 coupe le conducteur L1 avant le moteur, comme un fusible fondu. Les enroulements V et W sont alors en série sous 400 V, sans champ tournant : le moteur ne fait que ronronner ; en charge, les courants augmenteraient et F2 déclencherait.'],
+    ['Wie groß ist der Strom in L2 und L3 im Vergleich zum Normalbetrieb?', 'Quel est le courant dans L2 et L3 par rapport au fonctionnement normal ?'],
+    phasenausfall(), [D(0.2, 'S1'), Lo(0.4, 'S1'), Kl(1.0, 'X2')], 1.5,
+    [{ name: 'M1', groesse: 'i', wert: 0, abs: 1e-3 }, { name: 'M1', el: 'v', groesse: 'i', wert: 4 }, { name: 'M1', groesse: 'z.richtung', wert: 0 }, { ...sp('Q1', 'Schuetzspule'), wert: 1 }]),
+];
+
+// Reihenfolge der Bibliothek: nach Thema, darin nach Stufe (stabil)
+export const beispiele = [...alt, ...neu].map((b, n) => [b, n])
+  .sort((p, q) => THEMEN.indexOf(p[0].thema) - THEMEN.indexOf(q[0].thema) || p[0].stufe - q[0].stufe || p[1] - q[1]).map((p) => p[0]);

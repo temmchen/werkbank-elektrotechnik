@@ -56,6 +56,12 @@ const rast = P('M-12 -6 L-9 -2 L-12 2');                       // Rastung
 const pilz = P('M-17 -9 A9 9 0 0 0 -17 9 Z');                    // Pilzkopf (Not-Halt)
 const rolle = K(-20, 0, 4) + L(-16, 0, -14, 0);                  // Rolle des Endschalters
 
+
+// Fühler: rastend umschaltbar (Klick), Kontaktart wählbar
+const pKontakt = (std) => ({ id: 'kontakt', name: N('Kontaktart', 'Type de contact'), art: 'wahl', std, wahl: [{ w: 'S', name: N('Schließer', 'À fermeture') }, { w: 'O', name: N('Öffner', 'À ouverture') }] });
+const fuehler = (typ, name, kopf) => ({ typ, kb: 'B', name, gruppe: 'befehl', steckbrief: typ, pins: ZWEI, box: [-32, -20, 14, 20], bedien: 'schalter', param: [pKontakt('S')],
+  takt: (b) => (b.z.betaetigt ? 1 : 0), netz: (b, k) => kontaktNetz(b.p.kontakt === 'O')(b, k), zeichne: (b) => tasterBild(b.p?.kontakt === 'O' ? 'O' : 'S', b, kopf) });
+
 // ------------------------------------------------------------------ Drehstrommotor
 // Strangzeiger: im Wechselstrommodus aus der Lösung, im Zeitverlauf aus der letzten Periode (Grundschwingung)
 function strangZeiger(sim, id) {
@@ -189,4 +195,35 @@ export const bauteile = [
     takt: (b, w, sim) => Math.abs(motorZustand(b, sim, 'v')), anzeige: (b, sim, sp) => motorText(b, sp),
     zeichne: (b) => motorLeitungen(-1) + motorLeitungen(1) + motorBild(b)
       + T(-44, -30, 'U1', { gr: 8, anker: 'end' }) + T(44, -30, 'W1', { gr: 8, anker: 'start' }) + T(-44, 36, 'U2', { gr: 8, anker: 'end' }) + T(44, 36, 'W2', { gr: 8, anker: 'start' }) },
+
+  // Fühler (Kennbuchstabe B): von Hand umschaltbar (Klick), Kontaktart wählbar
+  fuehler('f8.Niveauschalter', N('Niveauschalter (Schwimmerschalter)', 'Interrupteur de niveau (à flotteur)'), K(-24, -3, 4) + P('M-31 5 q2 -3 4 0 t4 0 t4 0')),
+  fuehler('f8.Druckschalter', N('Druckschalter (Druckwächter)', 'Pressostat'), R(-31, -7, 14, 14) + T(-24, 4, 'p', { gr: 10 })),
+  fuehler('f8.Thermostat', N('Thermostat (Temperaturschalter)', 'Thermostat'), R(-31, -7, 14, 14) + T(-24, 4, 'ϑ', { gr: 10 })),
+  // Wahlschalter rastend als Wechsler: Ruhe = Hand (c–nc), betätigt = Automatik (c–no)
+  { typ: 'f8.Wahlschalter', kb: 'S', name: N('Wahlschalter Hand/Automatik (rastender Wechsler)', 'Sélecteur manuel/automatique (inverseur à accrochage)'), gruppe: 'befehl', steckbrief: 'f8.Wahlschalter', bedien: 'schalter',
+    pins: [{ id: 'c', x: 0, y: -20 }, { id: 'nc', x: 0, y: 20 }, { id: 'no', x: 20, y: 20 }], box: [-24, -20, 24, 20],
+    takt: (b) => (b.z.betaetigt ? 1 : 0),
+    netz: (b, k) => [{ art: 'S', a: k('c'), b: k('nc'), zu: !b.z.betaetigt }, { id: 'no', art: 'S', a: k('c'), b: k('no'), zu: !!b.z.betaetigt }],
+    zeichne: (b) => wechslerBild(b) + strich(-3, 0, -16, 0) + knopf() + rast + T(-8, 19, 'H', { gr: 8 }) + T(24, 6, 'A', { gr: 8, anker: 'start' }) },
+  // Hupe / Summer
+  { typ: 'f8.Hupe', kb: 'P', name: N('Hupe (akustischer Melder)', 'Avertisseur sonore (klaxon)'), gruppe: 'verbraucher', steckbrief: 'f8.Hupe', pins: ZWEI, box: [-16, -20, 12, 20],
+    param: [{ id: 'Un', name: N('Bemessungsspannung', 'Tension assignée'), einheit: 'V', std: 24 }, { id: 'Pn', name: N('Bemessungsleistung', 'Puissance assignée'), einheit: 'W', std: 5, min: 0.001 }],
+    netz: (b, k) => [{ art: 'R', a: k('a'), b: k('b'), R: b.p.Un ** 2 / b.p.Pn }],
+    takt: (b, w) => (w && Math.abs(w.p) > 0.25 * b.p.Pn ? 1 : 0),
+    zeichne: (b, lauf) => { const an = lauf?.w && Math.abs(lauf.w.p) > 0.25 * b.p.Pn; return L(0, -20, 0, -8) + L(0, 8, 0, 20) + R(-4, -8, 8, 16, an ? 'aktiv' : '') + P('M-4 -8 L-13 -14 V14 L-4 8', an ? 'aktiv' : ''); } },
+  // dreipoliger Widerstand (Anlasswiderstand, Heizstränge)
+  { typ: 'f8.Widerstand3', kb: 'R', name: N('Widerstand dreipolig (Anlasswiderstand, Heizung)', 'Résistance tripolaire (démarrage, chauffage)'), gruppe: 'verbraucher', steckbrief: 'f8.Widerstand3', pins: DREI, box: [-48, -20, 48, 20],
+    param: [{ id: 'R', name: N('Widerstand je Strang', 'Résistance par phase'), einheit: 'Ω', std: 20, min: 0.001 }],
+    netz: (b, k) => ['1', '3', '5'].map((p, n) => ({ ...(n ? { id: 'p' + (n + 1) } : {}), art: 'R', a: k(p), b: k(String(+p + 1)), R: b.p.R })),
+    zeichne: () => POLE.map((x) => L(x, -20, x, -12) + L(x, 12, x, 20) + R(x - 6, -12, 12, 24)).join('') },
+  // Fehlerstelle zum Ausprobieren: Kurzschluss (schließt beim Klick über R) oder Leiterunterbrechung (öffnet beim Klick)
+  { typ: 'f8.Fehler', kb: 'X', name: N('Fehlerstelle (Kurzschluss / Unterbrechung)', 'Défaut (court-circuit / coupure)'), gruppe: 'schutz', steckbrief: 'f8.Fehler', pins: ZWEI, box: [-12, -20, 12, 20], bedien: 'schalter',
+    param: [{ id: 'art', name: N('Fehlerart', 'Type de défaut'), art: 'wahl', std: 'kurzschluss', wahl: [{ w: 'kurzschluss', name: N('Kurzschluss beim Klick', 'Court-circuit au clic') }, { w: 'unterbrechung', name: N('Unterbrechung beim Klick', 'Coupure au clic') }] },
+      { id: 'R', name: N('Widerstand der Fehlerstelle', 'Résistance du défaut'), einheit: 'Ω', std: 0.5, min: 0.001 }],
+    takt: (b) => (b.z.betaetigt ? 1 : 0),
+    netz: (b, k) => { const m = k.intern(), zu = b.p.art === 'unterbrechung' ? !b.z.betaetigt : !!b.z.betaetigt;
+      return [{ art: 'S', a: k('a'), b: m, zu }, { id: 'r', art: 'R', a: m, b: k('b'), R: b.p.art === 'unterbrechung' ? 0.001 : b.p.R }]; },
+    zeichne: (b) => { const zu = b.p?.art === 'unterbrechung' ? !b.z?.betaetigt : !!b.z?.betaetigt;
+      return L(0, -20, 0, -8) + L(0, 8, 0, 20) + (zu ? L(0, -8, 0, 8, 'aktiv') : '') + P('M10 -12 L2 -1 H8 L0 10', b.z?.betaetigt ? 'aktiv' : '') + P('M0 10 l1 -6 l4 3 Z', 'fl'); } },
 ];

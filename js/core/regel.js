@@ -31,8 +31,8 @@ export class Regelwerk {
     const { dt } = this, t = this.t;
     const lies = (teil) => teil.ein.map((n) => this.wert.get(n) ?? 0);
     const setze = (teil, y) => { teil.y = y; teil.aus.forEach((n, k) => this.wert.set(n, y[k] ?? 0)); };
-    for (const teil of this.traege) setze(teil, teil.d.y(null, teil.z, teil.b.p, t, dt));
-    for (const teil of this.folge) setze(teil, teil.d.y(lies(teil), teil.z, teil.b.p, t, dt));
+    for (const teil of this.traege) setze(teil, teil.d.y(null, teil.z, teil.b.p, t, dt, teil.b));
+    for (const teil of this.folge) setze(teil, teil.d.y(lies(teil), teil.z, teil.b.p, t, dt, teil.b));
     for (const teil of this.teile) { teil.e = lies(teil); teil.d.nach?.(teil.e, teil.z, teil.b.p, dt, t); teil.buf.forEach((b, k) => { b[this.kopf] = teil.y[k] ?? 0; }); }
     this.tb[this.kopf] = t; this.kopf = (this.kopf + 1) % this.N; this.zahl = Math.min(this.zahl + 1, this.N);
     this.t = t + dt;

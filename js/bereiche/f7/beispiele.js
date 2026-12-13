@@ -356,4 +356,840 @@ beispiele.push({
   soll: [{ name: 'N1', groesse: 'u', wert: 5 }, { name: 'R3', groesse: 'i', wert: 0.05 }],
 });
 
-export default beispiele;
+// ============================================================ Erweiterung Bibliothek: Dioden
+const SIN50 = { modus: 'zeit', dt: 2e-5, fenster: 0.04 };
+
+// 22 Diodenkennlinie punktweise (Poti als Spannungssteller)
+// Poti 1 kΩ, x = 0,3: R_oben = 300 Ω, R_unten = 700 Ω → U_0 = 5 V · 700 / 1000 = 3,5 V; R_i = 300 · 700 / 1000 = 210 Ω
+// I = (U_0 − U_F) / (R_i + R_1) = (3,5 − 0,7) / (210 + 100) = 9,032 mA; U_D = U_F + r_F · I ≈ 0,700 V
+beispiele.push({
+  id: 'diode_kennlinie', titel: N('Diodenkennlinie punktweise aufnehmen', 'Relever point par point la caractéristique d’une diode'),
+  text: N('Mit dem Potentiometer stellst du die Spannung vor R1 ein. Notiere für mehrere Schleiferstellungen U_D und I_D: unter 0,7 V fließt kein Strom, darüber steigt er steil an.',
+    'Le potentiomètre règle la tension en amont de R1. Note U_D et I_D pour plusieurs positions du curseur : sous 0,7 V aucun courant ne circule, au-delà il monte fortement.'),
+  frage: N('Warum bleibt U_D fast gleich, während I_D stark zunimmt?', 'Pourquoi U_D reste-t-elle presque constante alors que I_D augmente fortement ?'),
+  schaltung: S('Diodenkennlinie', [B('g1', 'UQ', 0, 140, 'G1', { U: 5 }), B('rp', 'Poti', 120, 140, 'R1', { R: 1000, x: 0.3 }, 90), B('r2', 'R', 220, 140, 'R2', { R: 100 }),
+    B('d1', 'f7.D', 300, 180, 'D1', {}, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [120, 40], [120, 100]), D([160, 140], [180, 140]), D([260, 140], [300, 140]), D([0, 180], [0, 240], [300, 240]), D([120, 180], [120, 240]), D([300, 220], [300, 240])]),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'D1', groesse: 'u' }, { name: 'D1', groesse: 'i' }],
+  soll: [{ name: 'D1', groesse: 'i', wert: 9.032e-3 }, { name: 'D1', groesse: 'u', wert: 0.7 }],
+});
+
+// 23 Verpolungsschutz
+// richtig gepolt: I = (12 V − 0,7 V) / 100 Ω = 113 mA; verpolt: Diode sperrt, I = 0
+beispiele.push({
+  id: 'diode_verpolschutz', titel: N('Verpolungsschutz mit Diode', 'Protection contre l’inversion de polarité par diode'),
+  text: N('Links ist die Quelle richtig angeschlossen, die Last bekommt 12 V − 0,7 V. Rechts ist G2 verpolt: D2 sperrt und schützt die Last.',
+    'À gauche, la source est correctement branchée, la charge reçoit 12 V − 0,7 V. À droite, G2 est inversée : D2 bloque et protège la charge.'),
+  frage: N('Welchen Nachteil hat der Verpolungsschutz im Normalbetrieb?', 'Quel inconvénient la protection présente-t-elle en fonctionnement normal ?'),
+  schaltung: S('Verpolungsschutz', [B('g1', 'UQ', 0, 140, 'G1', { U: 12 }), B('d1', 'f7.D', 100, 40, 'D1'), B('r1', 'R', 200, 140, 'R1', { R: 100 }, 90),
+    B('g2', 'UQ', 320, 140, 'G2', { U: 12 }, 180), B('d2', 'f7.D', 420, 40, 'D2'), B('r2', 'R', 520, 140, 'R2', { R: 100 }, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [200, 40], [200, 100]), D([320, 100], [320, 40], [380, 40]), D([460, 40], [520, 40], [520, 100]),
+    D([0, 180], [0, 240], [520, 240]), D([200, 180], [200, 240]), D([320, 180], [320, 240]), D([520, 180], [520, 240])]),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'R1', groesse: 'i' }, { name: 'R2', groesse: 'i' }],
+  soll: [{ name: 'R1', groesse: 'i', wert: 0.113 }, { name: 'R2', groesse: 'i', wert: 0, abs: 1e-6 }],
+});
+
+// 24 Dioden-ODER (zwei Quellen auf eine Last)
+// die höhere Quelle gewinnt: U_L = 12 V − 0,7 V = 11,3 V; I = 11,3 V / 100 Ω = 113 mA; D2 sperrt (U_AK = 9 − 11,3 = −2,3 V)
+beispiele.push({
+  id: 'dioden_oder', titel: N('Dioden-ODER: zwei Quellen auf eine Last', 'OU à diodes : deux sources sur une charge'),
+  text: N('Zwei Quellen speisen über je eine Diode dieselbe Last. Es leitet nur die Diode der höheren Spannung, die andere sperrt. So schaltet zum Beispiel eine Pufferbatterie ohne Umschalter zu.',
+    'Deux sources alimentent la même charge, chacune via une diode. Seule la diode de la tension la plus élevée conduit, l’autre bloque. Ainsi, une batterie de secours prend le relais sans commutateur.'),
+  frage: N('Was passiert, wenn du G1 auf 6 V stellst?', 'Que se passe-t-il si tu règles G1 à 6 V ?'),
+  schaltung: S('Dioden-ODER', [B('g1', 'UQ', 0, 140, 'G1', { U: 12 }), B('d1', 'f7.D', 100, 40, 'D1'), B('g2', 'UQ', 180, 180, 'G2', { U: 9 }), B('d2', 'f7.D', 260, 100, 'D2'),
+    B('r1', 'R', 400, 140, 'R1', { R: 100 }, 90), M(0, 260)],
+  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [400, 40], [400, 100]), D([180, 140], [180, 100], [220, 100]), D([300, 100], [320, 100], [320, 40]),
+    D([0, 180], [0, 260], [400, 260]), D([180, 220], [180, 260]), D([400, 180], [400, 260])]),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'D1', groesse: 'i' }, { name: 'D2', groesse: 'i' }],
+  soll: [{ name: 'R1', groesse: 'u', wert: 11.3 }, { name: 'D1', groesse: 'i', wert: 0.113 }, { name: 'D2', groesse: 'i', wert: 0, abs: 1e-6 }],
+});
+
+// 25 LED in Reihe und parallel, je mit Vorwiderstand
+// Reihe: R_V = (12 − 2 · 1,8) / 20 mA = 420 Ω → I = 20 mA; parallel: jede LED eigener R_V = (12 − 1,8) / 20 mA = 510 Ω → I = 20 mA
+beispiele.push({
+  id: 'led_reihe_parallel', titel: N('LEDs in Reihe und parallel', 'LED en série et en parallèle'),
+  text: N('Links liegen zwei LEDs mit einem gemeinsamen Vorwiderstand in Reihe, rechts hat jede LED ihren eigenen. In Reihe teilen sich die LEDs die Spannung, parallel braucht jede einen eigenen Vorwiderstand.',
+    'À gauche, deux LED en série partagent une résistance série ; à droite, chaque LED a la sienne. En série, les LED se partagent la tension ; en parallèle, chacune a besoin de sa propre résistance.'),
+  frage: N('Warum darf man zwei parallele LEDs nicht über einen einzigen Widerstand speisen?', 'Pourquoi ne faut-il pas alimenter deux LED en parallèle par une seule résistance ?'),
+  schaltung: S('LED Reihe und parallel', [B('g1', 'UQ', 0, 180, 'G1', { U: 12 }), B('r1', 'R', 120, 80, 'R1', { R: 420 }, 90), B('d1', 'f7.LED', 120, 160, 'D1', {}, 90),
+    B('d2', 'f7.LED', 120, 240, 'D2', {}, 90), B('r2', 'R', 260, 80, 'R2', { R: 510 }, 90), B('d3', 'f7.LED', 260, 160, 'D3', {}, 90),
+    B('r3', 'R', 400, 80, 'R3', { R: 510 }, 90), B('d4', 'f7.LED', 400, 160, 'D4', {}, 90), M(0, 320)],
+  [D([0, 140], [0, 40], [400, 40]), D([0, 220], [0, 320], [400, 320]), D([120, 280], [120, 320]), D([260, 200], [260, 320]), D([400, 200], [400, 320])]),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'D1', groesse: 'i' }, { name: 'D3', groesse: 'i' }],
+  soll: [{ name: 'D1', groesse: 'i', wert: 0.02 }, { name: 'D3', groesse: 'i', wert: 0.02 }, { name: 'D4', groesse: 'i', wert: 0.02 }],
+});
+
+// 26 Begrenzer mit Diode (Klipper, einseitig), Sinus Û = 10 V, 50 Hz
+// positiver Scheitel (t = 65 ms): U_a = U_F = 0,7 V; I = (10 − 0,7) V / 1 kΩ = 9,3 mA; negative Halbwelle wird unverändert durchgelassen
+beispiele.push({
+  id: 'begrenzer_einfach', titel: N('Begrenzer mit Diode (Klipper)', 'Écrêteur à diode'),
+  text: N('Die Diode schneidet die positive Halbwelle bei 0,7 V ab, die negative bleibt unverändert. R1 nimmt die Differenzspannung auf und begrenzt den Strom.',
+    'La diode écrête l’alternance positive à 0,7 V, l’alternance négative reste inchangée. R1 absorbe la différence de tension et limite le courant.'),
+  frage: N('Wie musst du D1 einbauen, damit die negative Halbwelle begrenzt wird?', 'Comment monter D1 pour écrêter l’alternance négative ?'),
+  schaltung: S('Klipper', [B('g1', 'FG', 0, 140, 'G1', { form: 'sin', Us: 10, f: 50 }), B('r1', 'R', 100, 40, 'R1', { R: 1000 }), B('d1', 'f7.D', 200, 140, 'D1', {}, 90),
+    B('p1', 'VM', 320, 140, 'P1', {}, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [320, 40], [320, 100]), D([200, 40], [200, 100]), D([0, 180], [0, 240], [320, 240]), D([200, 180], [200, 240]), D([320, 180], [320, 240])]),
+  sim: SIN50, dauer: 0.065, oszi: [{ name: 'G1', groesse: 'u' }, { name: 'P1', groesse: 'u' }],
+  soll: [{ name: 'P1', groesse: 'u', wert: 0.7 }, { name: 'D1', groesse: 'i', wert: 9.3e-3 }],
+});
+
+// 27 Beidseitiger Begrenzer mit zwei Z-Dioden gegeneinander (U_Z = 5,1 V, r_Z = 1 Ω)
+// Grenze ±(U_Z + U_F) = ±5,8 V; im positiven Scheitel: U_a = (5,8 + 10 · 0,00101) / 1,00101 = 5,804 V; I = (10 − 5,804) / 1 kΩ = 4,196 mA
+beispiele.push({
+  id: 'begrenzer_zdioden', titel: N('Beidseitiger Begrenzer mit Z-Dioden', 'Écrêteur bilatéral à diodes Zener'),
+  text: N('Zwei Z-Dioden gegeneinander begrenzen beide Halbwellen: eine arbeitet im Durchbruch, die andere in Durchlassrichtung. Die Ausgangsspannung bleibt zwischen −5,8 V und +5,8 V.',
+    'Deux diodes Zener tête-bêche écrêtent les deux alternances : l’une travaille en avalanche, l’autre en direct. La tension de sortie reste entre −5,8 V et +5,8 V.'),
+  frage: N('Welche Grenzen ergeben sich mit zwei 3,3-V-Z-Dioden?', 'Quelles limites obtient-on avec deux diodes Zener de 3,3 V ?'),
+  schaltung: S('Z-Begrenzer', [B('g1', 'FG', 0, 140, 'G1', { form: 'sin', Us: 10, f: 50 }), B('r1', 'R', 100, 40, 'R1', { R: 1000 }),
+    B('z1', 'f7.Z', 200, 100, 'D1', { UZ: 5.1, rZ: 1 }, 270), B('z2', 'f7.Z', 200, 180, 'D2', { UZ: 5.1, rZ: 1 }, 90), B('p1', 'VM', 320, 140, 'P1', {}, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [320, 40], [320, 100]), D([200, 40], [200, 60]), D([0, 180], [0, 240], [320, 240]), D([200, 220], [200, 240]), D([320, 180], [320, 240])]),
+  sim: SIN50, dauer: 0.065, oszi: [{ name: 'G1', groesse: 'u' }, { name: 'P1', groesse: 'u' }],
+  soll: [{ name: 'P1', groesse: 'u', wert: 5.804 }, { name: 'R1', groesse: 'i', wert: 4.196e-3 }],
+});
+
+// 28 Klemmschaltung (Pegelverschiebung), Sinus Û = 5 V, 1 kHz, C = 10 µF, R_L = 100 kΩ
+// C lädt sich über D1 auf Û − U_F = 4,3 V; U_a = u_e − 4,3 V → Höchstwert 0,7 V, Tiefstwert −9,3 V, Mittelwert U_m = −4,3 V
+// bei t = 20 ms (u_e = 0): U_a = −4,3 V; Entladung je Periode ΔU = 4,3 V / 100 kΩ · 1 ms / 10 µF = 4,3 mV (vernachlässigbar)
+beispiele.push({
+  id: 'klemmschaltung', titel: N('Klemmschaltung (Pegelverschiebung)', 'Circuit de clampage (décalage de niveau)'),
+  text: N('C1 lädt sich über D1 auf den Scheitelwert auf und verschiebt die ganze Kurve nach unten: der Höchstwert liegt bei 0,7 V. Die Form bleibt gleich, nur der Gleichanteil ändert sich.',
+    'C1 se charge à la valeur de crête via D1 et décale toute la courbe vers le bas : le maximum vaut 0,7 V. La forme reste la même, seule la composante continue change.'),
+  frage: N('Was ändert sich, wenn du D1 umdrehst?', 'Que change l’inversion de D1 ?'),
+  schaltung: S('Klemmschaltung', [B('g1', 'FG', 0, 140, 'G1', { form: 'sin', Us: 5, f: 1000 }), B('c1', 'C', 100, 40, 'C1', { C: 10e-6, u0: 4.3 }), B('d1', 'f7.D', 200, 140, 'D1', {}, 90),
+    B('r1', 'R', 320, 140, 'R1', { R: 100000 }, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [320, 40], [320, 100]), D([200, 40], [200, 100]), D([0, 180], [0, 240], [320, 240]), D([200, 180], [200, 240]), D([320, 180], [320, 240])]),
+  sim: { modus: 'zeit', dt: 2e-6, fenster: 2e-3 }, dauer: 0.02, oszi: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }],
+  soll: [{ name: 'R1', groesse: 'Um', wert: -4.3, tol: 0.02 }, { name: 'R1', groesse: 'u', wert: -4.3, tol: 0.02 }],
+});
+
+// 29 Spannungsverdoppler (Villard-Klemme + Spitzengleichrichter), Û = 10 V, 50 Hz, C = 100 µF, R_L = 10 kΩ
+// Leerlauf: U_a = 2 · Û − 2 · U_F = 18,6 V; Last: I ≈ 18,6 V / 10 kΩ = 1,86 mA, ΔU ≈ I / (f · C) = 1,86 mA / (50 Hz · 100 µF) = 0,37 V
+// Spannungsabfall unter Last (Kaskade mit n = 1 Stufe): ΔU_a = I / (f · C) · (2n³/3 + n²/2 − n/6) = 0,37 V · 1 = 0,37 V
+// U_m ≈ 18,6 V − 0,37 V = 18,23 V; I_m = 18,23 V / 10 kΩ = 1,823 mA
+beispiele.push({
+  id: 'spannungsverdoppler', titel: N('Spannungsverdoppler (Villard)', 'Doubleur de tension (Villard)'),
+  text: N('C1 und D1 klemmen die Wechselspannung nach oben, D2 und C2 richten den Spitzenwert gleich. Am Ausgang liegt fast die doppelte Scheitelspannung.',
+    'C1 et D1 décalent la tension alternative vers le haut, D2 et C2 redressent la valeur de crête. La sortie atteint presque le double de la tension de crête.'),
+  frage: N('Wie ändert sich die Ausgangsspannung, wenn R1 auf 1 kΩ sinkt?', 'Comment varie la tension de sortie si R1 descend à 1 kΩ ?'),
+  schaltung: S('Spannungsverdoppler', [B('g1', 'FG', 0, 140, 'G1', { form: 'sin', Us: 10, f: 50 }), B('c1', 'C', 100, 40, 'C1', { C: 100e-6, u0: -9.3 }),
+    B('d1', 'f7.D', 180, 140, 'D1', {}, 270), B('d2', 'f7.D', 260, 40, 'D2'), B('c2', 'C', 340, 140, 'C2', { C: 100e-6, u0: 18.6 }, 90),
+    B('r1', 'R', 440, 140, 'R1', { R: 10000 }, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [220, 40]), D([180, 40], [180, 100]), D([300, 40], [440, 40], [440, 100]), D([340, 40], [340, 100]),
+    D([0, 180], [0, 240], [440, 240]), D([180, 180], [180, 240]), D([340, 180], [340, 240]), D([440, 180], [440, 240])]),
+  sim: SIN50, dauer: 0.3, oszi: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }],
+  soll: [{ name: 'R1', groesse: 'Um', wert: 18.23, tol: 0.02 }, { name: 'R1', groesse: 'Im', wert: 1.823e-3, tol: 0.02 }],
+});
+
+// 30 Z-Diode bei schwankender Eingangsspannung (10 V und 15 V, R_V = 100 Ω, U_Z = 5,1 V, r_Z = 0,5 Ω, R_L = 330 Ω)
+// U = U_Z + r_Z · I_Z mit I_Z = (U_e − U) / R_V − U / R_L → U = (U_Z + r_Z · U_e / R_V) / (1 + r_Z / R_V + r_Z / R_L)
+// 10 V: U = (5,1 + 0,05) / 1,006515 = 5,117 V; 15 V: U = (5,1 + 0,075) / 1,006515 = 5,142 V → ΔU = 25 mV bei ΔU_e = 5 V
+beispiele.push({
+  id: 'zdiode_eingang', titel: N('Z-Diode bei schwankender Eingangsspannung', 'Diode Zener avec tension d’entrée variable'),
+  text: N('Beide Schaltungen sind gleich, nur die Eingangsspannung ist verschieden (10 V und 15 V). Die Lastspannung ändert sich trotzdem nur um etwa 25 mV, den Rest nimmt R_V auf.',
+    'Les deux montages sont identiques, seule la tension d’entrée diffère (10 V et 15 V). La tension de charge ne varie pourtant que d’environ 25 mV, R_V absorbe le reste.'),
+  frage: N('Bis zu welcher Eingangsspannung nach unten funktioniert die Stabilisierung noch?', 'Jusqu’à quelle tension d’entrée minimale la stabilisation fonctionne-t-elle encore ?'),
+  schaltung: S('Z-Diode Eingang', [B('g1', 'UQ', 0, 140, 'G1', { U: 10 }), B('r1', 'R', 100, 40, 'R1', { R: 100 }), B('z1', 'f7.Z', 200, 140, 'D1', { UZ: 5.1, rZ: 0.5 }, 270),
+    B('r2', 'R', 300, 140, 'R2', { R: 330 }, 90),
+    B('g2', 'UQ', 420, 140, 'G2', { U: 15 }), B('r3', 'R', 520, 40, 'R3', { R: 100 }), B('z2', 'f7.Z', 620, 140, 'D2', { UZ: 5.1, rZ: 0.5 }, 270),
+    B('r4', 'R', 720, 140, 'R4', { R: 330 }, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [300, 40], [300, 100]), D([200, 40], [200, 100]), D([420, 100], [420, 40], [480, 40]), D([560, 40], [720, 40], [720, 100]), D([620, 40], [620, 100]),
+    D([0, 180], [0, 240], [720, 240]), D([200, 180], [200, 240]), D([300, 180], [300, 240]), D([420, 180], [420, 240]), D([620, 180], [620, 240]), D([720, 180], [720, 240])]),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'R2', groesse: 'u' }, { name: 'R4', groesse: 'u' }],
+  soll: [{ name: 'R2', groesse: 'u', wert: 5.117 }, { name: 'R4', groesse: 'u', wert: 5.142 }],
+});
+
+// 31 Überspannungsschutz mit Z-Diode (U_Z = 15 V, r_Z = 0,1 Ω, R_V = 47 Ω, Gerät R_L = 1 kΩ)
+// Normalbetrieb 12 V: Z-Diode sperrt, U = 12 V · 1000 / 1047 = 11,461 V
+// Fehler 24 V: U = (15 + 0,1 · 24 / 47) / (1 + 0,1 / 47 + 0,1 / 1000) = 15,018 V; I_Z = (24 − 15,018) / 47 − 15,018 / 1000 = 176,1 mA
+beispiele.push({
+  id: 'ueberspannungsschutz', titel: N('Überspannungsschutz mit Z-Diode', 'Protection contre les surtensions par diode Zener'),
+  text: N('Links arbeitet das Gerät R2 normal an 12 V, die Z-Diode sperrt. Rechts liegt eine fehlerhafte Spannung von 24 V an: D2 bricht durch und hält das Gerät bei etwa 15 V.',
+    'À gauche, l’appareil R2 fonctionne normalement sous 12 V, la diode Zener bloque. À droite, une tension défectueuse de 24 V est appliquée : D2 entre en avalanche et maintient l’appareil à environ 15 V.'),
+  frage: N('Welche Leistung muss D2 im Fehlerfall aushalten?', 'Quelle puissance D2 doit-elle supporter en cas de défaut ?'),
+  schaltung: S('Überspannungsschutz', [B('g1', 'UQ', 0, 140, 'G1', { U: 12 }), B('r1', 'R', 100, 40, 'R1', { R: 47 }), B('z1', 'f7.Z', 200, 140, 'D1', { UZ: 15, rZ: 0.1 }, 270),
+    B('r2', 'R', 300, 140, 'R2', { R: 1000 }, 90),
+    B('g2', 'UQ', 420, 140, 'G2', { U: 24 }), B('r3', 'R', 520, 40, 'R3', { R: 47 }), B('z2', 'f7.Z', 620, 140, 'D2', { UZ: 15, rZ: 0.1 }, 270),
+    B('r4', 'R', 720, 140, 'R4', { R: 1000 }, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [300, 40], [300, 100]), D([200, 40], [200, 100]), D([420, 100], [420, 40], [480, 40]), D([560, 40], [720, 40], [720, 100]), D([620, 40], [620, 100]),
+    D([0, 180], [0, 240], [720, 240]), D([200, 180], [200, 240]), D([300, 180], [300, 240]), D([420, 180], [420, 240]), D([620, 180], [620, 240]), D([720, 180], [720, 240])]),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'R2', groesse: 'u' }, { name: 'R4', groesse: 'u' }, { name: 'D2', groesse: 'i' }],
+  soll: [{ name: 'R2', groesse: 'u', wert: 11.461 }, { name: 'R4', groesse: 'u', wert: 15.018 }, { name: 'D2', groesse: 'i', wert: -0.1761 }],
+});
+
+// ============================================================ Erweiterung Bibliothek: Gleichrichter und Netzteile
+// Brücke B2 an G1 (links), Gleichstromseite ab x = 180: p bei (180,120), n bei (180,160); dx verschiebt den ganzen Aufbau
+const brueckeTeile = (dx, U, UF, n = '') => [B('g1' + n, 'UW', dx, 140, 'G1' + n, { U }), B('v1' + n, 'f7.B2', dx + 140, 140, 'D1' + n, { UF })];
+const brueckeDraehte = (dx) => [D([dx, 100], [dx + 80, 100], [dx + 80, 120], [dx + 100, 120]), D([dx, 180], [dx + 80, 180], [dx + 80, 160], [dx + 100, 160])];
+
+// 32 M1 mit ohmsch-induktiver Last und Freilaufdiode (ideale Dioden, U = 12 V, R = 10 Ω, L = 0,5 H)
+// U_d = 0,45 · U = 5,402 V (Freilaufdiode hält u_d in der negativen Halbwelle auf 0); I_d = U_d / R = 0,540 A; τ = L / R = 50 ms ≫ T
+beispiele.push({
+  id: 'm1_freilauf_rl', titel: N('M1 mit Spule und Freilaufdiode', 'Redresseur M1 avec bobine et diode de roue libre'),
+  text: N('Die Spule glättet den Laststrom, in der negativen Halbwelle führt D2 den Strom weiter. Die Spannung am Ausgang bleibt die Einweg-Halbwelle, der Strom aber ist fast glatt.',
+    'La bobine lisse le courant de charge ; pendant l’alternance négative, D2 assure la continuité du courant. La tension de sortie reste une demi-onde, mais le courant est presque continu.'),
+  frage: N('Was passiert mit dem Strom, wenn du D2 entfernst?', 'Que devient le courant si tu retires D2 ?'),
+  schaltung: S('M1 mit Freilauf', [B('g1', 'UW', 0, 140, 'G1', { U: 12 }), B('v1', 'f7.M1', 100, 40, 'D1', { UF: 0 }), B('d2', 'f7.D', 200, 140, 'D2', { UF: 0 }, 270),
+    B('r1', 'R', 300, 80, 'R1', { R: 10 }, 90), B('l1', 'L', 300, 160, 'L1', { L: 0.5 }, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [300, 40]), D([200, 40], [200, 100]), D([0, 180], [0, 240], [300, 240]), D([200, 180], [200, 240]), D([300, 200], [300, 240])]),
+  sim: NETZ, dauer: 0.4, oszi: [{ name: 'D2', groesse: 'u' }, { name: 'R1', groesse: 'i' }],
+  soll: [{ name: 'R1', groesse: 'Im', wert: 0.5402, tol: 0.02 }, { name: 'R1', groesse: 'Um', wert: 5.402, tol: 0.02 }],
+});
+
+// 33 M1 mit Glättungskondensator (U = 12 V, U_F = 0,7 V, C = 2200 µF, R = 100 Ω)
+// Û_d = √2 · 12 V − 0,7 V = 16,27 V; ΔU ≈ I / (f · C) = U_m / (100 Ω · 50 Hz · 2200 µF) = 0,0909 · U_m
+// U_m = Û_d − ΔU / 2 → U_m = 16,27 V / 1,04545 = 15,56 V; I_m = 0,1556 A
+beispiele.push({
+  id: 'm1_glaettung', titel: N('Einweggleichrichter mit Glättungskondensator', 'Redresseur simple alternance avec condensateur de lissage'),
+  text: N('C1 lädt sich in jeder positiven Halbwelle auf den Scheitelwert auf und speist die Last eine ganze Periode lang. Die Welligkeit ist doppelt so groß wie bei der Brücke: ΔU ≈ I / (f · C).',
+    'C1 se charge à la valeur de crête à chaque alternance positive et alimente la charge pendant toute une période. L’ondulation est deux fois plus grande qu’avec le pont : ΔU ≈ I / (f · C).'),
+  frage: N('Wie groß müsste C1 sein, damit die Welligkeit wie bei der Brücke wird?', 'Quelle capacité faudrait-il pour obtenir la même ondulation qu’avec le pont ?'),
+  schaltung: S('M1 mit Glättung', [B('g1', 'UW', 0, 140, 'G1', { U: 12 }), B('v1', 'f7.M1', 100, 40, 'D1', { UF: 0.7 }), B('c1', 'C', 200, 140, 'C1', { C: 2200e-6, u0: 15.5 }, 90),
+    B('r1', 'R', 300, 140, 'R1', { R: 100 }, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [300, 40], [300, 100]), D([200, 40], [200, 100]), D([0, 180], [0, 240], [300, 240]), D([200, 180], [200, 240]), D([300, 180], [300, 240])]),
+  sim: NETZ, dauer: 0.3, oszi: [{ name: 'R1', groesse: 'u' }, { name: 'C1', groesse: 'i' }],
+  soll: [{ name: 'R1', groesse: 'Um', wert: 15.56, tol: 0.03 }, { name: 'R1', groesse: 'Im', wert: 0.1556, tol: 0.03 }],
+});
+
+// 34 B2 mit ohmsch-induktiver Last (ideal, U = 12 V, R = 10 Ω, L = 0,2 H)
+// U_d = 0,9 · U = 10,80 V; I_d = U_d / R = 1,080 A; τ = L / R = 20 ms → der Strom ist fast glatt (Stromglättung)
+beispiele.push({
+  id: 'b2_ohmsch_induktiv', titel: N('B2 mit ohmsch-induktiver Last', 'Pont B2 sur charge résistive-inductive'),
+  text: N('Die Spule L1 glättet den Strom: Die Spannung u_d pulsiert wie bei ohmscher Last, der Strom schwankt nur noch wenig um I_d = U_d / R.',
+    'La bobine L1 lisse le courant : la tension u_d pulse comme sur charge résistive, mais le courant ne varie plus que faiblement autour de I_d = U_d / R.'),
+  frage: N('Wie ändert sich die Welligkeit des Stroms, wenn du L1 verdoppelst?', 'Comment varie l’ondulation du courant si tu doubles L1 ?'),
+  schaltung: S('B2 ohmsch-induktiv', [...brueckeTeile(0, 12, 0), B('r1', 'R', 340, 160, 'R1', { R: 10 }, 90), B('l1', 'L', 340, 240, 'L1', { L: 0.2 }, 90), M(200, 320)],
+  [...brueckeDraehte(0), D([180, 120], [340, 120]), D([180, 160], [200, 160], [200, 320], [340, 320]), D([340, 280], [340, 320])]),
+  sim: NETZ, dauer: 0.2, oszi: [{ name: 'R1', groesse: 'u' }, { name: 'R1', groesse: 'i' }],
+  soll: [{ name: 'R1', groesse: 'Im', wert: 1.080, tol: 0.02 }, { name: 'R1', groesse: 'Um', wert: 10.80, tol: 0.02 }],
+});
+
+// 35 Glättung im Vergleich: B2 mit 470 µF und 2200 µF (U = 12 V, U_F = 0,7 V, R = 100 Ω)
+// Û_d = √2 · 12 − 2 · 0,7 = 15,57 V; ΔU ≈ I / (2 · f · C) = U_m / (R · 2f · C); U_m = Û_d − ΔU / 2
+// 470 µF: ΔU = 0,2128 · U_m → U_m = 15,57 / 1,1064 = 14,07 V;  2200 µF: ΔU = 0,04545 · U_m → U_m = 15,57 / 1,0227 = 15,22 V
+beispiele.push({
+  id: 'b2_glaettung_vergleich', titel: N('Glättungskondensator: zwei Größen im Vergleich', 'Condensateur de lissage : deux valeurs comparées'),
+  text: N('Zwei gleiche Brückengleichrichter, links mit 470 µF, rechts mit 2200 µF. Vergleiche die Welligkeit im Oszilloskop: der kleinere Kondensator entlädt sich zwischen den Kuppen viel stärker.',
+    'Deux ponts identiques, à gauche avec 470 µF, à droite avec 2200 µF. Compare l’ondulation à l’oscilloscope : le petit condensateur se décharge bien plus entre deux crêtes.'),
+  frage: N('Wie groß ist die Welligkeit links ungefähr in Volt?', 'Quelle est approximativement l’ondulation à gauche en volts ?'),
+  schaltung: S('Glättung Vergleich', [...brueckeTeile(0, 12, 0.7), B('c1', 'C', 260, 160, 'C1', { C: 470e-6, u0: 14 }, 90), B('r1', 'R', 340, 160, 'R1', { R: 100 }, 90),
+    ...brueckeTeile(440, 12, 0.7, 'b'), B('c2', 'C', 700, 160, 'C2', { C: 2200e-6, u0: 15 }, 90), B('r2', 'R', 780, 160, 'R2', { R: 100 }, 90), M(200, 240), M(640, 240)],
+  [...brueckeDraehte(0), D([180, 120], [340, 120]), D([180, 160], [200, 160], [200, 240], [340, 240]), D([340, 200], [340, 240]), D([260, 200], [260, 240]),
+    ...brueckeDraehte(440), D([620, 120], [780, 120]), D([620, 160], [640, 160], [640, 240], [780, 240]), D([780, 200], [780, 240]), D([700, 200], [700, 240])]),
+  sim: NETZ, dauer: 0.3, oszi: [{ name: 'R1', groesse: 'u' }, { name: 'R2', groesse: 'u' }],
+  soll: [{ name: 'R1', groesse: 'Um', wert: 14.07, tol: 0.03 }, { name: 'R2', groesse: 'Um', wert: 15.22, tol: 0.03 }],
+});
+
+// 36 B2 mit RC-Siebglied (C1 = C2 = 2200 µF, R2 = 10 Ω, R1 = 100 Ω, U_F = 0,7 V)
+// C1 sieht R_ges = 110 Ω: ΔU_1 = U_m1 / (110 · 100 · 2200 µ) = 0,0413 · U_m1 → U_m1 = 15,57 / 1,02066 = 15,26 V
+// Ausgang (Teiler für Gleichanteil): U_m = 15,26 V · 100 / 110 = 13,87 V; Brummdämpfung ≈ 1 / (ω · R2 · C2) = 1 / (2π · 100 · 10 · 2200 µ) ≈ 0,07
+beispiele.push({
+  id: 'b2_siebglied', titel: N('Brückengleichrichter mit RC-Siebglied', 'Pont redresseur avec filtre RC'),
+  text: N('Nach dem Ladekondensator C1 folgt ein Siebglied aus R2 und C2. Der Gleichanteil sinkt nur wenig, die Brummspannung wird aber auf etwa ein Vierzehntel gedämpft.',
+    'Le condensateur réservoir C1 est suivi d’un filtre R2-C2. La composante continue baisse peu, mais l’ondulation est atténuée d’environ un facteur quatorze.'),
+  frage: N('Warum nimmt man für R2 keinen großen Widerstand?', 'Pourquoi ne choisit-on pas une grande résistance pour R2 ?'),
+  schaltung: S('Siebglied', [...brueckeTeile(0, 12, 0.7), B('c1', 'C', 260, 160, 'C1', { C: 2200e-6, u0: 15.2 }, 90), B('r2', 'R', 340, 120, 'R2', { R: 10 }),
+    B('c2', 'C', 420, 160, 'C2', { C: 2200e-6, u0: 13.8 }, 90), B('r1', 'R', 500, 160, 'R1', { R: 100 }, 90), M(200, 240)],
+  [...brueckeDraehte(0), D([180, 120], [300, 120]), D([380, 120], [500, 120]), D([180, 160], [200, 160], [200, 240], [500, 240]),
+    D([260, 200], [260, 240]), D([420, 200], [420, 240]), D([500, 200], [500, 240])]),
+  sim: NETZ, dauer: 0.3, oszi: [{ name: 'C1', groesse: 'u' }, { name: 'R1', groesse: 'u' }],
+  soll: [{ name: 'R1', groesse: 'Um', wert: 13.87, tol: 0.03 }, { name: 'C1', groesse: 'Um', wert: 15.26, tol: 0.03 }],
+});
+
+// 37 Netzteil komplett: Trafo 230 V / 15 V (N1/N2 = 920/60), B2 (U_F = 0,7 V), C1 = 1000 µF, R_V = 100 Ω, Z-Diode 12 V (r_Z = 0,5 Ω), Last 240 Ω
+// Û_d = √2 · 15 V − 1,4 V = 19,81 V; Last: I_L = 12,01 V / 240 Ω = 50,0 mA
+// I_V = (U_C − 12,01) / 100, U_C = Û_d − ΔU / 2 mit ΔU = I_V / (2f · C) = I_V / 0,1 → 105 · I_V = 7,80 → I_V = 74,3 mA, U_C,m = 19,44 V
+// I_Z = 74,3 − 50,0 = 24,3 mA → U_a = 12 V + 0,5 Ω · 24,3 mA = 12,01 V
+beispiele.push({
+  id: 'netzteil_komplett', titel: N('Netzteil: Trafo, Brücke, Glättung, Z-Stabilisierung', 'Alimentation : transformateur, pont, lissage, stabilisation Zener'),
+  text: N('Der Transformator setzt 230 V auf 15 V herunter, die Brücke richtet gleich, C1 glättet und die Z-Diode stabilisiert auf 12 V. Die Welligkeit an C1 ist fast 1 V, am Ausgang bleibt davon kaum etwas übrig.',
+    'Le transformateur abaisse 230 V à 15 V, le pont redresse, C1 lisse et la diode Zener stabilise à 12 V. L’ondulation sur C1 approche 1 V ; à la sortie, il n’en reste presque rien.'),
+  frage: N('Welche Leistung setzt R3 in Wärme um?', 'Quelle puissance R3 dissipe-t-elle en chaleur ?'),
+  schaltung: S('Netzteil', [B('g1', 'UW', 0, 140, 'G1', { U: 230 }), B('t1', 'f6.Trafo', 120, 140, 'T1', { N1: 920, N2: 60 }), B('v1', 'f7.B2', 260, 140, 'D1', { UF: 0.7 }),
+    B('c1', 'C', 360, 160, 'C1', { C: 1000e-6, u0: 19.4 }, 90), B('r3', 'R', 440, 120, 'R3', { R: 100 }), B('z1', 'f7.Z', 520, 160, 'D2', { UZ: 12, rZ: 0.5 }, 270),
+    B('r2', 'R', 620, 160, 'R2', { R: 240 }, 90), M(0, 240), M(320, 240)],
+  [D([0, 100], [80, 100]), D([0, 180], [0, 240]), D([0, 180], [80, 180]), D([160, 100], [200, 100], [200, 120], [220, 120]), D([160, 180], [200, 180], [200, 160], [220, 160]),
+    D([300, 120], [400, 120]), D([480, 120], [620, 120]), D([300, 160], [320, 160], [320, 240], [620, 240]),
+    D([360, 200], [360, 240]), D([520, 200], [520, 240]), D([620, 200], [620, 240])]),
+  sim: NETZ, dauer: 0.3, oszi: [{ name: 'C1', groesse: 'u' }, { name: 'R2', groesse: 'u' }],
+  soll: [{ name: 'R2', groesse: 'Um', wert: 12.01 }, { name: 'R2', groesse: 'Im', wert: 0.05005 }, { name: 'C1', groesse: 'Um', wert: 19.44, tol: 0.03 }],
+});
+
+// 38 Dreipuls-Mittelpunktschaltung M3 aus Einzeldioden (230/400 V, ideal, R = 100 Ω)
+// U_d = 3 · √6 / (2π) · U_Str = 1,17 · 230 V = 269,0 V; I_d = 269,0 V / 100 Ω = 2,690 A
+beispiele.push({
+  id: 'm3_dreipuls', titel: N('Dreipuls-Mittelpunktschaltung M3', 'Redresseur triphasé à point milieu M3'),
+  text: N('Jede Diode hängt an einem Außenleiter, die Last liegt zwischen dem gemeinsamen Katodenpunkt und dem Neutralleiter. Es leitet immer die Diode mit der höchsten Strangspannung: drei Kuppen je Periode, U_d = 1,17 · U.',
+    'Chaque diode est reliée à une phase ; la charge est branchée entre le point commun des cathodes et le neutre. La diode de la tension simple la plus élevée conduit : trois bosses par période, U_d = 1,17 · U.'),
+  frage: N('Wie groß ist der Strom im Neutralleiter im Mittel?', 'Quel est le courant moyen dans le neutre ?'),
+  schaltung: S('M3', [B('g1', 'UW', 0, 200, 'G1', { U: 230, phi: 0 }), B('g2', 'UW', 160, 200, 'G2', { U: 230, phi: -120 }), B('g3', 'UW', 320, 200, 'G3', { U: 230, phi: -240 }),
+    B('d1', 'f7.D', 500, 40, 'D1', { UF: 0 }), B('d2', 'f7.D', 500, 80, 'D2', { UF: 0 }), B('d3', 'f7.D', 500, 120, 'D3', { UF: 0 }), B('r1', 'R', 580, 180, 'R1', { R: 100 }, 90), M(0, 280)],
+  [D([0, 160], [0, 40], [460, 40]), D([160, 160], [160, 80], [460, 80]), D([320, 160], [320, 120], [460, 120]),
+    D([540, 40], [580, 40], [580, 140]), D([540, 80], [580, 80]), D([540, 120], [580, 120]),
+    D([0, 240], [0, 280], [580, 280]), D([160, 240], [160, 280]), D([320, 240], [320, 280]), D([580, 220], [580, 280])]),
+  sim: NETZ, dauer: 0.06, oszi: [{ name: 'R1', groesse: 'u' }, { name: 'G1', groesse: 'u' }],
+  soll: [{ name: 'R1', groesse: 'Um', wert: 269.0 }, { name: 'R1', groesse: 'Im', wert: 2.690 }],
+});
+
+// 39 B2 mit Freilaufdiode an Gleichstrommotor-Ersatz (U = 24 V, ideal; Motor R = 2 Ω, L = 50 mH, Gegenspannung 15 V)
+// U_d = 0,9 · 24 V = 21,6 V; I_d = (U_d − U_q) / R = (21,6 − 15) / 2 = 3,3 A; U_R,m = 6,6 V
+beispiele.push({
+  id: 'b2_motor_freilauf', titel: N('Brückengleichrichter an Gleichstrommotor', 'Pont redresseur alimentant un moteur à courant continu'),
+  text: N('Der Motor ist als Ersatzschaltung aus Wicklungswiderstand R1, Induktivität L1 und Gegenspannung G2 gezeichnet. Den Strom bestimmt nur die Differenz U_d − U_q; D2 führt ihn beim Abschalten weiter.',
+    'Le moteur est représenté par son schéma équivalent : résistance d’induit R1, inductance L1 et force contre-électromotrice G2. Seule la différence U_d − U_q détermine le courant ; D2 le maintient à la coupure.'),
+  frage: N('Was passiert mit dem Strom, wenn der Motor schneller dreht und U_q auf 20 V steigt?', 'Que devient le courant si le moteur accélère et que U_q monte à 20 V ?'),
+  schaltung: S('B2 Motor', [...brueckeTeile(0, 24, 0), B('d2', 'f7.D', 300, 240, 'D2', {}, 270), B('r1', 'R', 400, 160, 'R1', { R: 2 }, 90), B('l1', 'L', 400, 240, 'L1', { L: 0.05 }, 90),
+    B('g2', 'UQ', 400, 320, 'G2', { U: 15 }), M(200, 400)],
+  [...brueckeDraehte(0), D([180, 120], [400, 120]), D([300, 120], [300, 200]), D([300, 280], [300, 400]), D([180, 160], [200, 160], [200, 400], [400, 400]), D([400, 360], [400, 400])]),
+  sim: NETZ, dauer: 0.25, oszi: [{ name: 'R1', groesse: 'i' }, { name: 'D1', groesse: 'u' }],
+  soll: [{ name: 'R1', groesse: 'Im', wert: 3.3, tol: 0.02 }, { name: 'R1', groesse: 'Um', wert: 6.6, tol: 0.02 }],
+});
+
+// 40 Akku laden über Brückengleichrichter (U = 15 V, U_F = 0,7 V, R = 2 Ω, Akku 12 V)
+// Strom fließt nur, solange |u| > U_0 = 12 V + 2 · 0,7 V = 13,4 V: sin θ_1 = 13,4 / 21,21 → θ_1 = 0,684 rad, cos θ_1 = 0,775
+// R_ges = 2 Ω + 2 · 0,01 Ω = 2,02 Ω; I_m = (2 · Û · cos θ_1 − U_0 · (π − 2θ_1)) / (π · R_ges) = (32,89 − 23,77) / (π · 2,02) = 1,437 A
+// Scheitelstrom î = (21,21 − 13,4) / 2,02 = 3,87 A
+beispiele.push({
+  id: 'akku_laden', titel: N('Akku laden über Brückengleichrichter', 'Charge d’un accumulateur par pont redresseur'),
+  text: N('Der Akku G2 wirkt als Gegenspannung: Strom fließt nur in den Spitzen, wenn die gleichgerichtete Spannung über 13,4 V liegt. R1 begrenzt den Ladestrom.',
+    'L’accumulateur G2 agit comme une tension opposée : le courant ne circule qu’aux crêtes, lorsque la tension redressée dépasse 13,4 V. R1 limite le courant de charge.'),
+  frage: N('Wie lange dauert es, einen 7-Ah-Akku mit diesem Strom zu laden?', 'Combien de temps faut-il pour charger un accumulateur de 7 Ah avec ce courant ?'),
+  schaltung: S('Akku laden', [...brueckeTeile(0, 15, 0.7), B('r1', 'R', 340, 160, 'R1', { R: 2 }, 90), B('g2', 'UQ', 340, 240, 'G2', { U: 12 }), M(200, 320)],
+  [...brueckeDraehte(0), D([180, 120], [340, 120]), D([180, 160], [200, 160], [200, 320], [340, 320]), D([340, 280], [340, 320])]),
+  sim: NETZ, dauer: 0.06, oszi: [{ name: 'R1', groesse: 'i' }, { name: 'G1', groesse: 'u' }],
+  soll: [{ name: 'R1', groesse: 'Im', wert: 1.437, tol: 0.02 }, { name: 'R1', groesse: 'u', wert: 0, abs: 1e-3 }],
+});
+
+// ============================================================ Erweiterung Bibliothek: Transistor als Schalter
+// 41 Transistor schaltet eine LED (5 V)
+// I_C = (5 V − U_F − U_CEsat) / R_1 = (5 − 1,8 − 0,2) / 150 Ω = 20,0 mA; I_B = (5 V − 0,7 V) / 10 kΩ = 0,43 mA > I_C / B = 0,2 mA
+{
+  const st = steuerkreis(5, 10000, false);
+  beispiele.push({
+    id: 'transistor_led', titel: N('Transistor schaltet eine LED', 'Transistor commandant une LED'),
+    text: N('Ein kleiner Basisstrom von 0,43 mA schaltet über T1 einen LED-Strom von 20 mA. R1 begrenzt den LED-Strom, R2 den Basisstrom.',
+      'Un faible courant de base de 0,43 mA commande via T1 un courant de LED de 20 mA. R1 limite le courant de la LED, R2 celui de la base.'),
+    frage: N('Bis zu welchem Wert darfst du R2 erhöhen, damit T1 noch sicher durchschaltet?', 'Jusqu’à quelle valeur peux-tu augmenter R2 pour que T1 reste saturé ?'),
+    schaltung: S('Transistor LED', [B('g1', 'UQ', 0, 140, 'G1', { U: 5 }), B('r1', 'R', 400, 0, 'R1', { R: 150 }, 90), B('d1', 'f7.LED', 400, 80, 'D1', {}, 90),
+      B('t1', 'f7.NPN', 380, 160, 'T1', { B: 100 }), ...st.teile, M(0, 240)],
+    [D([0, 100], [0, -40], [400, -40]), D([0, 180], [0, 240], [400, 240]), D([400, 200], [400, 240]), ...st.draehte]),
+    sim: GLEICH, ablauf: [{ t: 0.002, name: 'S1', aktion: 'klick' }], dauer: 0.01, oszi: [{ name: 'D1', groesse: 'i' }, { name: 'T1', groesse: 'u' }],
+    soll: [{ name: 'D1', groesse: 'i', wert: 0.02 }, { name: 'T1', groesse: 'iB', wert: 4.3e-4 }],
+  });
+}
+
+// 42 Dämmerungsschalter-Prinzip (Poti 10 kΩ statt Spannungsteiler mit LDR, x = 0,5 „dunkel“)
+// U_0 = 12 V · 0,5 = 6 V; R_i = 10 kΩ · 0,5 · 0,5 = 2,5 kΩ; I_B = (6 − 0,7) / (2,5 k + 1 k) = 1,514 mA
+// B · I_B = 200 · 1,514 mA = 303 mA > I_C = (12 − 0,2) / 48 Ω = 245,8 mA → gesättigt, Lampe an
+beispiele.push({
+  id: 'daemmerungsschalter', titel: N('Dämmerungsschalter (Prinzip)', 'Interrupteur crépusculaire (principe)'),
+  text: N('Das Potentiometer ersetzt den Spannungsteiler aus Festwiderstand und Fotowiderstand. Bei x = 0,5 („dunkel“) schaltet T1 die Lampe ein; schiebe x gegen 1 („hell“), dann sinkt die Basisspannung unter 0,7 V und die Lampe geht aus.',
+    'Le potentiomètre remplace le diviseur formé d’une résistance fixe et d’une photorésistance. Pour x = 0,5 (« sombre »), T1 allume la lampe ; pousse x vers 1 (« clair ») : la tension de base passe sous 0,7 V et la lampe s’éteint.'),
+  frage: N('Ab welcher Schleiferstellung geht die Lampe aus?', 'À partir de quelle position du curseur la lampe s’éteint-elle ?'),
+  schaltung: S('Dämmerungsschalter', [B('g1', 'UQ', 0, 140, 'G1', { U: 12 }), B('rp', 'Poti', 160, 140, 'R1', { R: 10000, x: 0.5 }, 90), B('r2', 'R', 300, 160, 'R2', { R: 1000 }),
+    B('p1', 'Lampe', 400, 80, 'P1', { Un: 12, Pn: 3 }, 90), B('t1', 'f7.NPN', 380, 160, 'T1', { B: 200 }), M(0, 240)],
+  [D([0, 100], [0, 40], [400, 40]), D([160, 40], [160, 100]), D([200, 140], [220, 140], [220, 160], [260, 160]), D([0, 180], [0, 240], [400, 240]), D([160, 180], [160, 240]), D([400, 200], [400, 240])]),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'P1', groesse: 'i' }, { name: 'T1', groesse: 'u' }],
+  soll: [{ name: 'P1', groesse: 'i', wert: 0.2458 }, { name: 'T1', groesse: 'iB', wert: 1.514e-3 }],
+});
+
+// 43 Zeitschalter: Kondensator an der Basis hält den Transistor nach dem Loslassen (C = 100 µF, R_B = 10 kΩ, τ = R_B · C = 1 s)
+// gedrückt: u_C = 12 V − 100 Ω · (12 − 0,7) / 10 kΩ = 11,89 V; nach dem Loslassen u_C(t) = 0,7 V + 11,19 V · e^(−t/τ)
+// t = 1 s nach dem Loslassen: u_C = 0,7 + 11,19 · 0,3679 = 4,815 V; I_B = 4,115 V / 10 kΩ = 0,41 mA
+// LED-Strom (gesättigt, B · I_B = 41 mA): I = (12 − 1,8 − 0,2) / 470 Ω = 21,28 mA; aus bei I_B < I_C / B → u_C < 2,83 V → t ≈ τ · ln(11,19 / 2,13) = 1,66 s
+beispiele.push({
+  id: 'zeitschalter_rc', titel: N('Zeitschalter mit RC-Glied an der Basis', 'Minuterie avec circuit RC sur la base'),
+  text: N('Ein Druck auf S1 lädt C1 auf. Nach dem Loslassen entlädt sich C1 über R2 in die Basis und hält die LED noch etwa 1,7 s an. Die Zeit wächst mit R2 · C1.',
+    'Une pression sur S1 charge C1. Après relâchement, C1 se décharge via R2 dans la base et maintient la LED allumée encore environ 1,7 s. La durée croît avec R2 · C1.'),
+  frage: N('Wie lange bleibt die LED an, wenn du C1 verdoppelst?', 'Combien de temps la LED reste-t-elle allumée si tu doubles C1 ?'),
+  schaltung: S('Zeitschalter', [B('g1', 'UQ', 0, 140, 'G1', { U: 12 }), B('s1', 'TasterS', 100, 40, 'S1'), B('r1', 'R', 200, 40, 'R1', { R: 100 }),
+    B('c1', 'C', 260, 160, 'C1', { C: 100e-6 }, 90), B('r2', 'R', 320, 120, 'R2', { R: 10000 }), B('t1', 'f7.NPN', 400, 120, 'T1', { B: 100 }),
+    B('r3', 'R', 420, -40, 'R3', { R: 470 }, 90), B('d1', 'f7.LED', 420, 40, 'D1', {}, 90), M(0, 240)],
+  [D([0, 100], [0, -80], [420, -80]), D([0, 40], [60, 40]), D([140, 40], [160, 40]), D([240, 40], [260, 40], [260, 120]), D([260, 120], [280, 120]),
+    D([0, 180], [0, 240], [420, 240]), D([260, 200], [260, 240]), D([420, 160], [420, 240])]),
+  sim: { modus: 'zeit', dt: 5e-4, fenster: 3 }, ablauf: [{ t: 0.01, name: 'S1', aktion: 'druck' }, { t: 0.21, name: 'S1', aktion: 'los' }], dauer: 1.21,
+  oszi: [{ name: 'C1', groesse: 'u' }, { name: 'D1', groesse: 'i' }],
+  soll: [{ name: 'C1', groesse: 'u', wert: 4.815, tol: 0.02 }, { name: 'D1', groesse: 'i', wert: 0.02128 }],
+});
+
+// 44 Darlington-Schaltung aus zwei Transistoren (B je 100, R_B = 100 kΩ, Last 5 Ω an 12 V)
+// I_B1 = (12 V − 2 · 0,7 V) / 100 kΩ = 0,106 mA; I_B2 = I_E1 = (B + 1) · I_B1 = 10,7 mA; I_C2 = B · I_B2 = 1,070 A
+// I_Last = I_C1 + I_C2 = 10,6 mA + 1,070 A = 1,080 A (Gesamtverstärkung ≈ B² = 10 000); U_CE2 = 12 − 5,40 = 6,6 V → aktiv
+beispiele.push({
+  id: 'darlington', titel: N('Darlington-Schaltung', 'Montage Darlington'),
+  text: N('Der Emitterstrom von T1 ist der Basisstrom von T2, die Verstärkungen multiplizieren sich: B_ges ≈ B1 · B2. Ein Basisstrom von 0,1 mA steuert so über 1 A.',
+    'Le courant d’émetteur de T1 est le courant de base de T2 : les gains se multiplient, B_tot ≈ B1 · B2. Un courant de base de 0,1 mA commande ainsi plus de 1 A.'),
+  frage: N('Welche Basis-Emitter-Spannung braucht die Darlington-Schaltung insgesamt?', 'Quelle tension base-émetteur le montage Darlington nécessite-t-il au total ?'),
+  schaltung: S('Darlington', [B('g1', 'UQ', 0, 140, 'G1', { U: 12 }), B('r1', 'R', 220, 120, 'R1', { R: 100000 }), B('t1', 'f7.NPN', 300, 120, 'T1', { B: 100 }),
+    B('t2', 'f7.NPN', 420, 160, 'T2', { B: 100 }), B('r2', 'R', 440, 80, 'R2', { R: 5 }, 90), M(0, 280)],
+  [D([0, 100], [0, 40], [440, 40]), D([180, 120], [140, 120], [140, 40]), D([320, 80], [360, 80], [360, 120], [440, 120]), D([320, 160], [380, 160]),
+    D([0, 180], [0, 280], [440, 280]), D([440, 200], [440, 280])]),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'R2', groesse: 'i' }, { name: 'T2', groesse: 'u' }],
+  soll: [{ name: 'R2', groesse: 'i', wert: 1.080 }, { name: 'T2', groesse: 'iB', wert: 0.0107 }],
+});
+
+// 45 PNP-Transistor als Schalter gegen Plus (High-Side)
+// S1 zieht die Basis über R1 = 1 kΩ auf 0 V: I_R1 = (12 − 0,7) V / 1 kΩ = 11,3 mA (Strom fließt von der Basis zu S1, im Pfeilsinn von R1 also −11,3 mA)
+// Lampe: I = (12 V − 0,2 V) / 48 Ω = 245,8 mA
+beispiele.push({
+  id: 'pnp_schalter', titel: N('PNP-Transistor als Schalter gegen Plus', 'Transistor PNP en commutation côté plus'),
+  text: N('Der Emitter liegt an Plus, die Lampe hängt zwischen Kollektor und Masse. S1 zieht die Basis nach unten, dann schaltet T1 durch; R2 hält die Basis bei offenem S1 auf Emitterpotential.',
+    'L’émetteur est relié au plus, la lampe est branchée entre collecteur et masse. S1 tire la base vers le bas, T1 conduit ; R2 maintient la base au potentiel de l’émetteur quand S1 est ouvert.'),
+  frage: N('Warum schaltet man Lasten in Fahrzeugen oft gegen Plus?', 'Pourquoi commute-t-on souvent les charges côté plus dans les véhicules ?'),
+  schaltung: S('PNP-Schalter', [B('g1', 'UQ', 0, 140, 'G1', { U: 12 }), B('r2', 'R', 240, 80, 'R2', { R: 10000 }, 90), B('s1', 'Schalter', 240, 200, 'S1', {}, 90),
+    B('r1', 'R', 300, 120, 'R1', { R: 1000 }), B('t1', 'f7.PNP', 380, 120, 'T1', { B: 100 }), B('p1', 'Lampe', 400, 200, 'P1', { Un: 12, Pn: 3 }, 90), M(0, 280)],
+  [D([0, 100], [0, 40], [400, 40], [400, 80]), D([240, 120], [260, 120]), D([240, 120], [240, 160]), D([0, 180], [0, 280], [400, 280]), D([240, 240], [240, 280]), D([400, 240], [400, 280])]),
+  sim: GLEICH, ablauf: [{ t: 0.002, name: 'S1', aktion: 'klick' }], dauer: 0.01, oszi: [{ name: 'P1', groesse: 'i' }, { name: 'T1', groesse: 'u' }],
+  soll: [{ name: 'P1', groesse: 'i', wert: 0.2458 }, { name: 'R1', groesse: 'i', wert: -0.0113 }],
+});
+
+// 46 Transistor als Inverter (NICHT-Glied), Eingang Rechteck 0/5 V, 100 Hz, Tastgrad 0,5
+// Eingang 0 V: T1 sperrt, U_a = 5 V; Eingang 5 V: I_B = 4,3 V / 10 kΩ = 0,43 mA, gesättigt, U_a = U_CEsat = 0,2 V, I_C = 4,8 V / 1 kΩ = 4,8 mA
+// Mittelwerte: U_a,m = 0,5 · 5 V + 0,5 · 0,2 V = 2,6 V; I_C,m = 0,5 · 4,8 mA = 2,4 mA
+beispiele.push({
+  id: 'transistor_inverter', titel: N('Transistor als NICHT-Glied (Inverter)', 'Transistor en inverseur (porte NON)'),
+  text: N('Liegt am Eingang 5 V, schaltet T1 durch und der Ausgang geht auf 0,2 V. Liegt der Eingang auf 0 V, sperrt T1 und R2 zieht den Ausgang auf 5 V. Das Oszilloskop zeigt die Umkehrung.',
+    'Avec 5 V à l’entrée, T1 conduit et la sortie descend à 0,2 V. Avec 0 V à l’entrée, T1 bloque et R2 tire la sortie à 5 V. L’oscilloscope montre l’inversion.'),
+  frage: N('Welcher Logikpegel liegt am Ausgang, wenn der Eingang offen bleibt?', 'Quel niveau logique la sortie prend-elle si l’entrée reste en l’air ?'),
+  schaltung: S('Inverter', [B('g1', 'UQ', 0, 140, 'G1', { U: 5 }), B('g2', 'FG', 200, 200, 'G2', { form: 'pwm', Us: 5, f: 100, tast: 0.5 }), B('r1', 'R', 300, 160, 'R1', { R: 10000 }),
+    B('r2', 'R', 400, 80, 'R2', { R: 1000 }, 90), B('t1', 'f7.NPN', 380, 160, 'T1', { B: 100 }), B('p1', 'VM', 500, 160, 'P1', {}, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [400, 40]), D([200, 160], [260, 160]), D([400, 120], [500, 120]), D([0, 180], [0, 240], [500, 240]), D([400, 200], [400, 240]), D([500, 200], [500, 240])]),
+  sim: { modus: 'zeit', dt: 1e-5, fenster: 0.02 }, dauer: 0.03, oszi: [{ name: 'G2', groesse: 'u' }, { name: 'P1', groesse: 'u' }],
+  soll: [{ name: 'P1', groesse: 'Um', wert: 2.6, tol: 0.02 }, { name: 'R2', groesse: 'Im', wert: 2.4e-3, tol: 0.02 }],
+});
+
+// 47 Astabile Kippstufe (Blinker): R_C = 1 kΩ, R_B = 47 kΩ, C = 1 µF an 12 V
+// Halbperiode t = ln 2 · R_B · C = 0,693 · 47 kΩ · 1 µF = 32,6 ms → f = 1 / (2 · 32,6 ms) = 15,4 Hz
+// Jeder Transistor ist eine Halbperiode gesperrt (U_CE ≈ 12 V) und eine gesättigt (0,2 V): U_CE,m ≈ (12 + 0,2) / 2 = 6,1 V
+beispiele.push({
+  id: 'astabile_kippstufe', titel: N('Astabile Kippstufe (Blinker)', 'Multivibrateur astable (clignotant)'),
+  text: N('Zwei Transistoren schalten sich über C1 und C2 gegenseitig ab: immer leitet einer, der andere sperrt. Die Umschaltzeit bestimmt das Laden von C über R_B, t ≈ 0,69 · R_B · C.',
+    'Deux transistors se bloquent mutuellement via C1 et C2 : l’un conduit toujours pendant que l’autre est bloqué. La durée de basculement dépend de la charge de C via R_B, t ≈ 0,69 · R_B · C.'),
+  frage: N('Wie ändert sich die Blinkfrequenz, wenn du beide R_B halbierst?', 'Comment varie la fréquence de clignotement si tu divises les deux R_B par deux ?'),
+  schaltung: S('Astabile Kippstufe', [B('g1', 'UQ', 0, 180, 'G1', { U: 12 }), B('rb1', 'R', 120, 80, 'R1', { R: 47000 }, 90), B('rc1', 'R', 220, 80, 'R2', { R: 1000 }, 90),
+    B('t1', 'f7.NPN', 200, 200, 'T1', { B: 100 }), B('c1', 'C', 320, 140, 'C1', { C: 1e-6, u0: 0 }), B('rb2', 'R', 400, 80, 'R3', { R: 47000 }, 90),
+    B('rc2', 'R', 500, 80, 'R4', { R: 1000 }, 90), B('t2', 'f7.NPN', 480, 200, 'T2', { B: 100 }), B('c2', 'C', 320, 280, 'C2', { C: 1e-6, u0: 11 }), M(0, 320)],
+  [D([0, 140], [0, 40], [500, 40]), D([120, 120], [120, 200], [160, 200]), D([220, 120], [220, 160]), D([220, 140], [280, 140]), D([360, 140], [400, 140]),
+    D([400, 120], [400, 200], [440, 200]), D([500, 120], [500, 160]), D([500, 140], [540, 140], [540, 280], [360, 280]), D([280, 280], [80, 280], [80, 160], [120, 160]),
+    D([0, 220], [0, 320], [500, 320]), D([220, 240], [220, 320]), D([500, 240], [500, 320])]),
+  sim: { modus: 'zeit', dt: 2e-5, fenster: 0.1304 }, dauer: 0.5, oszi: [{ name: 'T1', groesse: 'u' }, { name: 'T2', groesse: 'u' }],
+  soll: [{ name: 'T1', groesse: 'Um', wert: 6.1, tol: 0.05 }, { name: 'T2', groesse: 'Um', wert: 6.1, tol: 0.05 }],
+});
+
+// ============================================================ Erweiterung Bibliothek: Transistor-Grundschaltungen
+// 48 Emitterschaltung mit Kleinsignal (Arbeitspunkt wie Beispiel 11, Eingang Sinus Û = 0,5 V, 1 kHz, R_E nicht überbrückt, R_L = 100 kΩ)
+// V = −B · (R_C ∥ R_L) / (r_B + (B + 1) · R_E) = −200 · 2153 Ω / (1 + 201 · 470 Ω) = −4,557 ≈ −R_C / R_E
+// Û_a = 4,557 · 0,5 V = 2,279 V; U_a,eff = 2,279 V / √2 = 1,611 V; Gleichanteil an R_L: 0 (Koppelkondensator)
+// Startwerte: U_B = 2,750 mA · 470 Ω + 0,7 V = 1,993 V (C1); U_C = 12 − 2,736 mA · 2,2 kΩ = 5,981 V (C2)
+beispiele.push({
+  id: 'emitterschaltung_kleinsignal', titel: N('Emitterschaltung als Kleinsignalverstärker', 'Montage émetteur commun en amplificateur petits signaux'),
+  text: N('Über C1 kommt ein kleiner Sinus auf die Basis, an R_L erscheint er etwa 4,6-mal größer und gegenphasig. Die Verstärkung ist ungefähr R_C / R_E, die Koppelkondensatoren trennen die Gleichspannung ab.',
+    'Un petit sinus arrive sur la base via C1 ; sur R_L, il apparaît environ 4,6 fois plus grand et en opposition de phase. Le gain vaut environ R_C / R_E ; les condensateurs de liaison bloquent le continu.'),
+  frage: N('Ab welcher Eingangsamplitude wird das Ausgangssignal abgeschnitten?', 'À partir de quelle amplitude d’entrée le signal de sortie est-il écrêté ?'),
+  schaltung: S('Kleinsignalverstärker', [B('g1', 'UQ', 0, 180, 'G1', { U: 12 }), B('r1', 'R', 200, 80, 'R1', { R: 47000 }, 90), B('r2', 'R', 200, 240, 'R2', { R: 10000 }, 90),
+    B('rc', 'R', 340, 80, 'R3', { R: 2200 }, 90), B('t1', 'f7.NPN', 320, 200, 'T1', { B: 200 }), B('re', 'R', 340, 280, 'R4', { R: 470 }, 90),
+    B('g2', 'FG', 100, 260, 'G2', { form: 'sin', Us: 0.5, f: 1000 }), B('c1', 'C', 140, 200, 'C1', { C: 10e-6, u0: -1.993 }),
+    B('c2', 'C', 420, 140, 'C2', { C: 10e-6, u0: 5.981 }), B('rl', 'R', 500, 180, 'R5', { R: 100000 }, 90), M(0, 320)],
+  [D([0, 140], [0, 40], [340, 40]), D([0, 220], [0, 320], [500, 320]), D([200, 120], [200, 200], [280, 200]), D([340, 120], [340, 160]), D([200, 280], [200, 320]),
+    D([100, 220], [100, 200]), D([180, 200], [200, 200]), D([100, 300], [100, 320]), D([340, 140], [380, 140]), D([460, 140], [500, 140]), D([500, 220], [500, 320])]),
+  sim: { modus: 'zeit', dt: 2.5e-6, fenster: 2e-3 }, dauer: 0.01, oszi: [{ name: 'G2', groesse: 'u' }, { name: 'R5', groesse: 'u' }],
+  soll: [{ name: 'R5', groesse: 'U', wert: 1.611, tol: 0.03 }, { name: 'R5', groesse: 'Um', wert: 0, abs: 0.05 }],
+});
+
+// 49 Kollektorschaltung (Emitterfolger): Basisteiler 10 k / 10 k an 12 V, R_E = 1 kΩ, Eingang Sinus Û = 1 V über C1
+// U_Th = 6 V, R_Th = 5 kΩ; I_B = (6 − 0,7) / (5 k + 1 + 101 · 1 k) = 50,0 µA; I_E = 101 · I_B = 5,050 mA; U_E = 5,050 V
+// V ≈ 1 → u_E = 5,050 V + 1 V · sin ωt; Effektivwert U = √(5,050² + 1² / 2) = 5,099 V
+beispiele.push({
+  id: 'kollektorschaltung', titel: N('Kollektorschaltung (Emitterfolger)', 'Montage collecteur commun (émetteur suiveur)'),
+  text: N('Die Emitterspannung folgt der Basisspannung, immer 0,7 V tiefer. Die Spannungsverstärkung ist fast 1, der Strom aber wird um B + 1 verstärkt: die Schaltung ist ein Impedanzwandler.',
+    'La tension d’émetteur suit la tension de base, toujours 0,7 V plus bas. Le gain en tension vaut presque 1, mais le courant est amplifié de B + 1 : le montage est un adaptateur d’impédance.'),
+  frage: N('Wie groß ist der Eingangswiderstand an der Basis ungefähr?', 'Quelle est approximativement la résistance d’entrée sur la base ?'),
+  schaltung: S('Emitterfolger', [B('g1', 'UQ', 0, 180, 'G1', { U: 12 }), B('r1', 'R', 200, 80, 'R1', { R: 10000 }, 90), B('r2', 'R', 200, 240, 'R2', { R: 10000 }, 90),
+    B('t1', 'f7.NPN', 320, 200, 'T1', { B: 100 }), B('re', 'R', 340, 280, 'R3', { R: 1000 }, 90),
+    B('g2', 'FG', 100, 260, 'G2', { form: 'sin', Us: 1, f: 1000 }), B('c1', 'C', 140, 200, 'C1', { C: 10e-6, u0: -5.75 }), M(0, 320)],
+  [D([0, 140], [0, 40], [340, 40], [340, 160]), D([0, 220], [0, 320], [340, 320]), D([200, 120], [200, 200], [280, 200]), D([200, 280], [200, 320]),
+    D([100, 220], [100, 200]), D([180, 200], [200, 200]), D([100, 300], [100, 320])]),
+  sim: { modus: 'zeit', dt: 2.5e-6, fenster: 2e-3 }, dauer: 0.01, oszi: [{ name: 'G2', groesse: 'u' }, { name: 'R3', groesse: 'u' }],
+  soll: [{ name: 'R3', groesse: 'Um', wert: 5.050, tol: 0.01 }, { name: 'R3', groesse: 'U', wert: 5.099, tol: 0.01 }],
+});
+
+// 50 Konstantstromquelle mit Z-Diode und Transistor (U_Z = 5,1 V, R_E = 440 Ω, B = 100)
+// I_E = (U_Z − U_BE) / R_E = (5,1 − 0,7) V / 440 Ω = 10,0 mA; I_C = B / (B + 1) · I_E = 9,90 mA, unabhängig von R_L
+// Grenze: U_CE = 12 − 9,9 mA · R_L − 4,4 V > 0,2 V → R_L < 750 Ω
+beispiele.push({
+  id: 'konstantstromquelle', titel: N('Konstantstromquelle mit Transistor', 'Source de courant constant à transistor'),
+  text: N('Die Z-Diode hält die Basis auf 5,1 V, am Emitterwiderstand liegen deshalb immer 4,4 V. Der Strom durch R_L ist so fest auf etwa 10 mA eingestellt, egal wie groß R_L ist.',
+    'La diode Zener fixe la base à 5,1 V ; la résistance d’émetteur voit donc toujours 4,4 V. Le courant dans R_L est ainsi fixé à environ 10 mA, quelle que soit la valeur de R_L.'),
+  frage: N('Bis zu welchem Lastwiderstand bleibt der Strom konstant?', 'Jusqu’à quelle résistance de charge le courant reste-t-il constant ?'),
+  schaltung: S('Konstantstromquelle', [B('g1', 'UQ', 0, 180, 'G1', { U: 12 }), B('r1', 'R', 200, 80, 'R1', { R: 1000 }, 90), B('z1', 'f7.Z', 200, 200, 'D1', { UZ: 5.1, rZ: 0.1 }, 270),
+    B('rl', 'R', 340, 80, 'R2', { R: 470 }, 90), B('t1', 'f7.NPN', 320, 160, 'T1', { B: 100 }), B('re', 'R', 340, 240, 'R3', { R: 440 }, 90), M(0, 280)],
+  [D([0, 140], [0, 40], [340, 40]), D([200, 120], [200, 160], [280, 160]), D([0, 220], [0, 280], [340, 280]), D([200, 240], [200, 280])]),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'R2', groesse: 'i' }],
+  soll: [{ name: 'R2', groesse: 'i', wert: 9.90e-3 }, { name: 'R3', groesse: 'u', wert: 4.40 }],
+});
+
+// 51 Einfacher Stromspiegel (zwei gleiche NPN, B = 100)
+// I_ref = (12 V − 0,7 V) / 11,3 kΩ = 1,000 mA = I_C1 + 2 · I_B; I_C2 = I_C1 = I_ref · B / (B + 2) = 0,980 mA
+beispiele.push({
+  id: 'stromspiegel', titel: N('Einfacher Stromspiegel', 'Miroir de courant simple'),
+  text: N('T1 ist als Diode geschaltet und stellt mit R1 einen Referenzstrom von 1 mA ein. T2 hat dieselbe Basis-Emitter-Spannung und „spiegelt“ diesen Strom in den Lastzweig.',
+    'T1, monté en diode, fixe avec R1 un courant de référence de 1 mA. T2 a la même tension base-émetteur et « recopie » ce courant dans la branche de charge.'),
+  frage: N('Wie ändert sich I_C2, wenn du R2 auf 1 kΩ verkleinerst?', 'Comment varie I_C2 si tu réduis R2 à 1 kΩ ?'),
+  schaltung: S('Stromspiegel', [B('g1', 'UQ', 0, 180, 'G1', { U: 12 }), B('r1', 'R', 180, 100, 'R1', { R: 11300 }, 90), { ...B('t1', 'f7.NPN', 200, 200, 'T1', { B: 100 }), spiegel: true },
+    B('t2', 'f7.NPN', 360, 200, 'T2', { B: 100 }), B('rl', 'R', 380, 100, 'R2', { R: 4700 }, 90), M(0, 280)],
+  [D([0, 140], [0, 40], [380, 40], [380, 60]), D([180, 40], [180, 60]), D([180, 140], [180, 160], [260, 160], [260, 200]), D([240, 200], [320, 200]), D([380, 140], [380, 160]),
+    D([0, 220], [0, 280], [380, 280]), D([180, 240], [180, 280]), D([380, 240], [380, 280])]),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'R2', groesse: 'i' }],
+  soll: [{ name: 'R2', groesse: 'i', wert: 0.9804e-3 }, { name: 'R1', groesse: 'i', wert: 1.0e-3 }],
+});
+
+// ============================================================ Erweiterung Bibliothek: Leistungselektronik
+// 52 MOSFET schaltet einen Gleichstrommotor (Ersatz: R = 2 Ω, L = 20 mH, Gegenspannung 12 V) mit Freilaufdiode
+// I = (U − U_q) / (R + R_DSon) = (24 − 12) V / 2,05 Ω = 5,854 A; U_DS = 5,854 A · 0,05 Ω = 0,293 V; τ = L / R = 10 ms
+{
+  const st = steuerkreis(10, 100, true);
+  beispiele.push({
+    id: 'mosfet_motor', titel: N('MOSFET schaltet einen Gleichstrommotor', 'MOSFET commandant un moteur à courant continu'),
+    text: N('S1 schaltet den MOSFET ein, der Motorstrom steigt mit τ = L / R auf (U − U_q) / R. Beim Ausschalten führt D1 den Strom weiter und schützt den MOSFET vor der Abschaltspannung der Wicklung.',
+      'S1 rend le MOSFET passant ; le courant du moteur monte avec τ = L / R jusqu’à (U − U_q) / R. À l’ouverture, D1 maintient le courant et protège le MOSFET de la surtension de l’enroulement.'),
+    frage: N('Was passiert mit dem Strom, wenn der Motor blockiert (U_q = 0)?', 'Que devient le courant si le moteur est bloqué (U_q = 0) ?'),
+    schaltung: S('MOSFET Motor', [B('g1', 'UQ', 0, 140, 'G1', { U: 24 }), B('r1', 'R', 400, -80, 'R1', { R: 2 }, 90), B('l1', 'L', 400, 0, 'L1', { L: 0.02 }, 90),
+      B('g3', 'UQ', 400, 80, 'G3', { U: 12 }), B('d1', 'f7.D', 480, 0, 'D1', {}, 270), B('t1', 'f7.NMOS', 380, 160, 'T1', { invers: false }), ...st.teile, M(0, 240)],
+    [D([0, 100], [0, -120], [480, -120], [480, -40]), D([480, 40], [480, 120], [400, 120]), D([0, 180], [0, 240], [400, 240]), D([400, 200], [400, 240]), ...st.draehte]),
+    sim: { modus: 'zeit', dt: 1e-4, fenster: 0.1 }, ablauf: [{ t: 0.002, name: 'S1', aktion: 'klick' }], dauer: 0.08, oszi: [{ name: 'R1', groesse: 'i' }, { name: 'T1', groesse: 'u' }],
+    soll: [{ name: 'R1', groesse: 'i', wert: 5.854 }, { name: 'T1', groesse: 'u', wert: 0.2927, tol: 0.02 }],
+  });
+}
+
+// 53 P-Kanal-MOSFET als High-Side-Schalter
+// S1 zieht das Gate auf 0 V: U_GS = −12 V < −U_th → ein; Lampe 12 V / 6 W: R = 24 Ω, I = 12 V / (24 + 0,05) Ω = 0,499 A
+// Pull-up R2: I = 12 V / 10 kΩ = 1,2 mA
+beispiele.push({
+  id: 'pmos_highside', titel: N('P-Kanal-MOSFET als High-Side-Schalter', 'MOSFET canal P en commutateur côté haut'),
+  text: N('Die Source des P-Kanal-MOSFETs liegt an Plus. R2 hält das Gate auf Source-Potential (aus); S1 zieht es auf 0 V, dann ist U_GS = −12 V und die Lampe leuchtet.',
+    'La source du MOSFET canal P est reliée au plus. R2 maintient la grille au potentiel de la source (bloqué) ; S1 la tire à 0 V, U_GS = −12 V et la lampe s’allume.'),
+  frage: N('Welches Vorzeichen hat U_GS beim eingeschalteten P-Kanal-MOSFET?', 'Quel est le signe de U_GS lorsque le MOSFET canal P conduit ?'),
+  schaltung: S('PMOS High-Side', [B('g1', 'UQ', 0, 140, 'G1', { U: 12 }), B('r2', 'R', 240, 80, 'R2', { R: 10000 }, 90), B('s1', 'Schalter', 240, 200, 'S1', {}, 90),
+    B('r1', 'R', 300, 120, 'R1', { R: 100 }), B('t1', 'f7.PMOS', 380, 120, 'T1', { invers: false }), B('p1', 'Lampe', 400, 200, 'P1', { Un: 12, Pn: 6 }, 90), M(0, 280)],
+  [D([0, 100], [0, 40], [400, 40], [400, 80]), D([240, 120], [260, 120]), D([240, 120], [240, 160]), D([0, 180], [0, 280], [400, 280]), D([240, 240], [240, 280]), D([400, 240], [400, 280])]),
+  sim: GLEICH, ablauf: [{ t: 0.002, name: 'S1', aktion: 'klick' }], dauer: 0.01, oszi: [{ name: 'P1', groesse: 'i' }],
+  soll: [{ name: 'P1', groesse: 'i', wert: 0.499 }, { name: 'R2', groesse: 'i', wert: 1.2e-3 }],
+});
+
+// 54 PWM-Dimmer bei drei Tastgraden (Lampen 12 V / 6 W, R = 24 Ω, 1 kHz)
+// I_m = D · U / (R + R_DSon) = D · 12 V / 24,05 Ω: D = 0,25 → 0,1247 A; D = 0,5 → 0,2495 A; D = 0,75 → 0,3742 A
+// P = D · U² / R: 1,50 W; 2,99 W; 4,49 W
+{
+  const zweig = (dx, n, tg) => ({
+    teile: [B('g' + (n + 1), 'FG', dx + 40, 200, 'G' + (n + 1), { form: 'pwm', Us: 10, f: 1000, tast: tg }), B('r' + n, 'R', dx + 100, 160, 'R' + n, { R: 100 }),
+      B('t' + n, 'f7.NMOS', dx + 180, 160, 'T' + n, { invers: false }), B('p' + n, 'Lampe', dx + 200, 80, 'P' + n, { Un: 12, Pn: 6 }, 90)],
+    draehte: [D([dx + 40, 160], [dx + 60, 160]), D([dx + 200, 200], [dx + 200, 240])],
+  });
+  const z = [zweig(0, 1, 0.25), zweig(240, 2, 0.5), zweig(480, 3, 0.75)];
+  beispiele.push({
+    id: 'pwm_dimmer', titel: N('PWM-Dimmer bei drei Tastgraden', 'Variateur MLI pour trois rapports cycliques'),
+    text: N('Drei gleiche Lampen werden mit 1 kHz und den Tastgraden 0,25, 0,5 und 0,75 geschaltet. Mittelwert von Strom und Leistung wachsen proportional zum Tastgrad.',
+      'Trois lampes identiques sont commutées à 1 kHz avec les rapports cycliques 0,25, 0,5 et 0,75. Les valeurs moyennes du courant et de la puissance croissent proportionnellement au rapport cyclique.'),
+    frage: N('Warum flackert die Lampe bei 1 kHz nicht sichtbar?', 'Pourquoi la lampe ne scintille-t-elle pas visiblement à 1 kHz ?'),
+    schaltung: S('PWM-Dimmer', [B('g1', 'UQ', -100, 140, 'G1', { U: 12 }), ...z.flatMap((x) => x.teile), M(-100, 240)],
+    [D([-100, 100], [-100, 40], [680, 40]), D([-100, 180], [-100, 240], [680, 240]), ...z.flatMap((x) => x.draehte)]),
+    sim: { modus: 'zeit', dt: 2e-6, fenster: 2e-3 }, dauer: 0.003, oszi: [{ name: 'P1', groesse: 'i' }, { name: 'P2', groesse: 'i' }, { name: 'P3', groesse: 'i' }],
+    soll: [{ name: 'P1', groesse: 'Im', wert: 0.1247 }, { name: 'P2', groesse: 'Im', wert: 0.2495 }, { name: 'P3', groesse: 'P', wert: 4.49 }],
+  });
+}
+
+// H-Brücke aus zwei Halbbrücken (oben P-Kanal, unten N-Kanal, Gates je Halbbrücke verbunden); Last R1 + L1 zwischen A (200,180) und B (520,180)
+// steuerA/steuerB: Teile und Drähte am Gate-Knoten links (x = 100) bzw. rechts (x = 620)
+const hBruecke = (titel, RL, LL, steuerA, steuerB) => S(titel, [B('g1', 'UQ', 0, 180, 'G1', { U: 12 }),
+  B('t1', 'f7.PMOS', 180, 120, 'T1'), B('t2', 'f7.NMOS', 180, 240, 'T2'), { ...B('t3', 'f7.PMOS', 540, 120, 'T3'), spiegel: true }, { ...B('t4', 'f7.NMOS', 540, 240, 'T4'), spiegel: true },
+  B('r1', 'R', 300, 180, 'R1', { R: RL }), B('l1', 'L', 420, 180, 'L1', { L: LL }), ...steuerA.teile, ...steuerB.teile, M(0, 320)],
+[D([0, 140], [0, 40], [620, 40]), D([200, 80], [200, 40]), D([520, 80], [520, 40]), D([0, 220], [0, 320], [620, 320]), D([200, 280], [200, 320]), D([520, 280], [520, 320]),
+  D([200, 160], [200, 200]), D([520, 160], [520, 200]), D([200, 180], [260, 180]), D([340, 180], [380, 180]), D([460, 180], [520, 180]),
+  D([140, 120], [100, 120], [100, 240], [140, 240]), D([580, 120], [620, 120], [620, 240], [580, 240]), ...steuerA.draehte, ...steuerB.draehte]);
+
+// 55 H-Brücke: Rechts- und Linkslauf eines Gleichstrommotors (Ersatz R = 4 Ω, L = 10 mH)
+// S1 zu: Gate A = 12 V → T2 ein, T1 aus; S2 offen: Gate B = 0 V → T3 ein → Strom von B nach A: I = −12 V / (4 + 2 · 0,05) Ω = −2,927 A
+// danach S1 offen, S2 zu: Strom von A nach B: I = +2,927 A; U_DS(T4) = 2,927 A · 0,05 Ω = 0,146 V
+beispiele.push({
+  id: 'h_bruecke', titel: N('H-Brücke: Rechts- und Linkslauf', 'Pont en H : marche avant et arrière'),
+  text: N('Jede Halbbrücke hat oben einen P-Kanal- und unten einen N-Kanal-MOSFET mit gemeinsamem Gate. S1 und S2 legen fest, welche Seite des Motors an Plus liegt: so kehrt sich die Stromrichtung um.',
+    'Chaque demi-pont comporte en haut un MOSFET canal P et en bas un canal N à grille commune. S1 et S2 déterminent quel côté du moteur est relié au plus : le sens du courant s’inverse.'),
+  frage: N('Was passiert, wenn S1 und S2 gleichzeitig geschlossen sind?', 'Que se passe-t-il si S1 et S2 sont fermés en même temps ?'),
+  schaltung: hBruecke('H-Brücke', 4, 0.01,
+    { teile: [B('s1', 'Schalter', 100, 80, 'S1', {}, 90), B('r2', 'R', 100, 280, 'R2', { R: 10000 }, 90)], draehte: [] },
+    { teile: [B('s2', 'Schalter', 620, 80, 'S2', {}, 90), B('r3', 'R', 620, 280, 'R3', { R: 10000 }, 90)], draehte: [] }),
+  sim: { modus: 'zeit', dt: 1e-4, fenster: 0.1 }, ablauf: [{ t: 0.01, name: 'S1', aktion: 'klick' }, { t: 0.05, name: 'S1', aktion: 'klick' }, { t: 0.05, name: 'S2', aktion: 'klick' }],
+  dauer: 0.1, oszi: [{ name: 'R1', groesse: 'i' }],
+  soll: [{ name: 'R1', groesse: 'i', wert: 2.927 }, { name: 'T4', groesse: 'u', wert: 0.1463, tol: 0.02 }],
+});
+
+// 56 Wechselrichter-Prinzip: H-Brücke mit Rechteck-Ansteuerung (50 Hz) an R-L-Last (R = 10 Ω, L = 20 mH, τ = 2 ms)
+// u_Last = ±12 V Rechteck; Endwert I_0 = 12 V / (10 + 0,1) Ω = 1,188 A; je Halbperiode h = 10 ms = 5 τ: i(t) = I_0 · (1 − k · e^(−t/τ)), k = 2 / (1 + e^(−5)) = 1,9866
+// I_eff² = I_0² · (1 − 2k · τ/h · (1 − e^(−5)) + k² · τ/(2h) · (1 − e^(−10))) = I_0² · 0,6054 → I_eff = 0,778 · 1,188 A = 0,924 A; Mittelwert 0
+beispiele.push({
+  id: 'wechselrichter', titel: N('Wechselrichter-Prinzip mit H-Brücke', 'Principe de l’onduleur à pont en H'),
+  text: N('G2 schaltet die linke Halbbrücke im 50-Hz-Takt, G3 die rechte genau gegenläufig. An der Last entsteht eine Rechteck-Wechselspannung ±12 V, die Spule rundet den Strom ab.',
+    'G2 commute le demi-pont gauche à 50 Hz, G3 le demi-pont droit en opposition. La charge reçoit une tension alternative rectangulaire ±12 V, la bobine arrondit le courant.'),
+  frage: N('Wie ändert sich die Stromform, wenn du L1 verzehnfachst?', 'Comment évolue la forme du courant si tu multiplies L1 par dix ?'),
+  schaltung: hBruecke('Wechselrichter', 10, 0.02,
+    { teile: [B('g2', 'FG', 100, 280, 'G2', { form: 'pwm', Us: 12, f: 50, tast: 0.5 })], draehte: [] },
+    { teile: [B('g3', 'FG', 620, 80, 'G3', { form: 'pwm', Us: 12, f: 50, tast: 0.5 })], draehte: [] }),
+  sim: { modus: 'zeit', dt: 2e-5, fenster: 0.04 }, dauer: 0.1, oszi: [{ name: 'R1', groesse: 'i' }, { name: 'G2', groesse: 'u' }],
+  soll: [{ name: 'R1', groesse: 'I', wert: 0.924, tol: 0.02 }, { name: 'R1', groesse: 'Im', wert: 0, abs: 0.02 }],
+});
+
+// 57 Hochsetzsteller (20 kHz, D = 0,5, L = 1 mH, C = 100 µF, R = 50 Ω, Schottky U_F = 0,3 V)
+// U_a = U / (1 − D) − U_F = 12 V / 0,5 − 0,3 V = 23,7 V; I_a = 23,7 V / 50 Ω = 0,474 A; I_L = I_a / (1 − D) = 0,948 A
+// ΔI_L = U · D · T / L = 12 · 0,5 · 50 µs / 1 mH = 0,3 A < 2 · I_L → nicht lückend
+beispiele.push({
+  id: 'hochsetzsteller', titel: N('Hochsetzsteller mit MOSFET', 'Hacheur élévateur (boost) avec MOSFET'),
+  text: N('Ist T1 eingeschaltet, baut L1 Energie auf; schaltet T1 aus, addiert sich die Spulenspannung zur Eingangsspannung und lädt C1 über D1. Am Ausgang liegt U_a = U / (1 − D), hier etwa 24 V.',
+    'Quand T1 conduit, L1 stocke de l’énergie ; quand T1 se bloque, la tension de la bobine s’ajoute à la tension d’entrée et charge C1 via D1. La sortie vaut U_a = U / (1 − D), ici environ 24 V.'),
+  frage: N('Welche Ausgangsspannung ergibt sich bei D = 0,75?', 'Quelle tension de sortie obtient-on avec D = 0,75 ?'),
+  schaltung: S('Hochsetzsteller', [B('g1', 'UQ', 0, 140, 'G1', { U: 12 }), B('l1', 'L', 100, 40, 'L1', { L: 1e-3 }), B('g2', 'FG', 100, 200, 'G2', { form: 'pwm', Us: 10, f: 20000, tast: 0.5 }),
+    B('t1', 'f7.NMOS', 200, 160, 'T1', { invers: false }), B('d1', 'f7.Schottky', 300, 40, 'D1'), B('c1', 'C', 380, 140, 'C1', { C: 100e-6, u0: 23.7 }, 90),
+    B('r1', 'R', 460, 140, 'R1', { R: 50 }, 90), M(0, 240)],
+  [D([0, 100], [0, 40], [60, 40]), D([140, 40], [260, 40]), D([220, 40], [220, 120]), D([100, 160], [160, 160]), D([340, 40], [460, 40], [460, 100]), D([380, 40], [380, 100]),
+    D([0, 180], [0, 240], [460, 240]), D([220, 200], [220, 240]), D([380, 180], [380, 240]), D([460, 180], [460, 240])]),
+  sim: { modus: 'zeit', dt: 5e-7, fenster: 2e-4 }, dauer: 0.06, oszi: [{ name: 'R1', groesse: 'u' }, { name: 'L1', groesse: 'i' }],
+  soll: [{ name: 'R1', groesse: 'Um', wert: 23.7, tol: 0.02 }, { name: 'L1', groesse: 'Im', wert: 0.948, tol: 0.03 }],
+});
+
+// 58 IGBT mit PWM an induktiver Last (48 V, 2 kHz, D = 0,6, R = 10 Ω, L = 20 mH, Freilaufdiode U_F = 0,7 V)
+// U_m = D · (U − U_CEsat) − (1 − D) · U_F = 0,6 · 46,5 − 0,4 · 0,7 = 27,62 V; I_m = 2,762 A; Diode: I_D,m = (1 − D) · I_m = 1,105 A
+beispiele.push({
+  id: 'igbt_pwm', titel: N('IGBT mit PWM an induktiver Last', 'IGBT en MLI sur charge inductive'),
+  text: N('Der IGBT schaltet mit 2 kHz, in der Aus-Zeit übernimmt D1 den Strom. Gegenüber dem MOSFET kostet die Durchlassspannung von 1,5 V etwas Mittelwert.',
+    'L’IGBT commute à 2 kHz ; pendant la phase bloquée, D1 reprend le courant. Par rapport au MOSFET, la tension directe de 1,5 V réduit un peu la valeur moyenne.'),
+  frage: N('Wie groß ist die Durchlassverlustleistung im IGBT ungefähr?', 'Quelle est approximativement la puissance perdue en conduction dans l’IGBT ?'),
+  schaltung: S('IGBT PWM', [B('g1', 'UQ', 0, 140, 'G1', { U: 48 }), B('r1', 'R', 400, 80, 'R1', { R: 10 }, 90), B('l1', 'L', 400, 160, 'L1', { L: 0.02 }, 90),
+    B('d1', 'f7.D', 480, 120, 'D1', {}, 270), B('t1', 'f7.IGBT', 380, 240, 'T1'),
+    B('g2', 'FG', 200, 280, 'G2', { form: 'pwm', Us: 15, f: 2000, tast: 0.6 }), B('r2', 'R', 280, 240, 'R2', { R: 10 }), M(0, 320)],
+  [D([0, 100], [0, 40], [480, 40]), D([480, 40], [480, 80]), D([480, 160], [480, 200], [400, 200]), D([400, 280], [400, 320]),
+    D([0, 180], [0, 320], [400, 320]), D([200, 240], [240, 240]), D([320, 240], [340, 240])]),
+  sim: { modus: 'zeit', dt: 2e-6, fenster: 1e-3 }, dauer: 0.03, oszi: [{ name: 'T1', groesse: 'u' }, { name: 'R1', groesse: 'i' }],
+  soll: [{ name: 'R1', groesse: 'Im', wert: 2.762, tol: 0.02 }, { name: 'D1', groesse: 'Im', wert: 1.105, tol: 0.03 }],
+});
+
+// ============================================================ Erweiterung Bibliothek: Thyristor und Phasenanschnitt
+// Phasenanschnitt wie Beispiel 17 mit anderem Zündwinkel
+const anschnitt = (alpha) => S('Phasenanschnitt', [B('g1', 'UW', 0, 140, 'G1', { U: 230 }), B('r1', 'R', 400, 80, 'R1', { R: 100 }, 90), B('v1', 'f7.TH', 400, 160, 'T1', {}, 90),
+  B('g2', 'f7.Zuend', 300, 220, 'G2', { alpha, breite: 20 }), M(0, 260)],
+[D([0, 100], [0, 40], [400, 40]), D([300, 180], [380, 180]), D([400, 200], [400, 260]), D([0, 180], [0, 260], [400, 260])]);
+
+// 59 Phasenanschnitt α = 45°
+// U_d = √2 · U / (2π) · (1 + cos α) = 51,77 V · 1,7071 = 88,37 V; U_eff = Û · √((π − α + sin 2α / 2) / (4π)) = 325,3 V · √(2,8562 / 12,566) = 155,1 V
+beispiele.push({
+  id: 'phasenanschnitt_45', titel: N('Phasenanschnitt bei α = 45°', 'Commande par angle de phase pour α = 45°'),
+  text: N('Früh gezündet: der Thyristor leitet den größten Teil der positiven Halbwelle. Vergleiche Mittel- und Effektivwert mit α = 90° und α = 135°.',
+    'Amorçage précoce : le thyristor conduit la plus grande partie de l’alternance positive. Compare valeur moyenne et valeur efficace avec α = 90° et α = 135°.'),
+  frage: N('Welche Leistung nimmt R1 bei α = 45° auf?', 'Quelle puissance R1 absorbe-t-elle pour α = 45° ?'),
+  schaltung: anschnitt(45), sim: NETZ, dauer: 0.06, oszi: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }],
+  soll: [{ name: 'R1', groesse: 'Um', wert: 88.37, tol: 0.02 }, { name: 'R1', groesse: 'U', wert: 155.1, tol: 0.02 }],
+});
+
+// 60 Phasenanschnitt α = 135°
+// U_d = 51,77 V · (1 + cos 135°) = 51,77 V · 0,2929 = 15,16 V; U_eff = 325,3 V · √((π/4 − 0,5) / (4π)) = 325,3 V · 0,1507 = 49,02 V
+beispiele.push({
+  id: 'phasenanschnitt_135', titel: N('Phasenanschnitt bei α = 135°', 'Commande par angle de phase pour α = 135°'),
+  text: N('Spät gezündet: nur noch das Ende der positiven Halbwelle erreicht die Last. Der Mittelwert sinkt auf etwa 15 V, die Spannung springt beim Zünden von 0 auf 230 V.',
+    'Amorçage tardif : seule la fin de l’alternance positive atteint la charge. La valeur moyenne tombe à environ 15 V ; à l’amorçage, la tension saute de 0 à 230 V.'),
+  frage: N('Warum erzeugt der steile Spannungssprung Störungen im Netz?', 'Pourquoi le saut brusque de tension crée-t-il des perturbations sur le réseau ?'),
+  schaltung: anschnitt(135), sim: NETZ, dauer: 0.06, oszi: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }],
+  soll: [{ name: 'R1', groesse: 'Um', wert: 15.16, tol: 0.03 }, { name: 'R1', groesse: 'U', wert: 49.02, tol: 0.03 }],
+});
+
+// 61 Gesteuerter Einweggleichrichter M1C mit R-L-Last und Freilaufdiode (230 V, α = 60°, R = 50 Ω, L = 1 H)
+// Freilaufdiode → u_d wie bei ohmscher Last: U_d = 51,77 V · (1 + cos 60°) = 77,65 V; I_d = U_d / R = 1,553 A (Strom durch L geglättet)
+beispiele.push({
+  id: 'm1c_freilauf', titel: N('Gesteuerter Gleichrichter M1C mit Freilaufdiode', 'Redresseur commandé M1C avec diode de roue libre'),
+  text: N('Der Thyristor wird bei α = 60° gezündet. Die Spule hält den Strom aufrecht; sobald die Netzspannung negativ wird, übernimmt D1 den Strom und der Thyristor löscht.',
+    'Le thyristor est amorcé à α = 60°. La bobine maintient le courant ; dès que la tension du réseau devient négative, D1 reprend le courant et le thyristor se bloque.'),
+  frage: N('Was geschieht ohne D1 mit der Spannung an der Last?', 'Que devient la tension de charge sans D1 ?'),
+  schaltung: S('M1C', [B('g1', 'UW', 0, 140, 'G1', { U: 230 }), B('r1', 'R', 400, 0, 'R1', { R: 50 }, 90), B('l1', 'L', 400, 80, 'L1', { L: 1 }, 90),
+    B('d1', 'f7.D', 480, 40, 'D1', {}, 270), B('v1', 'f7.TH', 400, 160, 'T1', {}, 90), B('g2', 'f7.Zuend', 300, 220, 'G2', { alpha: 60, breite: 20 }), M(0, 260)],
+  [D([0, 100], [0, -40], [480, -40], [480, 0]), D([480, 80], [480, 120], [400, 120]), D([300, 180], [380, 180]), D([400, 200], [400, 260]), D([0, 180], [0, 260], [400, 260])]),
+  sim: NETZ, dauer: 0.2, oszi: [{ name: 'R1', groesse: 'i' }, { name: 'T1', groesse: 'u' }],
+  soll: [{ name: 'R1', groesse: 'Im', wert: 1.553, tol: 0.02 }, { name: 'R1', groesse: 'Um', wert: 77.65, tol: 0.02 }],
+});
+
+// ============================================================ Erweiterung Bibliothek: Operationsverstärker
+// Invertierender Grundaufbau: N1 bei (260,140), Minuseingang (220,120), Pluseingang (220,160) über (200,160) an Masse, Ausgang (300,140) auf R_L (400,180)
+// rueck: Teile und Drähte im Rückführzweig (zwischen x = 200 und x = 320, oberhalb y = 120)
+const opvInv = (titel, eingang, rueck, extraDraehte = []) => S(titel, [...eingang.teile, ...rueck.teile, B('n1', 'f7.OPV', 260, 140, 'N1'),
+  B('rl', 'R', 400, 180, 'R9', { R: 10000 }, 90), M(0, 320)],
+[...eingang.draehte, ...rueck.draehte, D([300, 140], [400, 140]), D([220, 160], [200, 160], [200, 320]), D([0, 320], [400, 320]), D([400, 220], [400, 320]), ...extraDraehte]);
+const rZweig = (teile, ys) => ({ teile, draehte: [D([200, 120], [200, Math.min(...ys)]), D([320, 140], [320, Math.min(...ys)]), ...ys.flatMap((y) => [D([200, y], [220, y]), D([300, y], [320, y])])] });
+
+// 62 Summierverstärker (U_1 = 1 V, U_2 = 2 V, alle Widerstände 10 kΩ)
+// U_a = −R_3 · (U_1 / R_1 + U_2 / R_2) = −(1 + 2) V = −3 V; I_R3 = 3 V / 10 kΩ = 0,3 mA (vom Minuseingang zum Ausgang: i = +0,3 mA)
+beispiele.push({
+  id: 'opv_summierer', titel: N('OPV als Summierverstärker', 'AOP en sommateur'),
+  text: N('Beide Eingangsströme fließen in die virtuelle Masse und gemeinsam durch R3. Bei gleichen Widerständen ist U_a = −(U_1 + U_2).',
+    'Les deux courants d’entrée arrivent à la masse virtuelle et traversent ensemble R3. Avec des résistances égales, U_a = −(U_1 + U_2).'),
+  frage: N('Wie musst du R2 wählen, damit U_2 doppelt so stark zählt?', 'Comment choisir R2 pour que U_2 compte double ?'),
+  schaltung: opvInv('Summierer', { teile: [B('g1', 'UQ', 0, 180, 'G1', { U: 1 }), B('r1', 'R', 120, 120, 'R1', { R: 10000 }), B('g2', 'UQ', 40, 260, 'G2', { U: 2 }), B('r2', 'R', 120, 200, 'R2', { R: 10000 })],
+    draehte: [D([0, 140], [0, 120], [80, 120]), D([160, 120], [220, 120]), D([40, 220], [40, 200], [80, 200]), D([160, 200], [180, 200], [180, 120]), D([0, 220], [0, 320]), D([40, 300], [40, 320])] },
+  rZweig([B('r3', 'R', 260, 60, 'R3', { R: 10000 })], [60])),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'N1', groesse: 'u' }],
+  soll: [{ name: 'N1', groesse: 'u', wert: -3 }, { name: 'R3', groesse: 'i', wert: 3e-4 }],
+});
+
+// 63 Differenzverstärker (R_1 = R_3 = 10 kΩ, R_2 = R_4 = 47 kΩ, U_1 = 2 V am Minus-, U_2 = 3 V am Pluszweig)
+// U_a = R_2 / R_1 · (U_2 − U_1) = 4,7 · 1 V = 4,7 V; I_L = 4,7 V / 10 kΩ = 0,47 mA
+beispiele.push({
+  id: 'opv_differenz', titel: N('OPV als Differenzverstärker', 'AOP en amplificateur différentiel'),
+  text: N('Der Verstärker wertet nur die Differenz U_2 − U_1 aus, ein gemeinsamer Anteil beider Spannungen fällt heraus. Mit R2 / R1 = R4 / R3 gilt U_a = R2 / R1 · (U_2 − U_1).',
+    'L’amplificateur ne traite que la différence U_2 − U_1 ; une composante commune aux deux tensions disparaît. Avec R2 / R1 = R4 / R3, U_a = R2 / R1 · (U_2 − U_1).'),
+  frage: N('Was zeigt der Ausgang, wenn du beide Quellen auf 5 V stellst?', 'Qu’affiche la sortie si les deux sources sont réglées à 5 V ?'),
+  schaltung: S('Differenzverstärker', [B('g1', 'UQ', 0, 180, 'G1', { U: 2 }), B('r1', 'R', 140, 120, 'R1', { R: 10000 }), B('g2', 'UQ', 60, 240, 'G2', { U: 3 }),
+    B('r3', 'R', 140, 160, 'R3', { R: 10000 }), B('r4', 'R', 200, 220, 'R4', { R: 47000 }, 90), B('r2', 'R', 260, 60, 'R2', { R: 47000 }),
+    B('n1', 'f7.OPV', 260, 140, 'N1'), B('rl', 'R', 400, 200, 'R5', { R: 10000 }, 90), M(0, 320)],
+  [D([0, 140], [0, 120], [100, 120]), D([180, 120], [220, 120]), D([60, 200], [60, 160], [100, 160]), D([180, 160], [220, 160]), D([200, 160], [200, 180]),
+    D([200, 120], [200, 60], [220, 60]), D([300, 60], [320, 60], [320, 140]), D([300, 140], [400, 140], [400, 160]),
+    D([0, 220], [0, 320], [400, 320]), D([60, 280], [60, 320]), D([200, 260], [200, 320]), D([400, 240], [400, 320])]),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'N1', groesse: 'u' }],
+  soll: [{ name: 'N1', groesse: 'u', wert: 4.7 }, { name: 'R5', groesse: 'i', wert: 4.7e-4 }],
+});
+
+// 64 Strom-Spannungs-Wandler (Transimpedanzverstärker), I = 1 mA, R_1 = 4,7 kΩ
+// Der Quellenstrom fließt in den Minuseingang (virtuelle Masse) und über R1 zum Ausgang: U_a = −I · R_1 = −1 mA · 4,7 kΩ = −4,7 V; i_R1 = +1 mA
+beispiele.push({
+  id: 'opv_strom_spannung', titel: N('OPV als Strom-Spannungs-Wandler', 'AOP en convertisseur courant-tension'),
+  text: N('Ein Sensorstrom (hier die Stromquelle G1) fließt in die virtuelle Masse und vollständig über R1. Die Ausgangsspannung ist proportional zum Strom: U_a = −I · R1.',
+    'Un courant de capteur (ici la source G1) arrive à la masse virtuelle et traverse entièrement R1. La tension de sortie est proportionnelle au courant : U_a = −I · R1.'),
+  frage: N('Welchen Widerstand R1 brauchst du für 1 V je 10 µA (Fotodiode)?', 'Quelle résistance R1 faut-il pour 1 V par 10 µA (photodiode) ?'),
+  schaltung: opvInv('Strom-Spannungs-Wandler', { teile: [B('g1', 'IQ', 140, 160, 'G1', { I: 1e-3 })], draehte: [D([140, 120], [220, 120]), D([140, 200], [140, 320])] },
+    rZweig([B('r1', 'R', 260, 60, 'R1', { R: 4700 })], [60])),
+  sim: GLEICH, dauer: 0.01, oszi: [{ name: 'N1', groesse: 'u' }],
+  soll: [{ name: 'N1', groesse: 'u', wert: -4.7 }, { name: 'R1', groesse: 'i', wert: 1e-3 }],
+});
+
+// 65 Aktiver Tiefpass 1. Ordnung (R_1 = R_2 = 10 kΩ, C = 15,915 nF → f_g = 1 / (2π · R_2 · C) = 1 kHz), Eingang Sinus Û = 1 V bei 1 kHz
+// |V| = (R_2 / R_1) / √(1 + (f / f_g)²) = 1 / √2 = 0,7071 → Û_a = 0,707 V, U_a,eff = 0,5 V; Mittelwert 0
+beispiele.push({
+  id: 'opv_tiefpass', titel: N('Aktiver Tiefpass 1. Ordnung', 'Filtre passe-bas actif du 1er ordre'),
+  text: N('C1 parallel zu R2 senkt die Verstärkung bei hohen Frequenzen. Bei der Grenzfrequenz 1 kHz ist die Ausgangsamplitude auf das 0,707-Fache gefallen und um 135° gegen den Eingang verschoben.',
+    'C1 en parallèle sur R2 réduit le gain aux fréquences élevées. À la fréquence de coupure de 1 kHz, l’amplitude de sortie est tombée à 0,707 fois et déphasée de 135° par rapport à l’entrée.'),
+  frage: N('Welche Amplitude erwartest du bei 10 kHz?', 'Quelle amplitude attends-tu à 10 kHz ?'),
+  schaltung: opvInv('Aktiver Tiefpass', { teile: [B('g1', 'FG', 0, 160, 'G1', { form: 'sin', Us: 1, f: 1000 }), B('r1', 'R', 140, 120, 'R1', { R: 10000 })],
+    draehte: [D([0, 120], [100, 120]), D([180, 120], [220, 120]), D([0, 200], [0, 320])] },
+  rZweig([B('r2', 'R', 260, 0, 'R2', { R: 10000 }), B('c1', 'C', 260, 60, 'C1', { C: 15.915e-9 })], [0, 60])),
+  sim: { modus: 'zeit', dt: 2e-6, fenster: 2e-3 }, dauer: 0.006, oszi: [{ name: 'G1', groesse: 'u' }, { name: 'N1', groesse: 'u' }],
+  soll: [{ name: 'N1', groesse: 'U', wert: 0.5, tol: 0.02 }, { name: 'N1', groesse: 'Um', wert: 0, abs: 0.01 }],
+});
+
+// 66 Integrierer am Rechteck (±1 V, 1 kHz, R_1 = 10 kΩ, C = 100 nF, R_p = 100 kΩ gegen Weglaufen)
+// Steigung Û / (R_1 · C) = 1 V / 1 ms; je Halbperiode h = 0,5 ms mit Begrenzung durch R_p (τ_p = R_p · C = 10 ms):
+// Û_a = U · R_p / R_1 · tanh(h / (2τ_p)) = 10 V · tanh(0,025) = 0,250 V → Dreieck, U_eff = Û_a / √3 = 0,144 V
+beispiele.push({
+  id: 'opv_integrierer', titel: N('OPV als Integrierer', 'AOP en intégrateur'),
+  text: N('Ein konstanter Eingangsstrom lädt C1 gleichmäßig, die Ausgangsspannung ändert sich linear: aus dem Rechteck wird ein Dreieck. R2 verhindert, dass der Ausgang langsam wegläuft.',
+    'Un courant d’entrée constant charge C1 régulièrement, la tension de sortie varie linéairement : le rectangle devient un triangle. R2 empêche la sortie de dériver lentement.'),
+  frage: N('Wie ändert sich die Dreieckamplitude, wenn du die Frequenz verdoppelst?', 'Comment varie l’amplitude du triangle si tu doubles la fréquence ?'),
+  schaltung: opvInv('Integrierer', { teile: [B('g1', 'FG', 0, 160, 'G1', { form: 'rechteck', Us: 1, f: 1000 }), B('r1', 'R', 140, 120, 'R1', { R: 10000 })],
+    draehte: [D([0, 120], [100, 120]), D([180, 120], [220, 120]), D([0, 200], [0, 320])] },
+  rZweig([B('r2', 'R', 260, 0, 'R2', { R: 100000 }), B('c1', 'C', 260, 60, 'C1', { C: 100e-9 })], [0, 60])),
+  sim: { modus: 'zeit', dt: 2e-6, fenster: 2e-3 }, dauer: 0.06, oszi: [{ name: 'G1', groesse: 'u' }, { name: 'N1', groesse: 'u' }],
+  soll: [{ name: 'N1', groesse: 'U', wert: 0.1443, tol: 0.02 }, { name: 'N1', groesse: 'Um', wert: 0, abs: 0.01 }],
+});
+
+// 67 Schmitt-Trigger (invertierend, Rückführung R1 = 20 kΩ, R2 = 10 kΩ, ±U_B = ±15 V), Eingang Sinus Û = 10 V, 50 Hz
+// Schaltschwellen ±U_B · R_2 / (R_1 + R_2) = ±15 V · 10 / 30 = ±5 V; Hysterese 10 V
+// Umschalten nach −15 V bei u_e = +5 V steigend (30°); bei t = 62,5 ms (45°) ist U_a = −15 V; U_a,eff = 15 V
+beispiele.push({
+  id: 'schmitt_trigger', titel: N('Schmitt-Trigger (Komparator mit Hysterese)', 'Trigger de Schmitt (comparateur à hystérésis)'),
+  text: N('Die Mitkopplung über R1 verschiebt die Schwelle je nach Ausgangszustand auf +5 V oder −5 V. Kleine Störungen am Eingang lassen den Ausgang deshalb nicht hin- und herflattern.',
+    'La réaction positive via R1 place le seuil à +5 V ou −5 V selon l’état de la sortie. De petites perturbations à l’entrée ne font donc pas osciller la sortie.'),
+  frage: N('Wie groß wird die Hysterese, wenn R1 auf 50 kΩ steigt?', 'Quelle est l’hystérésis si R1 passe à 50 kΩ ?'),
+  schaltung: S('Schmitt-Trigger', [B('g1', 'FG', 140, 180, 'G1', { form: 'sin', Us: 10, f: 50 }), B('r2', 'R', 200, 240, 'R2', { R: 10000 }, 90), B('r1', 'R', 260, 200, 'R1', { R: 20000 }),
+    B('n1', 'f7.OPV', 260, 140, 'N1'), B('rl', 'R', 400, 180, 'R3', { R: 10000 }, 90), M(140, 280)],
+  [D([140, 140], [140, 120], [220, 120]), D([220, 160], [200, 160], [200, 200], [220, 200]), D([300, 200], [320, 200], [320, 140]), D([300, 140], [400, 140]),
+    D([140, 220], [140, 280], [400, 280]), D([400, 220], [400, 280])]),
+  sim: SIN50, dauer: 0.0625, oszi: [{ name: 'G1', groesse: 'u' }, { name: 'N1', groesse: 'u' }],
+  soll: [{ name: 'N1', groesse: 'u', wert: -15 }, { name: 'N1', groesse: 'U', wert: 15 }],
+});
+
+// ============================================================ Bibliotheksfelder: Thema, Stufe (1 Grundlagen, 2 Aufbau, 3 Vertiefung), Stichworte, Steckbrief
+// Reihenfolge dieser Liste = Reihenfolge in der Bibliothek (nach Thema, vom Einfachen zum Schweren).
+const THEMA = {
+  dioden: N('Dioden', 'Diodes'), gleichrichter: N('Gleichrichter und Netzteile', 'Redresseurs et alimentations'),
+  schalter: N('Transistor als Schalter', 'Transistor en commutation'), verstaerker: N('Transistor-Grundschaltungen', 'Montages de base à transistor'),
+  leistung: N('Leistungselektronik', 'Électronique de puissance'), thyristor: N('Thyristor und Phasenanschnitt', 'Thyristor et commande de phase'),
+  opv: N('Operationsverstärker', 'Amplificateurs opérationnels'),
+};
+const BIB = [
+  ['diode_arbeitspunkt', 'dioden', 1, 'f7.diode', ['Diode', 'Durchlassrichtung', 'Sperrrichtung', 'Vorwiderstand', 'Schleusenspannung']],
+  ['diode_kennlinie', 'dioden', 1, 'f7.diode', ['Kennlinie', 'Diodenkennlinie', 'Potentiometer', 'Messreihe', 'U-I-Kennlinie']],
+  ['led_vorwiderstand', 'dioden', 1, 'f7.led', ['LED', 'Leuchtdiode', 'Vorwiderstand berechnen', 'Farbe']],
+  ['led_reihe_parallel', 'dioden', 1, 'f7.led', ['LED', 'Reihenschaltung', 'Parallelschaltung', 'Vorwiderstand']],
+  ['diode_verpolschutz', 'dioden', 1, 'f7.diode', ['Verpolungsschutz', 'Verpolschutz', 'falsch gepolt', 'Schutzdiode']],
+  ['dioden_oder', 'dioden', 2, 'f7.diode', ['Dioden-ODER', 'Entkopplung', 'Pufferbatterie', 'zwei Quellen', 'Notstrom']],
+  ['zdiode_stabilisierung', 'dioden', 2, 'f7.zdiode', ['Z-Diode', 'Zenerdiode', 'Stabilisierung', 'Laständerung', 'Konstantspannung']],
+  ['zdiode_eingang', 'dioden', 2, 'f7.zdiode', ['Z-Diode', 'Zenerdiode', 'Eingangsspannung schwankt', 'Stabilisierung', 'Glättungsfaktor']],
+  ['ueberspannungsschutz', 'dioden', 2, 'f7.zdiode', ['Überspannungsschutz', 'Z-Diode', 'Schutzschaltung', 'Spannungsbegrenzung']],
+  ['begrenzer_einfach', 'dioden', 2, 'f7.begrenzer', ['Begrenzer', 'Klipper', 'Clipper', 'Abschneiden', 'Wechselspannung']],
+  ['begrenzer_zdioden', 'dioden', 2, 'f7.begrenzer', ['Begrenzer', 'beidseitig', 'Z-Diode', 'Klipper', 'Eingangsschutz']],
+  ['klemmschaltung', 'dioden', 3, 'f7.begrenzer', ['Klemmschaltung', 'Clamp', 'Pegelverschiebung', 'Gleichanteil', 'Kondensator']],
+  ['spannungsverdoppler', 'dioden', 3, 'f7.verdoppler', ['Spannungsverdoppler', 'Villard', 'Greinacher', 'Delon', 'Kaskade', 'Hochspannung']],
+  ['m1_ohmsch', 'gleichrichter', 1, 'f7.einweg', ['M1', 'Einweggleichrichter', 'Einpuls', 'Halbwelle', 'Mittelwert']],
+  ['m2_mittelpunkt', 'gleichrichter', 1, 'f7.mittelpunkt', ['M2', 'Mittelpunktschaltung', 'Zweipuls', 'Mittelanzapfung']],
+  ['b2_bruecke', 'gleichrichter', 1, 'f7.bruecke', ['B2', 'Brückengleichrichter', 'Graetz', 'Zweiweg', 'Vollweg']],
+  ['m1_glaettung', 'gleichrichter', 2, 'f7.glaettung', ['M1', 'Glättung', 'Ladekondensator', 'Welligkeit', 'Brummspannung']],
+  ['b2_glaettung', 'gleichrichter', 2, 'f7.glaettung', ['B2', 'Glättung', 'Ladekondensator', 'Elko', 'Welligkeit']],
+  ['b2_glaettung_vergleich', 'gleichrichter', 2, 'f7.glaettung', ['Glättung', 'Kondensator', 'Vergleich', 'Welligkeit', 'Brummspannung']],
+  ['b2_siebglied', 'gleichrichter', 2, 'f7.glaettung', ['Siebglied', 'RC-Glied', 'Brummspannung', 'Siebung', 'B2']],
+  ['m1_freilauf_rl', 'gleichrichter', 2, 'f7.freilauf', ['M1', 'Freilaufdiode', 'induktive Last', 'Stromglättung', 'Spule']],
+  ['b2_ohmsch_induktiv', 'gleichrichter', 2, 'f7.bruecke', ['B2', 'ohmsch-induktiv', 'Stromglättung', 'Spule', 'Drossel']],
+  ['m3_dreipuls', 'gleichrichter', 2, 'f7.b6', ['M3', 'Dreipuls', 'Mittelpunktschaltung', 'Drehstrom', 'Sternpunkt']],
+  ['b6_drehstrom', 'gleichrichter', 2, 'f7.b6', ['B6', 'Drehstrombrücke', 'Sechspuls', 'Drehstrom', 'Gleichrichter']],
+  ['netzteil_komplett', 'gleichrichter', 3, 'f7.netzteil', ['Netzteil', 'Trafo', 'Transformator', 'B2', 'Z-Diode', 'Stabilisierung']],
+  ['b2_motor_freilauf', 'gleichrichter', 3, 'f7.freilauf', ['Gleichstrommotor', 'Gegenspannung', 'B2', 'Freilaufdiode', 'Ankerkreis']],
+  ['akku_laden', 'gleichrichter', 3, 'f7.bruecke', ['Akku laden', 'Ladegerät', 'Batterie', 'Gegenspannung', 'Ladestrom']],
+  ['transistor_schalter', 'schalter', 1, 'f7.transistorschalter', ['Transistor', 'NPN', 'Schalter', 'Lampe', 'Übersteuerung']],
+  ['transistor_led', 'schalter', 1, 'f7.transistorschalter', ['Transistor', 'NPN', 'LED', 'Basisvorwiderstand', 'Schalter']],
+  ['transistor_inverter', 'schalter', 1, 'f7.transistorschalter', ['NICHT', 'Inverter', 'Negation', 'Logikgatter', 'Transistor']],
+  ['pnp_schalter', 'schalter', 2, 'f7.pnp', ['PNP', 'High-Side', 'gegen Plus', 'Transistor', 'Schalter']],
+  ['daemmerungsschalter', 'schalter', 2, 'f7.transistorschalter', ['Dämmerungsschalter', 'LDR', 'Fotowiderstand', 'Spannungsteiler', 'Poti']],
+  ['transistor_freilauf', 'schalter', 2, 'f7.freilauf', ['Relais', 'Freilaufdiode', 'Spule', 'Abschaltspannung', 'Transistor']],
+  ['darlington', 'schalter', 2, 'f7.npn', ['Darlington', 'Stromverstärkung', 'zwei Transistoren', 'Leistungstransistor']],
+  ['zeitschalter_rc', 'schalter', 3, 'f7.transistorschalter', ['Zeitschalter', 'Ausschaltverzögerung', 'RC-Glied', 'Treppenlicht', 'Kondensator']],
+  ['astabile_kippstufe', 'schalter', 3, 'f7.kippstufe', ['astabile Kippstufe', 'Multivibrator', 'Blinker', 'Taktgeber', 'Oszillator']],
+  ['emitterschaltung', 'verstaerker', 2, 'f7.verstaerker', ['Emitterschaltung', 'Arbeitspunkt', 'Basisspannungsteiler', 'Gegenkopplung']],
+  ['emitterschaltung_kleinsignal', 'verstaerker', 3, 'f7.verstaerker', ['Emitterschaltung', 'Verstärker', 'Kleinsignal', 'Spannungsverstärkung', 'Koppelkondensator']],
+  ['kollektorschaltung', 'verstaerker', 2, 'f7.verstaerker', ['Kollektorschaltung', 'Emitterfolger', 'Impedanzwandler', 'Spannungsfolger']],
+  ['konstantstromquelle', 'verstaerker', 2, 'f7.konstantstrom', ['Konstantstromquelle', 'Stromquelle', 'Z-Diode', 'Emitterwiderstand']],
+  ['stromspiegel', 'verstaerker', 3, 'f7.konstantstrom', ['Stromspiegel', 'Stromquelle', 'Referenzstrom', 'Transistorpaar']],
+  ['mosfet_schalter', 'leistung', 1, 'f7.nmos', ['MOSFET', 'N-Kanal', 'Logikpegel', 'Schalter', 'Pull-down']],
+  ['pmos_highside', 'leistung', 2, 'f7.pmos', ['MOSFET', 'P-Kanal', 'High-Side', 'gegen Plus', 'Pull-up']],
+  ['igbt_schalter', 'leistung', 1, 'f7.igbt', ['IGBT', 'Schalter', 'Durchlassspannung', 'Leistungshalbleiter']],
+  ['mosfet_motor', 'leistung', 2, 'f7.freilauf', ['MOSFET', 'Gleichstrommotor', 'Freilaufdiode', 'Motor', 'Gegenspannung']],
+  ['pwm_dimmer', 'leistung', 2, 'f7.pwm', ['PWM', 'Dimmer', 'Tastgrad', 'Pulsweitenmodulation', 'Helligkeit']],
+  ['mosfet_pwm', 'leistung', 2, 'f7.pwm', ['PWM', 'MOSFET', 'induktive Last', 'Tastgrad', 'Drehzahlsteller']],
+  ['igbt_pwm', 'leistung', 2, 'f7.pwm', ['IGBT', 'PWM', 'induktive Last', 'Freilaufdiode']],
+  ['h_bruecke', 'leistung', 3, 'f7.hbruecke', ['H-Brücke', 'Vollbrücke', 'Rechts-Links-Lauf', 'Drehrichtungsumkehr', 'Motor']],
+  ['wechselrichter', 'leistung', 3, 'f7.hbruecke', ['Wechselrichter', 'H-Brücke', 'Rechteck', 'Inverter', 'Umrichter']],
+  ['tiefsetzsteller', 'leistung', 3, 'f7.pwm', ['Tiefsetzsteller', 'Buck', 'Abwärtswandler', 'Schaltregler', 'DC-DC']],
+  ['hochsetzsteller', 'leistung', 3, 'f7.hochsetzsteller', ['Hochsetzsteller', 'Boost', 'Aufwärtswandler', 'Schaltregler', 'DC-DC']],
+  ['thyristor_gleich', 'thyristor', 1, 'f7.thyristor', ['Thyristor', 'Zünden', 'Löschen', 'Haltestrom', 'Selbsthaltung']],
+  ['phasenanschnitt_45', 'thyristor', 2, 'f7.phasenanschnitt', ['Phasenanschnitt', 'Zündwinkel', '45°', 'Thyristor', 'Effektivwert']],
+  ['thyristor_phasenanschnitt', 'thyristor', 2, 'f7.phasenanschnitt', ['Phasenanschnitt', 'Zündwinkel', '90°', 'Dimmer', 'Thyristor']],
+  ['phasenanschnitt_135', 'thyristor', 2, 'f7.phasenanschnitt', ['Phasenanschnitt', 'Zündwinkel', '135°', 'Netzrückwirkung', 'Thyristor']],
+  ['m1c_freilauf', 'thyristor', 3, 'f7.phasenanschnitt', ['M1C', 'gesteuerter Gleichrichter', 'Freilaufdiode', 'induktive Last', 'Thyristor']],
+  ['opv_komparator', 'opv', 1, 'f7.opv_grund', ['OPV', 'Komparator', 'Schwellwertschalter', 'Vergleicher']],
+  ['opv_folger', 'opv', 1, 'f7.opv_grund', ['OPV', 'Spannungsfolger', 'Impedanzwandler', 'Puffer']],
+  ['opv_invertierend', 'opv', 1, 'f7.opv_grund', ['OPV', 'invertierender Verstärker', 'Umkehrverstärker', 'virtuelle Masse']],
+  ['opv_nichtinvertierend', 'opv', 1, 'f7.opv_grund', ['OPV', 'nichtinvertierender Verstärker', 'Elektrometerverstärker', 'Verstärkung']],
+  ['opv_summierer', 'opv', 2, 'f7.opv_rechnen', ['OPV', 'Summierer', 'Addierer', 'Mischpult', 'Summierverstärker']],
+  ['opv_differenz', 'opv', 2, 'f7.opv_rechnen', ['OPV', 'Differenzverstärker', 'Subtrahierer', 'Gleichtakt', 'Messbrücke']],
+  ['opv_strom_spannung', 'opv', 2, 'f7.opv_rechnen', ['OPV', 'Strom-Spannungs-Wandler', 'Transimpedanz', 'I-U-Wandler', 'Fotodiode']],
+  ['schmitt_trigger', 'opv', 2, 'f7.schmitt', ['Schmitt-Trigger', 'Hysterese', 'Komparator', 'Mitkopplung', 'Schaltschwelle']],
+  ['opv_tiefpass', 'opv', 3, 'f7.opv_filter', ['OPV', 'aktiver Tiefpass', 'Filter', 'Grenzfrequenz', 'Tiefpass']],
+  ['opv_integrierer', 'opv', 3, 'f7.opv_filter', ['OPV', 'Integrierer', 'Integrator', 'Dreieck', 'Rechteck']],
+];
+const geordnet = BIB.map(([id, thema, stufe, steckbrief, stichworte]) => {
+  const b = beispiele.find((x) => x.id === id); if (!b) throw new Error('Beispiel fehlt in BIB: ' + id);
+  return Object.assign(b, { thema: THEMA[thema], stufe, stichworte, steckbrief });
+});
+for (const b of beispiele) if (!geordnet.includes(b)) throw new Error('Beispiel ohne Bibliotheksfelder: ' + b.id);
+
+export default geordnet;

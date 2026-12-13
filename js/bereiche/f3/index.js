@@ -146,6 +146,343 @@ const e = Math.exp;
     soll: [{ name: 'R1', groesse: 'Um', wert: 5, tol: 0.02 }, { name: 'L1', groesse: 'Um', wert: 0, abs: 0.05 }, { name: 'L1', groesse: 'Im', wert: 0.05, tol: 0.02 }] });
 }
 
+// ================================================================ Erweiterung der Bibliothek
+// Grundkreis: Quelle links, Schalter S1 oben, Widerstand, Speicher senkrecht rechts
+function kreis(titel, U, R, teil, { s = true } = {}) {
+  const a = aufbau(titel), g = a.b('UQ', 'G1', 80, 220, { U });
+  let vor = [g, 'a'], x0 = 80;
+  if (s) { const s1 = a.b('Schalter', 'S1', 180, 100); a.d([g, 'a'], [80, 100], [s1, 'a']); vor = [s1, 'b']; x0 = 220; }
+  const r1 = a.b('R', 'R1', x0 + 100, 100, { R }); a.d(vor, ...(s ? [] : [[80, 100]]), [r1, 'a']);
+  const [typ, name, p] = teil, t = a.b(typ, name, x0 + 220, 220, p, 90);
+  a.d([r1, 'b'], [x0 + 220, 100], [t, 'a']); a.d([t, 'b'], [x0 + 220, 340], [80, 340], [g, 'b']);
+  return a.fertig();
+}
+
+// ---------------------------------------------------------------- Laden mit großer Zeitkonstante
+// τ = 4,7 kΩ · 100 µF = 0,47 s; S1 schließt bei 0,1 s, Auswertung nach 3τ = 1,41 s:
+// u_C = 12 · (1 − e^{−3}) = 11,40 V (95 %); i = 12/4700 · e^{−3} = 0,1271 mA
+beispiele.push({ id: 'c-laden-3tau', steckbrief: 'f3.zeitkonstante', titel: N('Laden: 3τ und 5τ', 'Charge : 3τ et 5τ'),
+  text: N('Mit τ = 0,47 s lässt sich der Ladevorgang gut verfolgen. Nach 3τ hat der Kondensator 95 % der Quellenspannung, nach 5τ über 99 %; der Strom ist dann fast null.',
+    'Avec τ = 0,47 s, la charge se suit facilement. Après 3τ le condensateur atteint 95 % de la tension de la source, après 5τ plus de 99 % ; le courant est alors presque nul.'),
+  frage: N('Wie lange dauert das Laden, wenn C1 auf 470 µF vergrößert wird?', 'Combien de temps dure la charge si C1 passe à 470 µF ?'),
+  schaltung: kreis('Laden 3τ', 12, 4700, ['C', 'C1', { C: 100e-6 }]), sim: { modus: 'zeit', dt: 2e-3, fenster: 3 }, ablauf: [{ t: 0.1, name: 'S1', aktion: 'klick' }], dauer: 0.1 + 3 * 0.47,
+  oszi: [{ name: 'C1', groesse: 'u' }, { name: 'R1', groesse: 'i' }],
+  soll: [{ name: 'C1', groesse: 'u', wert: 12 * (1 - e(-3)) }, { name: 'R1', groesse: 'i', wert: 12 / 4700 * e(-3) }] });
+
+// ---------------------------------------------------------------- Kondensator an einer Stromquelle
+// Konstanter Strom I = 1 mA in C = 100 µF: du/dt = I/C = 10 V/s → nach 0,5 s: u_C = 5 V (Gerade statt e-Funktion)
+// Ladung Q = I·t = 0,5 mAs = C·u
+{
+  const a = aufbau('Kondensator an Stromquelle');
+  const g = a.b('IQ', 'G1', 80, 220, { I: 0.001 }), p1 = a.b('AM', 'P1', 200, 100), c1 = a.b('C', 'C1', 340, 220, { C: 100e-6 }, 90), p2 = a.b('VM', 'P2', 460, 220, {}, 90);
+  a.d([g, 'a'], [80, 100], [p1, 'a']); a.d([p1, 'b'], [460, 100], [p2, 'a']); a.d([340, 100], [c1, 'a']); a.d([p2, 'b'], [460, 340], [80, 340], [g, 'b']); a.d([c1, 'b'], [340, 340]);
+  beispiele.push({ id: 'c-stromquelle', steckbrief: 'f3.konstantstrom', titel: N('Kondensator an einer Stromquelle', 'Condensateur alimenté par une source de courant'),
+    text: N('Eine Stromquelle lädt C1 mit konstant 1 mA. Die Spannung steigt darum geradlinig um 10 V je Sekunde, es gibt keine Abflachung wie beim RC-Glied.',
+      'Une source de courant charge C1 avec 1 mA constant. La tension croît donc linéairement de 10 V par seconde, sans ralentissement comme dans le circuit RC.'),
+    frage: N('Wie lange dauert es bis 12 V, und wie ändert sich das bei doppeltem Strom?', 'Combien de temps faut-il pour atteindre 12 V, et que change un courant double ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-3, fenster: 1 }, dauer: 0.5,
+    oszi: [{ name: 'C1', groesse: 'u' }, { name: 'C1', groesse: 'i' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: 0.001 * 0.5 / 100e-6 }, { name: 'C1', groesse: 'i', wert: 0.001 }] });
+}
+
+// ---------------------------------------------------------------- Zwei Kondensatoren in Reihe
+// C_ges = 100·100/200 = 50 µF; τ = 1 kΩ · 50 µF = 50 ms; S1 bei 0,05 s, Auswertung 1τ später:
+// u_ges = 12 · (1 − e^{−1}) = 7,585 V, je Kondensator 3,793 V; i = 12 mA · e^{−1} = 4,415 mA
+{
+  const a = aufbau('Kondensatoren in Reihe');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 12 }), s1 = a.b('Schalter', 'S1', 180, 100), r1 = a.b('R', 'R1', 320, 100, { R: 1000 });
+  const c1 = a.b('C', 'C1', 440, 160, { C: 100e-6 }, 90), c2 = a.b('C', 'C2', 440, 280, { C: 100e-6 }, 90);
+  a.d([g, 'a'], [80, 100], [s1, 'a']); a.d([s1, 'b'], [r1, 'a']); a.d([r1, 'b'], [440, 100], [c1, 'a']); a.d([c1, 'b'], [c2, 'a']); a.d([c2, 'b'], [440, 340], [80, 340], [g, 'b']);
+  beispiele.push({ id: 'c-reihe', steckbrief: 'f3.kapazitaeten', titel: N('Zwei Kondensatoren in Reihe', 'Deux condensateurs en série'),
+    text: N('Zwei gleiche Kondensatoren in Reihe wirken wie einer mit halber Kapazität. Darum halbiert sich die Zeitkonstante, jeder Kondensator erhält die halbe Spannung.',
+      'Deux condensateurs identiques en série équivalent à un seul de capacité moitié. La constante de temps est donc divisée par deux et chaque condensateur reçoit la moitié de la tension.'),
+    frage: N('Wie teilt sich die Spannung auf, wenn C2 nur 50 µF hat?', 'Comment se partage la tension si C2 ne vaut que 50 µF ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 2e-4, fenster: 0.4 }, ablauf: [{ t: 0.05, name: 'S1', aktion: 'klick' }], dauer: 0.1,
+    oszi: [{ name: 'C1', groesse: 'u' }, { name: 'C2', groesse: 'u' }, { name: 'R1', groesse: 'i' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: 6 * (1 - e(-1)) }, { name: 'C2', groesse: 'u', wert: 6 * (1 - e(-1)) }, { name: 'R1', groesse: 'i', wert: 0.012 * e(-1) }] });
+}
+
+// ---------------------------------------------------------------- Zwei Kondensatoren parallel
+// C_ges = 200 µF; τ = 1 kΩ · 200 µF = 0,2 s; S1 bei 0,05 s, Auswertung 1τ später:
+// u_C = 7,585 V; i_R = 4,415 mA, je Kondensator 2,207 mA
+{
+  const a = aufbau('Kondensatoren parallel');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 12 }), s1 = a.b('Schalter', 'S1', 180, 100), r1 = a.b('R', 'R1', 320, 100, { R: 1000 });
+  const c1 = a.b('C', 'C1', 440, 220, { C: 100e-6 }, 90), c2 = a.b('C', 'C2', 560, 220, { C: 100e-6 }, 90);
+  a.d([g, 'a'], [80, 100], [s1, 'a']); a.d([s1, 'b'], [r1, 'a']); a.d([r1, 'b'], [560, 100], [c2, 'a']); a.d([440, 100], [c1, 'a']); a.d([c2, 'b'], [560, 340], [80, 340], [g, 'b']); a.d([c1, 'b'], [440, 340]);
+  beispiele.push({ id: 'c-parallel', steckbrief: 'f3.kapazitaeten', titel: N('Zwei Kondensatoren parallel', 'Deux condensateurs en parallèle'),
+    text: N('Parallel geschaltete Kondensatoren addieren ihre Kapazitäten. Die Zeitkonstante verdoppelt sich, der Ladestrom teilt sich gleichmäßig auf beide auf.',
+      'Des condensateurs en parallèle additionnent leurs capacités. La constante de temps double et le courant de charge se partage également entre les deux.'),
+    frage: N('Welche Zeitkonstante ergibt sich mit drei gleichen Kondensatoren parallel?', 'Quelle constante de temps obtient-on avec trois condensateurs identiques en parallèle ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-3, fenster: 1.2 }, ablauf: [{ t: 0.05, name: 'S1', aktion: 'klick' }], dauer: 0.25,
+    oszi: [{ name: 'C1', groesse: 'u' }, { name: 'R1', groesse: 'i' }, { name: 'C1', groesse: 'i' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: 12 * (1 - e(-1)) }, { name: 'R1', groesse: 'i', wert: 0.012 * e(-1) }, { name: 'C2', groesse: 'i', wert: 0.006 * e(-1) }] });
+}
+
+// ---------------------------------------------------------------- Umladen zwischen zwei Kondensatoren
+// C1 = C2 = 100 µF, C1 auf 12 V, C2 leer; S1 schließt bei 0,05 s über R1 = 1 kΩ
+// Endwert: Ladung bleibt erhalten → u = 12 · 100/200 = 6 V; τ = R · C1·C2/(C1 + C2) = 1 kΩ · 50 µF = 50 ms
+// nach 1τ: u_C1 = 6 + 6·e^{−1} = 8,207 V; u_C2 = 6 − 6·e^{−1} = 3,793 V; i = 12 mA · e^{−1} = 4,415 mA
+// Energie vorher ½·C·U² = 7,2 mJ, nachher 2 · ½·C·(6 V)² = 3,6 mJ – die Hälfte wird in R1 zu Wärme
+{
+  const a = aufbau('Umladen');
+  const c1 = a.b('C', 'C1', 120, 220, { C: 100e-6, u0: 12 }, 90), s1 = a.b('Schalter', 'S1', 240, 100), r1 = a.b('R', 'R1', 380, 100, { R: 1000 }), c2 = a.b('C', 'C2', 500, 220, { C: 100e-6 }, 90);
+  a.d([c1, 'a'], [120, 100], [s1, 'a']); a.d([s1, 'b'], [r1, 'a']); a.d([r1, 'b'], [500, 100], [c2, 'a']); a.d([c2, 'b'], [500, 340], [120, 340], [c1, 'b']);
+  beispiele.push({ id: 'umladen', steckbrief: 'f3.umladen', titel: N('Umladen zwischen zwei Kondensatoren', 'Transfert de charge entre deux condensateurs'),
+    text: N('C1 ist auf 12 V geladen, C2 ist leer. Nach dem Schließen von S1 fließt Ladung über R1, bis beide 6 V haben; dabei geht die Hälfte der gespeicherten Energie als Wärme verloren.',
+      'C1 est chargé à 12 V, C2 est vide. Après la fermeture de S1, la charge passe par R1 jusqu’à ce que les deux aient 6 V ; la moitié de l’énergie stockée est alors perdue en chaleur.'),
+    frage: N('Welche Endspannung stellt sich ein, wenn C2 dreimal so groß ist wie C1?', 'Quelle tension finale s’établit si C2 est trois fois plus grand que C1 ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 2e-4, fenster: 0.4 }, ablauf: [{ t: 0.05, name: 'S1', aktion: 'klick' }], dauer: 0.1,
+    oszi: [{ name: 'C1', groesse: 'u' }, { name: 'C2', groesse: 'u' }, { name: 'R1', groesse: 'i' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: 6 + 6 * e(-1) }, { name: 'C2', groesse: 'u', wert: 6 - 6 * e(-1) }, { name: 'R1', groesse: 'i', wert: 0.012 * e(-1) }] });
+}
+
+// ---------------------------------------------------------------- RC-Glied als Verzögerung
+// τ = 10 kΩ · 100 µF = 1 s; Schwelle 8 V: t = −τ · ln(1 − 8/12) = 1 s · ln 3 = 1,0986 s nach dem Einschalten
+// dort u_C = 8 V, u_R = 4 V, i = 0,4 mA
+beispiele.push({ id: 'rc-verzoegerung', steckbrief: 'f3.zeitkonstante', titel: N('RC-Glied als Zeitverzögerung', 'Circuit RC comme temporisation'),
+  text: N('Eine nachgeschaltete Auswertung soll schalten, sobald u_C die Schwelle von 8 V erreicht. Mit τ = 1 s ist das nach t = τ · ln 3 = 1,1 s der Fall – so arbeiten einfache Zeitglieder.',
+    'Un circuit d’évaluation doit basculer dès que u_C atteint le seuil de 8 V. Avec τ = 1 s, c’est le cas après t = τ · ln 3 = 1,1 s – c’est le principe des temporisations simples.'),
+  frage: N('Wie muss R1 geändert werden, damit die Verzögerung 3 s beträgt?', 'Comment modifier R1 pour obtenir une temporisation de 3 s ?'),
+  schaltung: kreis('Verzögerung', 12, 10000, ['C', 'C1', { C: 100e-6 }]), sim: { modus: 'zeit', dt: 2e-3, fenster: 6 }, ablauf: [{ t: 0.1, name: 'S1', aktion: 'klick' }], dauer: 0.1 + Math.log(3),
+  oszi: [{ name: 'C1', groesse: 'u' }, { name: 'R1', groesse: 'u' }],
+  soll: [{ name: 'C1', groesse: 'u', wert: 8 }, { name: 'R1', groesse: 'u', wert: 4 }, { name: 'R1', groesse: 'i', wert: 0.0004 }] });
+
+// ---------------------------------------------------------------- Entladen über eine Lampe
+// C = 10 mF auf 12 V; Lampe 12 V / 6 W → R = 24 Ω; τ = 24 Ω · 10 mF = 0,24 s
+// S1 bei 0,05 s, nach 1τ: u = 12 · e^{−1} = 4,415 V; i = 0,5 A · e^{−1} = 0,1839 A; P = 6 W · e^{−2} = 0,812 W
+{
+  const a = aufbau('Entladen über Lampe');
+  const c1 = a.b('C', 'C1', 120, 220, { C: 0.01, u0: 12 }, 90), s1 = a.b('Schalter', 'S1', 240, 100), e1 = a.b('Lampe', 'E1', 380, 220, { Un: 12, Pn: 6 }, 90);
+  a.d([c1, 'a'], [120, 100], [s1, 'a']); a.d([s1, 'b'], [380, 100], [e1, 'a']); a.d([e1, 'b'], [380, 340], [120, 340], [c1, 'b']);
+  beispiele.push({ id: 'entladen-lampe', steckbrief: 'f3.rcglied', titel: N('Entladen über eine Lampe', 'Décharge dans une lampe'),
+    text: N('Ein großer Kondensator entlädt sich über eine Lampe. Sie leuchtet beim Schließen hell auf und wird dann rasch dunkler, weil die Leistung mit e^{−2t/τ} abnimmt.',
+      'Un gros condensateur se décharge dans une lampe. Elle s’allume vivement à la fermeture puis faiblit rapidement car la puissance décroît en e^{−2t/τ}.'),
+    frage: N('Wie lange leuchtet die Lampe ungefähr, wenn man 5τ ansetzt?', 'Combien de temps la lampe brille-t-elle environ si l’on compte 5τ ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-3, fenster: 1.5 }, ablauf: [{ t: 0.05, name: 'S1', aktion: 'klick' }], dauer: 0.29,
+    oszi: [{ name: 'C1', groesse: 'u' }, { name: 'E1', groesse: 'i' }, { name: 'E1', groesse: 'p' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: 12 * e(-1) }, { name: 'E1', groesse: 'i', wert: 0.5 * e(-1) }, { name: 'E1', groesse: 'p', wert: 6 * e(-2) }] });
+}
+
+// ---------------------------------------------------------------- Blitzlicht-Prinzip
+// Laden langsam über R1 = 10 kΩ (τ = 10 s), Entladen schnell über die Blitzröhre (Ersatz R2 = 1 Ω): τ = 1 Ω · 1 mF = 1 ms
+// gespeicherte Energie W = ½ · 1 mF · (300 V)² = 45 J; nach 1τ: u = 300 · e^{−1} = 110,4 V; i = 300 A · e^{−1} = 110,4 A
+{
+  const a = aufbau('Blitzlicht');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 300 }), r1 = a.b('R', 'R1', 180, 80, { R: 10000 }), s1 = a.b('Wechsler', 'S1', 320, 100, {}, 0, true);
+  const r2 = a.b('R', 'R2', 280, 220, { R: 1 }, 90), c1 = a.b('C', 'C1', 440, 220, { C: 1e-3 }, 90);
+  a.d([g, 'a'], [80, 80], [r1, 'a']); a.d([r1, 'b'], [s1, 'b']); a.d([s1, 'c'], [r2, 'a']); a.d([s1, 'a'], [440, 100], [c1, 'a']);
+  a.d([c1, 'b'], [440, 340], [80, 340], [g, 'b']); a.d([r2, 'b'], [280, 340]);
+  beispiele.push({ id: 'blitz', steckbrief: 'f3.energie', titel: N('Blitzlicht-Prinzip', 'Principe du flash'),
+    text: N('Der Kondensator wird über einen großen Widerstand langsam auf 300 V geladen und speichert 45 J. Beim Umschalten entlädt er sich in einer Millisekunde über die Blitzröhre (Ersatz R2) – der Strom erreicht Hunderte Ampere.',
+      'Le condensateur est chargé lentement à 300 V par une grande résistance et stocke 45 J. Au basculement, il se décharge en une milliseconde dans le tube éclair (remplacé par R2) – le courant atteint des centaines d’ampères.'),
+    frage: N('Welche mittlere Leistung gibt der Blitz ab, wenn die Energie in 5 ms umgesetzt wird?', 'Quelle puissance moyenne le flash fournit-il si l’énergie est libérée en 5 ms ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-5, fenster: 0.01, start: 'dc' }, ablauf: [{ t: 0.002, name: 'S1', aktion: 'klick' }], dauer: 0.003,
+    oszi: [{ name: 'C1', groesse: 'u' }, { name: 'R2', groesse: 'i' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: 300 * e(-1), tol: 0.02 }, { name: 'R2', groesse: 'i', wert: 300 * e(-1), tol: 0.02 }] });
+}
+
+// ---------------------------------------------------------------- Integrierglied (RC-Tiefpass am Rechteck)
+// PWM 0 … 5 V, f = 1 kHz (T = 1 ms); τ = 10 kΩ · 1 µF = 10 ms = 10·T. Startwert u_C = 2,5 V (eingeschwungen).
+// u_C ≈ Mittelwert 2,5 V mit kleinem Dreieck: Spitze-Spitze 5 V · tanh(T/(4τ)) = 0,125 V → Effektivwert ≈ 2,50 V; Mittelwert u_R = 0
+beispiele.push({ id: 'integrierglied', steckbrief: 'f3.integrierglied', titel: N('Integrierglied: RC-Tiefpass am Rechteck', 'Intégrateur : passe-bas RC en signal rectangulaire'),
+  text: N('Die Zeitkonstante ist zehnmal größer als die Periodendauer. Der Kondensator kommt nicht hinterher und glättet das Rechteck zu einem flachen Dreieck um den Mittelwert 2,5 V.',
+    'La constante de temps est dix fois plus grande que la période. Le condensateur ne suit pas et lisse le rectangle en un triangle aplati autour de la valeur moyenne de 2,5 V.'),
+  frage: N('Wie ändert sich das Dreieck, wenn die Frequenz auf 100 Hz gesenkt wird?', 'Comment évolue le triangle si la fréquence descend à 100 Hz ?'),
+  schaltung: (() => { const a = aufbau('Integrierglied'), g = a.b('FG', 'G1', 80, 220, { form: 'pwm', Us: 5, f: 1000, tast: 0.5 }), r1 = a.b('R', 'R1', 240, 100, { R: 10000 }), c1 = a.b('C', 'C1', 400, 220, { C: 1e-6, u0: 2.5 }, 90);
+    a.d([g, 'a'], [80, 100], [r1, 'a']); a.d([r1, 'b'], [400, 100], [c1, 'a']); a.d([c1, 'b'], [400, 340], [80, 340], [g, 'b']); return a.fertig(); })(),
+  sim: { modus: 'zeit', dt: 5e-6, fenster: 0.005 }, dauer: 0.01,
+  oszi: [{ name: 'G1', groesse: 'u' }, { name: 'C1', groesse: 'u' }],
+  soll: [{ name: 'C1', groesse: 'Um', wert: 2.5, tol: 0.02 }, { name: 'C1', groesse: 'U', wert: 2.5, tol: 0.02 }, { name: 'R1', groesse: 'Um', wert: 0, abs: 0.05 }] });
+
+// ---------------------------------------------------------------- Differenzierglied (RC-Hochpass am Rechteck)
+// PWM 0 … 5 V, f = 100 Hz (T = 10 ms); C = 100 nF in Reihe, R = 1 kΩ: τ = 0,1 ms ≪ T/2
+// u_R: Nadeln ±5 V bei jeder Flanke, Abklingen mit τ; Mittelwert u_R = 0, Mittelwert u_C = 2,5 V
+// Effektivwert u_R = √(2 · 25 V² · τ/2 / T) = 5 V · √(τ/T) = 0,5 V
+{
+  const a = aufbau('Differenzierglied');
+  const g = a.b('FG', 'G1', 80, 220, { form: 'pwm', Us: 5, f: 100, tast: 0.5 }), c1 = a.b('C', 'C1', 240, 100, { C: 100e-9 }), r1 = a.b('R', 'R1', 400, 220, { R: 1000 }, 90);
+  a.d([g, 'a'], [80, 100], [c1, 'a']); a.d([c1, 'b'], [400, 100], [r1, 'a']); a.d([r1, 'b'], [400, 340], [80, 340], [g, 'b']);
+  beispiele.push({ id: 'differenzierglied', steckbrief: 'f3.differenzierglied', titel: N('Differenzierglied: RC-Hochpass am Rechteck', 'Dérivateur : passe-haut RC en signal rectangulaire'),
+    text: N('Die Zeitkonstante ist sehr klein gegen die Halbperiode. An R1 erscheinen nur kurze positive und negative Nadeln bei jeder Flanke, der Gleichanteil bleibt am Kondensator.',
+      'La constante de temps est très petite devant la demi-période. Aux bornes de R1 n’apparaissent que de brèves impulsions positives et négatives à chaque front, la composante continue reste sur le condensateur.'),
+    frage: N('Was sieht man an R1, wenn τ viel größer als die Periodendauer wird?', 'Que voit-on aux bornes de R1 si τ devient bien plus grand que la période ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 2e-6, fenster: 0.02 }, dauer: 0.04,
+    oszi: [{ name: 'G1', groesse: 'u' }, { name: 'R1', groesse: 'u' }],
+    soll: [{ name: 'R1', groesse: 'Um', wert: 0, abs: 0.05 }, { name: 'C1', groesse: 'Um', wert: 2.5, tol: 0.03 }, { name: 'R1', groesse: 'U', wert: 0.5, tol: 0.03 }] });
+}
+
+// ---------------------------------------------------------------- Spule ausschalten mit hochohmigem Parallelwiderstand
+// Ein bei 0 s: τ_ein = 1 H/100 Ω = 10 ms; aus bei 60 ms (6τ): I0 = 0,12 · (1 − e^{−6}) = 0,1197 A
+// τ_aus = L/(R1 + R2) = 1/10 100 s = 99 µs; Spitze u_R2 = −I0 · 10 kΩ = −1197 V (100-fache Netzspannung!)
+// nach τ_aus: i = I0 · e^{−1} = 44,04 mA; u_R2 = −440,4 V
+{
+  const a = aufbau('Abschaltspitze');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 12 }), s1 = a.b('Schalter', 'S1', 200, 100), r2 = a.b('R', 'R2', 320, 220, { R: 10000 }, 90);
+  const r1 = a.b('R', 'R1', 460, 160, { R: 100 }, 90), l1 = a.b('L', 'L1', 460, 280, { L: 1 }, 90);
+  a.d([g, 'a'], [80, 100], [s1, 'a']); a.d([s1, 'b'], [460, 100], [r1, 'a']); a.d([320, 100], [r2, 'a']); a.d([r1, 'b'], [l1, 'a']);
+  a.d([l1, 'b'], [460, 340], [80, 340], [g, 'b']); a.d([r2, 'b'], [320, 340]);
+  const I0 = 0.12 * (1 - e(-6));
+  beispiele.push({ id: 'l-aus-spitze', steckbrief: 'f3.rlglied', titel: N('Abschaltspannung einer Spule', 'Surtension à l’ouverture d’une bobine'),
+    text: N('Parallel zur Spule liegt nur ein hochohmiger Widerstand von 10 kΩ. Beim Öffnen von S1 treibt die Spule ihren Strom durch R2 und erzeugt kurz über 1000 V – ohne R2 wäre die Spitze noch höher und würde am Schalter einen Funken ziehen.',
+      'Seule une résistance élevée de 10 kΩ est en parallèle avec la bobine. À l’ouverture de S1, la bobine force son courant dans R2 et produit brièvement plus de 1000 V – sans R2 la pointe serait encore plus haute et provoquerait une étincelle à l’interrupteur.'),
+    frage: N('Wie lässt sich die Spitze mit einer Freilaufdiode vermeiden?', 'Comment éviter la pointe avec une diode de roue libre ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 2e-6, fenster: 0.002 }, ablauf: [{ t: 0, name: 'S1', aktion: 'klick' }, { t: 0.06, name: 'S1', aktion: 'klick' }], dauer: 0.06 + 1 / 10100,
+    oszi: [{ name: 'L1', groesse: 'i' }, { name: 'R2', groesse: 'u' }],
+    soll: [{ name: 'L1', groesse: 'i', wert: I0 * e(-1), tol: 0.03 }, { name: 'R2', groesse: 'u', wert: -I0 * e(-1) * 10000, tol: 0.03 }] });
+}
+
+// ---------------------------------------------------------------- Zwei Spulen in Reihe
+// L_ges = 0,5 + 0,5 = 1 H; τ = 1 H/100 Ω = 10 ms; I_end = 0,12 A; S1 bei 10 ms, Auswertung 1τ später:
+// i = 0,12 · (1 − e^{−1}) = 75,85 mA; u_L1 = u_L2 = 6 V · e^{−1} = 2,207 V
+{
+  const a = aufbau('Spulen in Reihe');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 12 }), s1 = a.b('Schalter', 'S1', 180, 100), r1 = a.b('R', 'R1', 320, 100, { R: 100 });
+  const l1 = a.b('L', 'L1', 440, 160, { L: 0.5 }, 90), l2 = a.b('L', 'L2', 440, 280, { L: 0.5 }, 90);
+  a.d([g, 'a'], [80, 100], [s1, 'a']); a.d([s1, 'b'], [r1, 'a']); a.d([r1, 'b'], [440, 100], [l1, 'a']); a.d([l1, 'b'], [l2, 'a']); a.d([l2, 'b'], [440, 340], [80, 340], [g, 'b']);
+  beispiele.push({ id: 'spulen-reihe', steckbrief: 'f3.rlglied', titel: N('Zwei Spulen in Reihe', 'Deux bobines en série'),
+    text: N('Induktivitäten in Reihe addieren sich wie Widerstände. Mit 1 H und 100 Ω ergibt sich τ = 10 ms; beide Spulen teilen sich die Selbstinduktionsspannung zu gleichen Teilen.',
+      'Les inductances en série s’additionnent comme des résistances. Avec 1 H et 100 Ω on obtient τ = 10 ms ; les deux bobines se partagent également la tension d’auto-induction.'),
+    frage: N('Welche Zeitkonstante hätten die beiden Spulen parallel geschaltet?', 'Quelle constante de temps auraient les deux bobines en parallèle ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-4, fenster: 0.06 }, ablauf: [{ t: 0.01, name: 'S1', aktion: 'klick' }], dauer: 0.02,
+    oszi: [{ name: 'L1', groesse: 'u' }, { name: 'R1', groesse: 'i' }],
+    soll: [{ name: 'R1', groesse: 'i', wert: 0.12 * (1 - e(-1)) }, { name: 'L1', groesse: 'u', wert: 6 * e(-1) }, { name: 'L2', groesse: 'u', wert: 6 * e(-1) }] });
+}
+
+// ---------------------------------------------------------------- Reale Spule mit verschiedenen Wicklungswiderständen
+// L = 1 H mit R1 = 100 Ω bzw. R2 = 200 Ω: τ1 = 10 ms, I1 = 0,12 A; τ2 = 5 ms, I2 = 0,06 A
+// S1 bei 10 ms, Auswertung 10 ms später: i1 = 0,12 · (1 − e^{−1}) = 75,85 mA; i2 = 0,06 · (1 − e^{−2}) = 51,88 mA
+{
+  const a = aufbau('Reale Spule einschalten');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 12 }), s1 = a.b('Schalter', 'S1', 180, 100);
+  const r1 = a.b('R', 'R1', 320, 160, { R: 100 }, 90), l1 = a.b('L', 'L1', 320, 280, { L: 1 }, 90), r2 = a.b('R', 'R2', 460, 160, { R: 200 }, 90), l2 = a.b('L', 'L2', 460, 280, { L: 1 }, 90);
+  a.d([g, 'a'], [80, 100], [s1, 'a']); a.d([s1, 'b'], [460, 100], [r2, 'a']); a.d([320, 100], [r1, 'a']); a.d([r1, 'b'], [l1, 'a']); a.d([r2, 'b'], [l2, 'a']);
+  a.d([l2, 'b'], [460, 340], [80, 340], [g, 'b']); a.d([l1, 'b'], [320, 340]);
+  beispiele.push({ id: 'reale-spule-ein', steckbrief: 'f3.zeitkonstante', titel: N('Reale Spulen mit verschiedenem Widerstand', 'Bobines réelles de résistances différentes'),
+    text: N('Zwei gleiche Spulen mit 100 Ω und 200 Ω Wicklungswiderstand werden gleichzeitig eingeschaltet. Der größere Widerstand verkleinert den Endstrom und zugleich die Zeitkonstante τ = L/R.',
+      'Deux bobines identiques de résistances 100 Ω et 200 Ω sont mises sous tension en même temps. La plus grande résistance réduit le courant final et aussi la constante de temps τ = L/R.'),
+    frage: N('Warum steigt der Strom anfangs in beiden Zweigen gleich schnell an?', 'Pourquoi le courant croît-il au début aussi vite dans les deux branches ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-4, fenster: 0.06 }, ablauf: [{ t: 0.01, name: 'S1', aktion: 'klick' }], dauer: 0.02,
+    oszi: [{ name: 'L1', groesse: 'i' }, { name: 'L2', groesse: 'i' }],
+    soll: [{ name: 'L1', groesse: 'i', wert: 0.12 * (1 - e(-1)) }, { name: 'L2', groesse: 'i', wert: 0.06 * (1 - e(-2)) }] });
+}
+
+// ---------------------------------------------------------------- Schwingkreis, schwach gedämpft
+// L = 10 mH, C = 10 µF, R = 2 Ω: ω0 = 3162,3 1/s; δ = R/(2L) = 100 1/s; ω_d = √(ω0² − δ²) = 3160,7 1/s
+// erstes Maximum nach π/ω_d = 0,994 ms: u_C = 10 V · (1 + e^{−δπ/ω_d}) = 10 · (1 + 0,9054) = 19,05 V
+{
+  const a = aufbau('Schwach gedämpft');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 10 }), s1 = a.b('Schalter', 'S1', 180, 100), r1 = a.b('R', 'R1', 300, 100, { R: 2 });
+  const l1 = a.b('L', 'L1', 420, 100, { L: 0.01 }), c1 = a.b('C', 'C1', 540, 220, { C: 10e-6 }, 90);
+  a.d([g, 'a'], [80, 100], [s1, 'a']); a.d([s1, 'b'], [r1, 'a']); a.d([r1, 'b'], [l1, 'a']); a.d([l1, 'b'], [540, 100], [c1, 'a']); a.d([c1, 'b'], [540, 340], [80, 340], [g, 'b']);
+  const wd = Math.sqrt(1e7 - 100 ** 2);
+  beispiele.push({ id: 'schwingkreis-schwach', steckbrief: 'f3.schwingkreis', titel: N('Schwach gedämpfter Schwingkreis', 'Circuit oscillant faiblement amorti'),
+    text: N('Mit nur 2 Ω Dämpfung schwingt die Kondensatorspannung fast bis auf den doppelten Endwert und pendelt viele Perioden lang um 10 V. Die Hüllkurve fällt mit e^{−δt}.',
+      'Avec seulement 2 Ω d’amortissement, la tension du condensateur monte presque au double de la valeur finale et oscille pendant de nombreuses périodes autour de 10 V. L’enveloppe décroît en e^{−δt}.'),
+    frage: N('Nach welcher Zeit ist die Schwingung auf etwa 1/e abgeklungen?', 'Au bout de combien de temps l’oscillation est-elle réduite à environ 1/e ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-6, fenster: 0.03 }, ablauf: [{ t: 0.001, name: 'S1', aktion: 'klick' }], dauer: 0.001 + Math.PI / wd,
+    oszi: [{ name: 'C1', groesse: 'u' }, { name: 'L1', groesse: 'i' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: 10 * (1 + e(-100 * Math.PI / wd)), tol: 0.02 }, { name: 'L1', groesse: 'i', wert: 0, abs: 0.02 }] });
+}
+
+// ---------------------------------------------------------------- Aperiodischer Grenzfall
+// R = 2·√(L/C) = 2·√(0,01/10⁻⁵) = 63,25 Ω; δ = R/(2L) = ω0 = 3162,3 1/s
+// u_C = U · (1 − (1 + δt)·e^{−δt}); i = U/L · t · e^{−δt}. Bei t = 1/δ = 0,316 ms: u_C = 10 · (1 − 2/e) = 2,642 V; i = 1000 A/s · 0,316 ms · e^{−1} = 0,1163 A
+{
+  const a = aufbau('Grenzfall');
+  const Rg = 2 * Math.sqrt(0.01 / 10e-6), d = Rg / 0.02;
+  const g = a.b('UQ', 'G1', 80, 220, { U: 10 }), s1 = a.b('Schalter', 'S1', 180, 100), r1 = a.b('R', 'R1', 300, 100, { R: Rg });
+  const l1 = a.b('L', 'L1', 420, 100, { L: 0.01 }), c1 = a.b('C', 'C1', 540, 220, { C: 10e-6 }, 90);
+  a.d([g, 'a'], [80, 100], [s1, 'a']); a.d([s1, 'b'], [r1, 'a']); a.d([r1, 'b'], [l1, 'a']); a.d([l1, 'b'], [540, 100], [c1, 'a']); a.d([c1, 'b'], [540, 340], [80, 340], [g, 'b']);
+  beispiele.push({ id: 'grenzfall', steckbrief: 'f3.daempfung', titel: N('Aperiodischer Grenzfall', 'Régime critique'),
+    text: N('Mit R = 2·√(L/C) = 63,2 Ω erreicht die Kondensatorspannung ihren Endwert so schnell wie möglich, ohne überzuschwingen. Diese Dämpfung wählt man für Messwerke und Regelkreise.',
+      'Avec R = 2·√(L/C) = 63,2 Ω, la tension du condensateur atteint sa valeur finale le plus vite possible sans dépassement. On choisit cet amortissement pour les appareils de mesure et les boucles de régulation.'),
+    frage: N('Was ändert sich, wenn R1 auf 30 Ω verkleinert wird?', 'Que change une réduction de R1 à 30 Ω ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-6, fenster: 0.005 }, ablauf: [{ t: 0.001, name: 'S1', aktion: 'klick' }], dauer: 0.001 + 1 / d,
+    oszi: [{ name: 'C1', groesse: 'u' }, { name: 'L1', groesse: 'i' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: 10 * (1 - 2 * e(-1)), tol: 0.02 }, { name: 'L1', groesse: 'i', wert: 1000 / d * e(-1), tol: 0.02 }] });
+}
+
+// ---------------------------------------------------------------- Kriechfall (überdämpft)
+// R = 200 Ω: δ = 10 000 1/s > ω0 = 3162,3 1/s; s_{1,2} = −δ ± √(δ² − ω0²) = −513,2 1/s und −19 487 1/s
+// u_C = U · [1 − (s2·e^{s1·t} − s1·e^{s2·t})/(s2 − s1)]; bei t = 2 ms: u_C = 10 · (1 − 1,0270 · 0,3584) = 6,319 V
+// i = U/(L·(s1 − s2)) · (e^{s1·t} − e^{s2·t}) = 10/(0,01 · 18 974) · 0,3584 = 18,89 mA
+{
+  const a = aufbau('Kriechfall');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 10 }), s1 = a.b('Schalter', 'S1', 180, 100), r1 = a.b('R', 'R1', 300, 100, { R: 200 });
+  const l1 = a.b('L', 'L1', 420, 100, { L: 0.01 }), c1 = a.b('C', 'C1', 540, 220, { C: 10e-6 }, 90);
+  a.d([g, 'a'], [80, 100], [s1, 'a']); a.d([s1, 'b'], [r1, 'a']); a.d([r1, 'b'], [l1, 'a']); a.d([l1, 'b'], [540, 100], [c1, 'a']); a.d([c1, 'b'], [540, 340], [80, 340], [g, 'b']);
+  const w = Math.sqrt(1e8 - 1e7), p1 = -1e4 + w, p2 = -1e4 - w, t = 0.002;
+  beispiele.push({ id: 'kriechfall', steckbrief: 'f3.daempfung', titel: N('Kriechfall (überdämpft)', 'Régime apériodique (suramorti)'),
+    text: N('Bei starker Dämpfung schwingt der Kreis nicht mehr. Die Kondensatorspannung kriecht langsamer als im Grenzfall auf 10 V, der Strom hat nur einen einzigen Buckel.',
+      'Avec un fort amortissement, le circuit n’oscille plus. La tension du condensateur rampe vers 10 V plus lentement qu’en régime critique, le courant ne présente qu’une seule bosse.'),
+    frage: N('Warum ist der Kriechfall langsamer als der aperiodische Grenzfall?', 'Pourquoi le régime suramorti est-il plus lent que le régime critique ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 2e-6, fenster: 0.012 }, ablauf: [{ t: 0.001, name: 'S1', aktion: 'klick' }], dauer: 0.001 + t,
+    oszi: [{ name: 'C1', groesse: 'u' }, { name: 'L1', groesse: 'i' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: 10 * (1 - (p2 * e(p1 * t) - p1 * e(p2 * t)) / (p2 - p1)), tol: 0.02 },
+      { name: 'L1', groesse: 'i', wert: 10 / (0.01 * (p1 - p2)) * (e(p1 * t) - e(p2 * t)), tol: 0.02 }] });
+}
+
+// ---------------------------------------------------------------- Energie in Kondensator und Spule
+// Nach 1 s (10τ bzw. 100τ) eingeschwungen: u_C = 12 V, i_L = 12/100 = 0,12 A
+// W_C = ½·C·U² = ½ · 1 mF · 144 V² = 72 mJ; W_L = ½·L·I² = ½ · 1 H · 0,0144 A² = 7,2 mJ
+{
+  const a = aufbau('Energie C und L');
+  const g = a.b('UQ', 'G1', 80, 220, { U: 12 }), s1 = a.b('Schalter', 'S1', 180, 100);
+  const r1 = a.b('R', 'R1', 320, 160, { R: 100 }, 90), c1 = a.b('C', 'C1', 320, 280, { C: 1e-3 }, 90), r2 = a.b('R', 'R2', 460, 160, { R: 100 }, 90), l1 = a.b('L', 'L1', 460, 280, { L: 1 }, 90);
+  a.d([g, 'a'], [80, 100], [s1, 'a']); a.d([s1, 'b'], [460, 100], [r2, 'a']); a.d([320, 100], [r1, 'a']); a.d([r1, 'b'], [c1, 'a']); a.d([r2, 'b'], [l1, 'a']);
+  a.d([l1, 'b'], [460, 340], [80, 340], [g, 'b']); a.d([c1, 'b'], [320, 340]);
+  beispiele.push({ id: 'energie', steckbrief: 'f3.energie', titel: N('Energie in Kondensator und Spule', 'Énergie dans le condensateur et la bobine'),
+    text: N('Im eingeschwungenen Zustand speichert C1 bei 12 V die Energie ½·C·U² = 72 mJ im elektrischen Feld, L1 bei 0,12 A die Energie ½·L·I² = 7,2 mJ im Magnetfeld. Der Kondensator hält seine Energie nach dem Abschalten, die Spule gibt sie sofort wieder ab.',
+      'En régime établi, C1 stocke sous 12 V l’énergie ½·C·U² = 72 mJ dans le champ électrique, L1 avec 0,12 A l’énergie ½·L·I² = 7,2 mJ dans le champ magnétique. Le condensateur garde son énergie après l’ouverture, la bobine la restitue immédiatement.'),
+    frage: N('Wie ändern sich die beiden Energien, wenn die Quellenspannung verdoppelt wird?', 'Comment varient les deux énergies si la tension de la source est doublée ?'),
+    schaltung: a.fertig(), sim: { modus: 'zeit', dt: 1e-3, fenster: 1.2 }, ablauf: [{ t: 0, name: 'S1', aktion: 'klick' }], dauer: 1,
+    oszi: [{ name: 'C1', groesse: 'u' }, { name: 'L1', groesse: 'i' }],
+    soll: [{ name: 'C1', groesse: 'u', wert: 12 }, { name: 'L1', groesse: 'i', wert: 0.12 }, { name: 'R1', groesse: 'i', wert: 0, abs: 1e-4 }] });
+}
+
+// ================================================================ Bibliothek: Themen, Stufen, Stichworte, Reihenfolge
+const THEMEN = {
+  laden: N('Kondensator laden und entladen', 'Charge et décharge du condensateur'),
+  rc: N('RC-Schaltungen in der Praxis', 'Circuits RC en pratique'),
+  rechteck: N('RC- und RL-Glied am Rechteck', 'Circuits RC et RL en signal rectangulaire'),
+  rl: N('Spule ein- und ausschalten', 'Fermeture et ouverture sur une bobine'),
+  schwing: N('Schwingkreis und Energie', 'Circuit oscillant et énergie'),
+};
+const META = [
+  ['c-laden', 'laden', 1, ['Kondensator laden', 'Ladekurve', 'e-Funktion', 'Zeitkonstante', 'tau', '63 %']],
+  ['c-entladen', 'laden', 1, ['Kondensator entladen', 'Entladekurve', 'e-Funktion', 'Umschalter']],
+  ['c-laden-3tau', 'laden', 1, ['Ladekurve', '5 tau', 'voll geladen', 'Zeitkonstante', '95 %']],
+  ['tau-vergleich', 'laden', 2, ['Zeitkonstante', 'Vergleich', 'Kapazität', 'schneller laden']],
+  ['c-stromquelle', 'laden', 2, ['Konstantstrom', 'Stromquelle', 'linear laden', 'Rampe', 'Sägezahn']],
+  ['c-reihe', 'rc', 2, ['Kondensatoren in Reihe', 'Ersatzkapazität', 'Reihenschaltung C']],
+  ['c-parallel', 'rc', 1, ['Kondensatoren parallel', 'Ersatzkapazität', 'Kapazitäten addieren']],
+  ['rc-verzoegerung', 'rc', 2, ['Verzögerung', 'Zeitglied', 'Timer', 'Schwelle', 'Einschaltverzögerung']],
+  ['entladen-lampe', 'rc', 1, ['Entladen', 'Lampe', 'Goldcap', 'Pufferkondensator', 'nachleuchten']],
+  ['umladen', 'rc', 3, ['Umladen', 'Ladungsausgleich', 'Ladungserhaltung', 'Energieverlust']],
+  ['blitz', 'rc', 2, ['Blitzlicht', 'Blitz', 'Fotoblitz', 'Energiespeicher', 'Impulsentladung']],
+  ['rc-rechteck', 'rechteck', 2, ['Rechteck', 'Funktionsgenerator', 'RC-Glied', 'Laden und Entladen', 'PWM']],
+  ['integrierglied', 'rechteck', 3, ['Integrierglied', 'Tiefpass', 'Glättung', 'Dreieck', 'Mittelwert']],
+  ['differenzierglied', 'rechteck', 3, ['Differenzierglied', 'Hochpass', 'Nadelimpulse', 'Flanken', 'Koppelkondensator']],
+  ['rl-rechteck', 'rechteck', 2, ['Rechteck', 'RL-Glied', 'Spule', 'Funktionsgenerator', 'Stromverlauf']],
+  ['l-ein', 'rl', 1, ['Spule einschalten', 'Einschaltstrom', 'Selbstinduktion', 'Zeitkonstante L/R']],
+  ['spulen-reihe', 'rl', 2, ['Spulen in Reihe', 'Induktivitäten addieren', 'Ersatzinduktivität']],
+  ['reale-spule-ein', 'rl', 2, ['reale Spule', 'Wicklungswiderstand', 'Zeitkonstante', 'Endstrom']],
+  ['l-aus', 'rl', 2, ['Spule ausschalten', 'Freilauf', 'Abschaltspannung', 'Induktionsspannung']],
+  ['l-aus-spitze', 'rl', 3, ['Abschaltspitze', 'Überspannung', 'Funken', 'Relaisspule', 'Freilaufdiode']],
+  ['schwingkreis', 'schwing', 2, ['Schwingkreis', 'gedämpfte Schwingung', 'Überschwingen', 'LC']],
+  ['schwingkreis-schwach', 'schwing', 2, ['Schwingkreis', 'schwach gedämpft', 'Hüllkurve', 'Abklingen']],
+  ['grenzfall', 'schwing', 3, ['aperiodischer Grenzfall', 'kritische Dämpfung', 'ohne Überschwingen']],
+  ['kriechfall', 'schwing', 3, ['Kriechfall', 'überdämpft', 'aperiodisch', 'starke Dämpfung']],
+  ['energie', 'schwing', 1, ['Energie', 'Feldenergie', 'Kondensator', 'Spule', 'Energiespeicher']],
+];
+{
+  const nach = new Map(beispiele.map((b) => [b.id, b]));
+  if (nach.size !== META.length || META.some(([id]) => !nach.has(id))) throw new Error('f3: Bibliotheksliste unvollständig');
+  beispiele.length = 0;
+  for (const [id, th, stufe, stichworte] of META) beispiele.push(Object.assign(nach.get(id), { thema: THEMEN[th], stufe, stichworte }));
+}
+
 export default {
   id: 'f3', name: N('Schaltvorgänge', 'Régimes transitoires'),
   gruppen: [], bauteile: [], beispiele, steckbriefe,
