@@ -25,7 +25,10 @@ function transform(b) {
 // Beschriftung: waagrechte Zeichen oben/unten, senkrechte rechts daneben
 function beschriftung(b, def, bx, zeilen) {
   if (!zeilen.length) return '';
-  const breit = bx[2] - bx[0] >= bx[3] - bx[1];
+  // Lage aus den Anschlüssen: liegen sie übereinander (senkrechtes Zeichen), steht die Schrift rechts daneben
+  const pl = pinLage(b, def);
+  let breit = bx[2] - bx[0] >= bx[3] - bx[1];
+  if (pl.length >= 2) { const xs = pl.map((p) => p.x), ys = pl.map((p) => p.y); breit = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys); }
   let r = '';
   if (breit) {
     const cx = (bx[0] + bx[2]) / 2;
@@ -76,10 +79,10 @@ export function schaltungSvg(s, katalog, opt = {}) {
 export function svgDatei(s, katalog, grenzen, opt = {}) {
   const [x1, y1, x2, y2] = grenzen, w = x2 - x1, h = y2 - y1;
   const teile = schaltungSvg(s, katalog, { ...opt, exportiert: true, auswahl: new Set() });
-  const farbe = opt.farbe ?? '#000', grund = opt.grund ?? '#fff', strom = opt.strom ?? '#c2261f';
+  const farbe = opt.farbe ?? '#000', grund = opt.grund ?? '#fff';
   const stil = `svg{color:${farbe}}line,rect,circle,path,polyline,polygon,ellipse{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}`
     + `.fl{fill:currentColor}.tx,text{fill:currentColor;stroke:none;font-family:Helvetica,Arial,sans-serif}.bez{font-size:13px}.name{font-weight:600}.anzeige{font-weight:700}`
-    + `.knoten{fill:currentColor;stroke:none}.draht{stroke-width:2}.aktiv{stroke:${strom};color:${strom}}.leucht{fill:rgba(255,200,0,calc(var(--hell,0)))}`;
+    + `.knoten{fill:currentColor;stroke:none}.draht{stroke-width:2}.leucht{fill:rgba(255,200,0,calc(var(--hell,0)))}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x1} ${y1} ${w} ${h}" width="${w}" height="${h}">`
     + `<style>${stil}</style><rect x="${x1}" y="${y1}" width="${w}" height="${h}" style="fill:${grund};stroke:none"/>`
     + `<g>${teile.draehte}</g><g>${teile.bauteile}</g><g>${teile.punkte}</g></svg>`;

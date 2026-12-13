@@ -7,7 +7,7 @@ import { t, aktuelleSprache } from './texte.js';
 import { schuetze } from './formel.js';
 import { zeigerVon, polar, leistung, normWinkel } from './messwerte.js';
 import { ausZeiger } from './aktionen.js';
-import { farben, bereite, schoen, textMitIndex, pfeilCanvas } from './diagramm.js';
+import { farben, bereite, schoenFein, textMitIndex, pfeilCanvas } from './diagramm.js';
 import { zeigerZeit } from './oszi.js';
 
 let el = {};
@@ -68,7 +68,7 @@ export function zeichneZeiger() {
   const maxU = Math.max(0, ...liste.filter((x) => x.k.groesse === 'u').map((x) => Math.hypot(x.z.re, x.z.im)));
   const maxI = Math.max(0, ...liste.filter((x) => x.k.groesse === 'i').map((x) => Math.hypot(x.z.re, x.z.im)));
   const cx = zw / 2, cy = h / 2, rad = Math.max(20, Math.min(zw, h) / 2 - 34);
-  const mU = schoen(maxU || 1), mI = schoen(maxI || 1);           // Wert, der dem Radius entspricht
+  const mU = schoenFein((maxU || 1) * 1.05), mI = schoenFein((maxI || 1) * 1.05);           // Wert, der dem Radius entspricht
   // Achsen und Kreis
   ctx.strokeStyle = f.gitter; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(cx - rad - 10, cy); ctx.lineTo(cx + rad + 10, cy); ctx.moveTo(cx, cy - rad - 10); ctx.lineTo(cx, cy + rad + 10); ctx.stroke();
@@ -78,7 +78,8 @@ export function zeichneZeiger() {
   if (maxI) { ctx.fillText(`○ ≙ ${fmt(mI, 'A', 2, sp)}`, 6, ly); ly -= gr + 4; }
   if (maxU) ctx.fillText(`○ ≙ ${fmt(mU, 'V', 2, sp)}`, 6, ly);
   if (Z.drehend) { ctx.textAlign = 'right'; ctx.fillText(`ω·t = ${fmt(normWinkel((dreh * 180) / Math.PI), '°', 3, sp)}`, zw - 6, h - 8); }
-  // Zeiger (y nach oben)
+  // Zeiger (y nach oben); Beschriftungen weichen einander senkrecht aus
+  const belegt = [];
   for (const x of liste) {
     const { betrag, winkel } = polar(x.z), a = Math.atan2(x.z.im, x.z.re) + dreh;
     const l = (betrag / (x.k.groesse === 'u' ? mU : mI)) * rad, ex = cx + l * Math.cos(a), ey = cy - l * Math.sin(a);
@@ -86,11 +87,18 @@ export function zeichneZeiger() {
     if (x.k.groesse === 'i') ctx.setLineDash([7, 4]);
     pfeilCanvas(ctx, cx, cy, ex, ey, 10 + f.linie); ctx.setLineDash([]);
     if (Z.drehend) { ctx.globalAlpha = 0.5; ctx.setLineDash([2, 3]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(cx, ey); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
-    const lw = Z.bezug || Z.drehend ? normWinkel(winkel + (dreh * 180) / Math.PI) : winkel;
+    let lw = Z.bezug || Z.drehend ? normWinkel(winkel + (dreh * 180) / Math.PI) : winkel; if (Math.abs(lw) < 0.05) lw = 0;
     const txt = `${x.name} = ${fmt(betrag, x.k.groesse === 'u' ? 'V' : 'A', 3, sp)} ∠ ${fmt(lw, '°', 3, sp)}`;
-    ctx.textAlign = Math.cos(a) >= 0 ? 'left' : 'right'; ctx.textBaseline = 'middle';
-    const ox = Math.cos(a) >= 0 ? 8 : -8, oy = Math.sin(a) >= 0 ? -10 : 12;
-    textMitIndex(ctx, txt, Math.max(4, Math.min(zw - 4, ex + ox)), Math.max(gr, Math.min(h - gr, ey + oy)), gr);
+    const rechts = Math.cos(a) >= 0;
+    ctx.textAlign = rechts ? 'left' : 'right'; ctx.textBaseline = 'middle';
+    ctx.font = `${gr}px system-ui, sans-serif`; const tb = ctx.measureText(txt.replace(/_\{([^}]*)\}/g, '$1')).width;
+    const tx = Math.max(rechts ? 4 : tb + 4, Math.min(rechts ? zw - tb - 4 : zw - 4, ex + (rechts ? 8 : -8)));
+    let ty = Math.max(gr, Math.min(h - gr, ey + (Math.sin(a) >= 0 ? -10 : 12)));
+    const kasten = (y) => [rechts ? tx : tx - tb, y - gr * 0.7, rechts ? tx + tb : tx, y + gr * 0.7];
+    const stoesst = (y) => belegt.some((r) => { const k = kasten(y); return k[0] < r[2] && k[2] > r[0] && k[1] < r[3] && k[3] > r[1]; });
+    for (let n = 0; n < 12 && stoesst(ty); n++) ty += (Math.sin(a) >= 0 ? -1 : 1) * (gr * 1.4);
+    belegt.push(kasten(ty));
+    textMitIndex(ctx, txt, tx, ty, gr);
   }
   if (dreieck) zeichneDreieck(ctx, f, sp, gr, zw, 0, bz, h, dreieck);
 }

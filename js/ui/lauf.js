@@ -3,6 +3,7 @@ import { Simulation } from '../core/simulation.js';
 import { katalog } from '../bereiche/index.js';
 import { Z, an, melde } from './zustand.js';
 import { offenePins } from './geometrie.js';
+import { vorgabeKanaele } from './aktionen.js';
 
 export const TEMPI = [0.1, 0.25, 0.5, 1, 2, 5, 10];
 const amp = new Map();            // abklingender Höchstwert |i| je Bauteil (für die Einfärbung)
@@ -27,6 +28,7 @@ export function baue() {
 export function starte() {
   if (!Z.sim) baue();
   if (!Z.sim) return;
+  if (!Z.oszi.length || !Z.zeigerWahl.length) vorgabeKanaele();
   Z.laeuft = true; letzt = null;
   cancelAnimationFrame(rahmen); rahmen = requestAnimationFrame(bild);
   melde('lauf');

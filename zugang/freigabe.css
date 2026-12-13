@@ -1,0 +1,74 @@
+/* Freigabeseite: fürs iPhone gebaut (große Knöpfe, sichere Ränder), druckt den QR-Code groß. */
+:root { color-scheme: light dark; --blau: #1f6feb; --tief: #0f2236; --rot: #c62828; --gruen: #1b7f3b; --grau: #6b7785;
+  --flaeche: #f3f5f8; --karte: #fff; --text: #1b1b1b; --rand: #d5dbe2; }
+@media (prefers-color-scheme: dark) {
+  :root { --flaeche: #0d1420; --karte: #182231; --text: #e8edf3; --rand: #2c3a4d; --grau: #9aa7b4; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--flaeche); color: var(--text);
+  font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  padding: 0 max(12px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.kopf { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: center; background: var(--tief); color: #fff;
+  margin: 0 calc(-1 * max(12px, env(safe-area-inset-left))); padding: max(10px, env(safe-area-inset-top)) 14px 10px; }
+.kopf h1 { font-size: 19px; margin: 0; flex: 1; }
+button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 11px 14px; cursor: pointer;
+  background: #e3e9f0; color: #0f2236; min-height: 44px; }
+button:disabled { opacity: .5; }
+button.klein { padding: 6px 10px; min-height: 36px; font-size: 15px; background: #ffffff22; color: #fff; }
+button.haupt { background: var(--blau); color: #fff; }
+button.ja { background: var(--gruen); color: #fff; }
+button.nein { background: var(--rot); color: #fff; }
+button.leise { background: none; color: var(--blau); text-decoration: underline; padding: 8px 0; min-height: 0; }
+.karte { background: var(--karte); border: 1px solid var(--rand); border-radius: 14px; padding: 14px; margin: 14px 0; }
+.karte h2 { font-size: 18px; margin: 0 0 10px; }
+.zeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.zeile > .wachsen { flex: 1; min-width: 8em; }
+label { display: block; font-weight: 600; margin: 10px 0 4px; font-size: 15px; }
+input { width: 100%; font: inherit; padding: 10px; border: 2px solid var(--rand); border-radius: 10px; background: var(--karte); color: var(--text); }
+.hinweis { color: var(--grau); font-size: 14px; margin: 6px 0; }
+.meldung { min-height: 1.3em; margin: 10px 2px 0; font-weight: 600; }
+.meldung.fehler { color: var(--rot); }
+.alarm { margin: 12px 0 0; padding: 14px; border-radius: 12px; background: #ffb300; color: #111; font-weight: 700; font-size: 18px;
+  text-align: center; }
+.alarm.blinken { animation: blinken 1s ease-in-out 6; }
+@keyframes blinken { 50% { background: #ff6d00; transform: scale(1.02); } }
+@media (prefers-reduced-motion: reduce) { .alarm.blinken { animation: none; } }
+.anfrage { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--rand); }
+.anfrage:first-of-type { border-top: 0; }
+.anfrage .name { font-size: 20px; font-weight: 700; flex: 1; min-width: 6em; overflow-wrap: anywhere; }
+.anfrage .klasse { color: var(--grau); font-size: 14px; width: 100%; margin-top: -6px; }
+.anfrage button { flex: 1; min-width: 7.5em; min-height: 52px; font-size: 18px; }
+.einladung { border-top: 2px solid var(--rand); padding-top: 12px; margin-top: 12px; }
+.einladung:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+.einladung h3 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.marke { display: inline-block; font-size: 13px; padding: 2px 8px; border-radius: 99px; background: #e3e9f0; color: #0f2236; margin-left: 6px; vertical-align: middle; }
+.marke.wartet { background: #ffb300; }
+.marke.frei, .marke.offen { background: #c8e6c9; }
+.marke.abgelehnt, .marke.gesperrt, .marke.beendet, .marke.abgelaufen { background: #ffcdd2; }
+.gaeste { list-style: none; margin: 8px 0 0; padding: 0; }
+.gaeste li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px dashed var(--rand); }
+.gaeste li .name { flex: 1; min-width: 6em; font-weight: 600; overflow-wrap: anywhere; }
+.gaeste li button { padding: 6px 10px; min-height: 38px; font-size: 15px; }
+details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+
+/* QR-Code für den Beamer */
+.qr-ebene { position: fixed; inset: 0; z-index: 20; background: #fff; color: #000; overflow: auto; display: flex; align-items: center; justify-content: center; }
+.qr-ebene[hidden] { display: none; }
+.qr-blatt { text-align: center; padding: 16px; width: 100%; }
+.qr-blatt h2 { font-size: clamp(24px, 6vw, 56px); margin: 0 0 8px; }
+.qr-bild svg { width: min(88vw, 72vh); height: auto; display: block; margin: 0 auto; }
+.qr-hinweis { font-size: clamp(16px, 2.6vw, 28px); margin: 8px 0; }
+.qr-adresse { font-family: ui-monospace, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; color: #444; }
+.qr-knoepfe { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+.qr-knoepfe button { background: #e3e9f0; color: #0f2236; }
+
+@media print {
+  body { background: #fff; padding: 0; }
+  body > *:not(.qr-ebene) { display: none !important; }
+  .qr-ebene { position: static; display: block; }
+  .qr-knoepfe { display: none; }
+  .qr-bild svg { width: 17cm; max-height: 20cm; }
+  .qr-adresse { font-size: 9pt; }
+  @page { size: A4 portrait; margin: 1.2cm; }
+}

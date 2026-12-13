@@ -1,7 +1,7 @@
 // Datei: neu, öffnen, speichern (.wbe), Beispiele laden.
 import { bereiche, katalog } from '../bereiche/index.js';
 import { leer, pruefeFormat } from '../core/schaltung.js';
-import { Z, ersetze, hinweis, melde, speichereAuto } from './zustand.js';
+import { Z, ersetze, hinweis, melde, speichereAuto, setzeEinst } from './zustand.js';
 import { bereinigt } from './verlauf.js';
 import { t, nam } from './texte.js';
 import { kanaeleAusNamen, vorgabeKanaele } from './aktionen.js';
@@ -63,11 +63,24 @@ export function ladeBeispiel(berId, id, { fragen = true, lauf = true } = {}) {
   const s = structuredClone(bsp.schaltung); s.titel ||= nam(bsp.titel);
   uebernimm(s, { oszi: bsp.oszi ?? [], zeiger: bsp.zeiger ?? [], sim: bsp.sim ?? {} });
   if (!Z.oszi.length || !Z.zeigerWahl.length) vorgabeKanaele();
-  if (lauf) starte();
+  if (lauf) { starte(); passeAnsichtenAn(); }
   return true;
+}
+// Untere Ansichten passend zur Schaltung: Signalblöcke → Sprungantwort, Stufensignale → Taktplan,
+// analog → Oszilloskop, Wechselstrom → Zeiger (höchstens drei)
+export function passeAnsichtenAn() {
+  const sim = Z.sim; if (!sim) return;
+  const a = [];
+  const stufen = Z.s.bauteile.some((b) => katalog[b.typ]?.takt) && (sim.schaltwerk?.aktiv || sim.digital?.aktiv || !sim.analog);
+  if (sim.regel?.aktiv) a.push('sprung');
+  if (stufen) a.push('takt');
+  if (sim.analog && !(stufen && !sim.f && sim.modus !== 'zeit')) a.push('oszi');
+  if (sim.modus === 'wechsel') a.push('zeiger');
+  if (!a.length) a.push('oszi');
+  setzeEinst({ ansichten: ['oszi', 'zeiger', 'takt', 'sprung'].filter((x) => a.includes(x)).slice(0, 3), unten: true });
 }
 export function ladeSchaltung(s, opt = {}, { lauf = true } = {}) {
   uebernimm(structuredClone(s), opt);
   if (!Z.oszi.length || !Z.zeigerWahl.length) vorgabeKanaele();
-  if (lauf) starte();
+  if (lauf) { starte(); passeAnsichtenAn(); }
 }

@@ -33,6 +33,7 @@ function alles() { eigenschaften(); messwerte(); steckbrief(); beispiele(); }
 
 export function zeigeReiter(r) {
   Z.reiter = r;
+  if (r === 'messwerte') requestAnimationFrame(messwerte);
   el.wurzel.querySelectorAll('[data-reiter]').forEach((k) => k.setAttribute('aria-selected', k.dataset.reiter === r ? 'true' : 'false'));
   for (const x of REITER) el[x].hidden = x !== r;
 }
@@ -144,20 +145,20 @@ function messwerte() {
 export function messwertTabelle() {
   const sim = Z.sim, sp = aktuelleSprache();
   if (!sim) return `<p class="leise">${t('keineMesswerte')}</p>`;
-  const wechsel = sim.modus === 'wechsel';
-  const zeilen = []; let quelle = false, art = 'gleich';
+  const wechsel = sim.modus === 'wechsel', f = (v, e) => (v == null ? '–' : fmt(v, e, 3, sp));
+  // Wechselstrom: zwei schmale Tabellen (Spannung, Strom, Winkel | Leistungen), damit nichts abgeschnitten wird
+  const spalten = wechsel ? [[['U', 'U', 'V'], ['I', 'I', 'A'], ['φ', 'phi', '°']], [['P', 'P', 'W'], ['Q', 'Q', 'var'], ['S', 'S', 'VA'], ['cos φ', 'cos', '']]] : [[['U', 'U', 'V'], ['I', 'I', 'A'], ['P', 'P', 'W']]];
+  const daten = []; let quelle = false, art = 'gleich';
   for (const b of Z.s.bauteile) {
     const def = katalog[b.typ]; if (!zeigtWerte(def)) continue;
     const z = zeile(sim, b, def); if (!z) continue;
-    if (def.quelle) quelle = true; art = z.art;
-    const f = (v, e) => (v == null ? '–' : fmt(v, e, 3, sp));
-    zeilen.push(`<tr data-id="${b.id}"${Z.auswahl.has(b.id) ? ' class="gewaehlt"' : ''}><th>${schuetze(b.name ?? '')}</th><td>${f(z.U, 'V')}</td><td>${f(z.I, 'A')}</td><td>${f(z.P, 'W')}</td>`
-      + (wechsel ? `<td>${f(z.Q, 'var')}</td><td>${f(z.S, 'VA')}</td><td>${f(z.phi, '°')}</td><td>${z.cos == null ? '–' : fmt(z.cos, '', 3, sp)}</td>` : '') + '</tr>');
+    if (def.quelle) quelle = true; art = z.art; daten.push({ b, z });
   }
-  if (!zeilen.length) return `<p class="leise">${t('keineMesswerte')}</p>`;
-  const kopf = `<tr><th>${t('mwBauteil')}</th><th>U</th><th>I</th><th>P</th>${wechsel ? '<th>Q</th><th>S</th><th>φ</th><th>cos φ</th>' : ''}</tr>`;
-  return `<div class="tabelle-huelle"><table class="messwerte"><thead>${kopf}</thead><tbody>${zeilen.join('')}</tbody></table></div>`
-    + `<p class="leise klein">${art === 'eff' ? t('mwEff') : art === 'augen' ? t('mwAugen') : ''} ${quelle ? t('mwHinweisQuelle') : ''}</p>`;
+  if (!daten.length) return `<p class="leise">${t('keineMesswerte')}</p>`;
+  const tabellen = spalten.map((sp_) => `<div class="tabelle-huelle"><table class="messwerte"><thead><tr><th>${t('mwBauteil')}</th>${sp_.map(([k]) => `<th>${k}</th>`).join('')}</tr></thead><tbody>`
+    + daten.map(({ b, z }) => `<tr data-id="${b.id}"${Z.auswahl.has(b.id) ? ' class="gewaehlt"' : ''}><th>${schuetze(b.name ?? '')}</th>${sp_.map(([, g, e]) => `<td>${g === 'cos' ? (z.cos == null ? '–' : fmt(z.cos, '', 3, sp)) : f(z[g], e)}</td>`).join('')}</tr>`).join('')
+    + '</tbody></table></div>').join('');
+  return tabellen + `<p class="leise klein">${art === 'eff' ? t('mwEff') : art === 'augen' ? t('mwAugen') : ''} ${quelle ? t('mwHinweisQuelle') : ''}</p>`;
 }
 
 // ------------------------------------------------------------ Steckbrief

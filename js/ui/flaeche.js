@@ -49,7 +49,7 @@ export function baueFlaeche(wurzel) {
   s.addEventListener('pointercancel', abbruch);
   s.addEventListener('wheel', rad, { passive: false });
   s.addEventListener('contextmenu', (e) => { e.preventDefault(); kontext(e); });
-  s.addEventListener('dblclick', (e) => { if (folge) beendeFolge(); else { const id = e.target.closest?.('[data-id]')?.dataset.id; if (id) melde('reiter', 'eigenschaften'); } });
+  s.addEventListener('dblclick', (e) => { if (folge) beendeFolge(); else { const id = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-id]')?.dataset.id; if (id) melde('reiter', 'eigenschaften'); } });
   new ResizeObserver(() => { setzeAnsicht(); }).observe(wurzel);
   addEventListener('keydown', (e) => { if (e.code === 'Space' && !imFeld(e)) { if (!leertaste) { leertaste = true; el.wurzel.classList.add('schieben'); } e.preventDefault(); } });
   addEventListener('keyup', (e) => { if (e.code === 'Space') { leertaste = false; el.wurzel.classList.remove('schieben'); } });
@@ -88,7 +88,8 @@ export function zoome(f, sx, sy) {
 export function einpassen() {
   const r = el.svg.getBoundingClientRect(); if (!r.width || !r.height) return;
   const [x1, y1, x2, y2] = grenzen(Z.s, katalog, 60);
-  const z = Math.min(2.2, Math.max(0.2, Math.min(r.width / (x2 - x1), r.height / (y2 - y1))));
+  if (!Z.s.bauteile.length && !Z.s.draehte.length) { ansicht.z = 1; ansicht.x = r.width / 2; ansicht.y = r.height / 2; setzeAnsicht(); return; }
+  const z = Math.min(Math.max(1.6, r.width / 1100), Math.max(0.2, Math.min(r.width / (x2 - x1), r.height / (y2 - y1))));
   ansicht.z = z; ansicht.x = r.width / 2 - ((x1 + x2) / 2) * z; ansicht.y = r.height / 2 - ((y1 + y2) / 2) * z; setzeAnsicht();
 }
 function weltVon(e) { const r = el.svg.getBoundingClientRect(); return [(e.clientX - r.left - ansicht.x) / ansicht.z, (e.clientY - r.top - ansicht.y) / ansicht.z]; }
@@ -105,6 +106,7 @@ function fang(p, e) {
 // ------------------------------------------------------------ Zeiger
 function unten(e) {
   schliesseMenue();
+  if (e.button === 2) return;
   el.svg.setPointerCapture?.(e.pointerId);
   finger.set(e.pointerId, bildVon(e));
   if (finger.size === 2 && e.pointerType === 'touch') { brichAktionAb(); const [a, b] = [...finger.values()]; aktion = { art: 'zwei', a, b, ansicht: { ...ansicht } }; return; }
@@ -250,6 +252,7 @@ function tippeFolge(p, e) {
   if (f.pin || f.draht || punktAufDraht(f.punkt)) beendeFolge(); else zeichneOben();
 }
 const punktAufDraht = (q) => Z.s.draehte.some((d) => d.punkte.some((x, i) => i && aufStrecke(q, d.punkte[i - 1], x)));
+export const folgeAktiv = () => !!folge;
 export function beendeFolge() { const f = folge; folge = null; if (f && f.punkte.length >= 2) legeDraht(f.punkte); zeichneOben(); }
 export function brichFolgeAb() { const war = !!folge || !!aktion; folge = null; brichAktionAb(); return war; }
 
@@ -272,7 +275,7 @@ function schwebeAn(p, e) {
 
 // ------------------------------------------------------------ Kontextmenü
 function kontext(e, bidVorgabe) {
-  const bid = bidVorgabe ?? e.target.closest?.('[data-id]')?.dataset.id;
+  const bid = bidVorgabe ?? document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-id]')?.dataset.id;
   if (!bid) return;
   if (!Z.auswahl.has(bid)) waehle([bid]);
   const b = Z.s.bauteile.find((x) => x.id === bid), def = katalog[b?.typ]; if (!b) return;

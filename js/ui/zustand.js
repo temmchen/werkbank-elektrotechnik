@@ -9,7 +9,7 @@ export const Z = {
   auswahl: new Set(),             // Bauteil- und Draht-ids
   verlauf: new Verlauf(),
   einst: { sprache: 'de', thema: 'auto', beamer: false, potential: false, modus: 'auto', tempo: 1, unten: true,
-    ansichten: ['oszi', 'zeiger'], untenHoehe: 280, rechts: true, links: true },
+    ansichten: ['oszi', 'zeiger'], untenHoehe: 320, rechts: true, links: true },
   sim: null, laeuft: false, simOpt: {}, meldungLauf: [],
   oszi: [],                       // [{bid, groesse}]
   zeigerWahl: [],                 // [{bid, groesse}]

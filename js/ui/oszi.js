@@ -71,7 +71,7 @@ function kopf() {
     const span = el.wurzel.querySelector(`[data-achse="${a}"]`); span.hidden = !einheit;
     const k = span.querySelector('button'), inp = span.querySelector('input');
     k.textContent = `${einheit ?? ''}: ${skala[a].auto ? t('skalaAuto') : t('skalaFest')}`; k.setAttribute('aria-pressed', skala[a].auto ? 'true' : 'false');
-    if (document.activeElement !== inp) inp.value = fmt(skala[a].wert, (einheit ?? '') + '/div', 3, sp).replace(' ', ' ');
+    if (document.activeElement !== inp) inp.value = fmt(skala[a].wert, (einheit ?? '') + '/div', 3, sp);
     inp.setAttribute('aria-label', `${einheit}/div`);
   }
 }
@@ -118,8 +118,12 @@ export function zeichneOszi() {
   const teilung = {};
   for (const a of ['l', 'r', 'x']) {
     let m = 0; for (const k of d.kanaele) if (achse(k) === a) for (const y of k.v.y) m = Math.max(m, Math.abs(y));
-    teilung[a] = a !== 'x' && !skala[a].auto ? skala[a].wert : schoen((m || 1e-9) / (TEIL_Y / 2) * 1.02);
-    if (a !== 'x' && skala[a].auto) skala[a].wert = teilung[a];
+    teilung[a] = a !== 'x' && !skala[a].auto ? skala[a].wert : m > 1e-12 ? schoen(m / (TEIL_Y / 2) * 1.02) : (skala[a]?.wert ?? 1);
+    if (a !== 'x' && skala[a].auto && teilung[a] !== skala[a].wert) {
+      skala[a].wert = teilung[a];
+      const inp = el.wurzel.querySelector(`[data-skala="${a}"]`);
+      if (document.activeElement !== inp) inp.value = fmt(teilung[a], ((a === 'l' ? l : r) ?? '') + '/div', 3, sp);
+    }
   }
   const Y = (v, a) => (y0 + y1) / 2 - (v / (teilung[a] * TEIL_Y / 2)) * (bh / 2);
   // Achsenbeschriftung

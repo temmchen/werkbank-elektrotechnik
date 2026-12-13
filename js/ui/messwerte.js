@@ -14,7 +14,7 @@ export function zeile(sim, b, def) {
   const vz = def.quelle ? -1 : 1;
   if (sim.modus === 'wechsel') {
     const w = sim.wert(b.id); if (!w) return null;
-    const phi = def.quelle ? normWinkel(w.phi + 180) : w.phi;
+    const phi = w.phi;                     // Simulation liefert φ bei Quellen schon im Erzeugerpfeilsystem
     const ohne = w.u < 1e-12 || w.i < 1e-12;
     return { U: w.u, I: w.i, P: vz * w.p, Q: vz * w.q, S: w.s, phi: ohne ? null : phi, cos: ohne ? null : Math.cos((phi * Math.PI) / 180), art: 'eff' };
   }

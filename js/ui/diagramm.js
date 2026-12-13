@@ -25,6 +25,13 @@ export function schoen(x) {
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e;
 }
 
+// Feinere Stufung für Zeigermaßstäbe: 1; 1,2; 1,5; 2; 2,5; 3; 4; 5; 6; 8 · 10^n
+export function schoenFein(x) {
+  if (!(x > 0) || !Number.isFinite(x)) return 1;
+  const e = Math.pow(10, Math.floor(Math.log10(x))), m = x / e;
+  return ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((s) => m <= s + 1e-9) ?? 10) * e;
+}
+
 // Text mit Index: 'U_R1 = 5 V' → U mit tiefgestelltem R1
 export function textMitIndex(ctx, s, x, y, gr) {
   const teile = String(s).split(/_\{([^}]*)\}|_([A-Za-z0-9]+)/);

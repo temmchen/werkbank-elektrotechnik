@@ -14,6 +14,7 @@ const FORMEN = {
   reset: P('M4.5 12a7.5 7.5 0 1 0 2.2-5.3') + P('M4 4v4h4'),
   bauteile: P('M3 12h4M17 12h4') + '<rect x="7" y="8" width="10" height="8"/>',
   seite: '<rect x="3.5" y="4" width="17" height="16" rx="1.5"/>' + P('M14 4v16'),
+  auge: P('M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z') + '<circle cx="12" cy="12" r="3"/>',
   menue: P('M4 7h16M4 12h16M4 17h16'),
   auswahl: P('M5 3.5l12 7.5-5.5 1.5-2.5 5.5z'),
   draht: P('M4 18h6V6h10') + '<circle cx="4" cy="18" r="2"/><circle cx="20" cy="6" r="2"/>',
