@@ -1,9 +1,10 @@
 // Rohübersetzung der Steckbriefe DE → FR über den lokalen Sprachdienst (127.0.0.1:11434). Ergebnis wird gegengelesen.
-// Aufruf: node werkzeug/uebersetze.mjs [modell] [--alle]   – schreibt js/bereiche/steckbriefe.fr.js
+// Aufruf: node werkzeug/uebersetze.mjs <modell> [--alle]   – schreibt js/bereiche/steckbriefe.fr.js
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { steckbriefe } from '../js/bereiche/index.js';
 import alt from '../js/bereiche/steckbriefe.fr.js';
-const modell = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'qwen3:8b', alle = process.argv.includes('--alle');
+const modell = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : null, alle = process.argv.includes('--alle');
+if (!modell) { console.log('Modellname fehlt'); process.exit(1); }
 const glossar = existsSync('docs/GLOSSAR.md') ? readFileSync('docs/GLOSSAR.md', 'utf8') : '';
 const fr = { ...alt }; let n = 0, fehl = 0;
 const speichere = () => writeFileSync('js/bereiche/steckbriefe.fr.js', '// Französische Steckbriefe (Schlüssel → {titel, was, formel, verhalten, einsatz, fehler}); wird mit werkzeug/uebersetze.mjs ergänzt.\nexport default ' + JSON.stringify(fr, null, 1) + ';\n');
