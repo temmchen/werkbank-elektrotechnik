@@ -3,7 +3,7 @@
 // Kopie der Schaltung zum Speichern: ohne b.z, ohne leere Felder
 export function bereinigt(s) {
   return {
-    format: 'wbe', version: 1, titel: s.titel ?? '',
+    format: 'wbe', version: 1, titel: s.titel ?? '', ...(s.beschreibung ? { beschreibung: s.beschreibung } : {}),
     bauteile: s.bauteile.map(({ z, ...b }) => JSON.parse(JSON.stringify(b))),
     draehte: (s.draehte ?? []).map((d) => ({ id: d.id, punkte: d.punkte.map((p) => [p[0], p[1]]) })),
   };

@@ -2,7 +2,14 @@
 
 export const KANALFARBEN = ['--k1', '--k2', '--k3', '--k4', '--k5', '--k6', '--k7', '--k8'];
 
+// Umleitung für den Export: Die Zeichner malen dann in einen fremden Kontext (Bild in Druckgröße oder PDF-Aufzeichner)
+// mit eigener Größe und eigenen Farben. ziel = { ctx, w, h, farben? } oder null.
+let umleitung = null;
+export function leiteUm(ziel) { umleitung = ziel; }
+export const umgeleitet = () => !!umleitung;
+
 export function farben() {
+  if (umleitung?.farben) return umleitung.farben;
   const cs = getComputedStyle(document.documentElement), v = (n, s) => cs.getPropertyValue(n).trim() || s;
   return { grund: v('--flaeche', '#fff'), schrift: v('--schrift', '#111'), leise: v('--schrift-leise', '#555'), rand: v('--rand', '#bbb'),
     gitter: v('--gitter', 'rgba(128,128,128,.25)'), akzent: v('--akzent', '#1a5bc4'), kanal: KANALFARBEN.map((k, i) => v(k, ['#d4351c', '#1a5bc4', '#1e8a3a', '#a2489c'][i % 4])),
@@ -11,6 +18,7 @@ export function farben() {
 
 // Canvas auf Elementgröße und Gerätepixel bringen; liefert ctx in CSS-Pixeln
 export function bereite(canvas) {
+  if (umleitung) return { ctx: umleitung.ctx, w: umleitung.w, h: umleitung.h };
   const r = canvas.getBoundingClientRect(), f = devicePixelRatio || 1;
   const w = Math.max(1, Math.round(r.width * f)), h = Math.max(1, Math.round(r.height * f));
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }

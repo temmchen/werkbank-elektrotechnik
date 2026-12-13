@@ -4,8 +4,11 @@ import { Z, an, melde, setzeEinst, rueckgaengig, wiederholen } from './zustand.j
 import { t, aktuelleSprache } from './texte.js';
 import { symbol } from './symbole.js';
 import { zeigeMenue } from './menue.js';
-import { neu, oeffnen, speichern } from './datei.js';
-import { exportierePng, exportiereSvg, drucke } from './export.js';
+import { neu, oeffnen, speichern, speichernUnter, inBibliothekAblegen, oeffneZuletzt, darfVerwerfen } from './datei.js';
+import { drucke, zeigeExportDialog } from './export.js';
+import { oeffneBibliothek } from './bibliothek.js';
+import { zuletzt } from './wbe.js';
+import { vorfuehren, fuehrtVor, hatAblauf } from './ablauf.js';
 import { umschalten, schritt, zuruecksetzen, TEMPI, baue, istEchtzeit } from './lauf.js';
 import { einpassen } from './flaeche.js';
 import { schuetze } from './formel.js';
@@ -17,7 +20,7 @@ export function baueLeiste(wurzel) {
   el.wurzel = wurzel;
   baue_();
   an('sprache', baue_);
-  an('lauf', status); an('bild', zeit); an('schaltung', status); an('einst', status);
+  an('lauf', status); an('bild', zeit); an('schaltung', status); an('einst', status); an('datei', status); an('vorfuehrung', status);
 }
 function baue_() {
   const w = el.wurzel;
@@ -25,7 +28,11 @@ function baue_() {
     <div class="gruppe-l">
       ${k('links', 'bauteile', t('bauteile'), 'data-schmal')}
       <span class="marke">${t('titel')}</span>
+      <button type="button" class="ik betont" data-k="bibliothek" title="${t('bibliothek')} (B)" aria-label="${t('bibliothek')} (B)">${symbol('buch')}<span class="ik-text">${t('bibliothek')}</span></button>
       ${k('datei', 'menue', t('datei'), 'aria-haspopup="menu"')}
+      ${k('oeffnen', 'oeffnen', t('oeffnen') + ' (⌘O)', 'data-datei')}
+      ${k('speichern', 'speichern', t('speichern') + ' (⌘S)', 'data-datei')}
+      <span class="dok-titel" aria-live="polite"></span>
       ${k('zurueck', 'zurueck', t('rueckgaengig') + ' (⌘Z)')}
       ${k('vor', 'vor', t('wiederholen') + ' (⇧⌘Z)')}
     </div>
@@ -33,6 +40,7 @@ function baue_() {
       ${k('lauf', 'start', t('start') + ' (↵)', 'data-haupt')}
       ${k('schritt', 'schritt', t('schritt') + ' (.)')}
       ${k('reset', 'reset', t('zuruecksetzen'))}
+      ${k('vorfuehren', 'vorfuehren', t('vorfuehren'), 'hidden')}
       <label class="wahl" title="${t('tempo')}"><span class="nur-leser">${t('tempo')}</span><select data-w="tempo">${TEMPI.map((x) => `<option value="${x}">×${String(x).replace('.', ',')}</option>`).join('')}</select></label>
       <label class="wahl" title="${t('betriebsart')}"><span class="nur-leser">${t('betriebsart')}</span><select data-w="modus">${['auto', 'gleich', 'wechsel', 'zeit'].map((m) => `<option value="${m}">${t(m)}</option>`).join('')}</select></label>
       <span class="zeit" aria-live="off"></span>
@@ -45,10 +53,21 @@ function baue_() {
     </div>`;
   w.querySelector('[data-k="links"]').addEventListener('click', () => schublade('links'));
   w.querySelector('[data-k="rechts"]').addEventListener('click', () => schublade('rechts'));
-  w.querySelector('[data-k="datei"]').addEventListener('click', (e) => zeigeMenue(0, 0, [
-    { text: t('neu'), aktion: neu, kuerzel: '⌘N' }, { text: t('oeffnen'), aktion: oeffnen, kuerzel: '⌘O' }, { text: t('speichern'), aktion: speichern, kuerzel: '⌘S' },
-    { trenner: true }, { text: t('exportPng'), aktion: exportierePng }, { text: t('exportSvg'), aktion: exportiereSvg }, { text: t('drucken'), aktion: drucke, kuerzel: '⌘P' },
-  ], { anker: e.currentTarget }));
+  w.querySelector('[data-k="bibliothek"]').addEventListener('click', () => oeffneBibliothek());
+  w.querySelector('[data-k="oeffnen"]').addEventListener('click', oeffnen);
+  w.querySelector('[data-k="speichern"]').addEventListener('click', () => speichern());
+  w.querySelector('[data-k="vorfuehren"]').addEventListener('click', vorfuehren);
+  w.querySelector('[data-k="datei"]').addEventListener('click', (e) => {
+    const z = zuletzt();
+    zeigeMenue(0, 0, [
+      { text: t('neu'), aktion: neu, kuerzel: '⌥⌘N' }, { text: t('oeffnen'), aktion: oeffnen, kuerzel: '⌘O' },
+      { text: t('speichern'), aktion: () => speichern(), kuerzel: '⌘S' }, { text: t('speichernUnter'), aktion: speichernUnter, kuerzel: '⇧⌘S' },
+      { text: t('inBibliothek'), aktion: () => inBibliothekAblegen(), aus: !Z.s.bauteile.length },
+      { trenner: true }, { text: t('bibliothek'), aktion: () => oeffneBibliothek(), kuerzel: 'B' }, { text: t('meine'), aktion: () => oeffneBibliothek('meine') },
+      { trenner: true }, { text: t('exportDialog'), aktion: () => zeigeExportDialog(), kuerzel: '⌘E' }, { text: t('drucken'), aktion: () => drucke(), kuerzel: '⌘P' },
+      ...(z.length ? [{ trenner: true }, { titel: true, text: t('zuletzt') }, ...z.map((x) => ({ text: x.name, aktion: () => { if (darfVerwerfen()) { Z.geaendert = false; oeffneZuletzt(x); } } }))] : []),
+    ], { anker: e.currentTarget });
+  });
   w.querySelector('[data-k="hilfe"]').addEventListener('click', zeigeHilfe);
   w.querySelector('[data-k="zurueck"]').addEventListener('click', rueckgaengig);
   w.querySelector('[data-k="vor"]').addEventListener('click', wiederholen);
@@ -83,6 +102,15 @@ function status() {
   w.querySelector('[data-w="tempo"]').value = String(Z.einst.tempo);
   w.querySelector('[data-w="modus"]').value = Z.einst.modus;
   w.querySelector('[data-w="sprache"]').value = aktuelleSprache();
+  // Titel der Schaltung, ungespeicherte Änderungen mit Punkt
+  const dt = w.querySelector('.dok-titel'), titel = Z.s.titel || t('unbenannt'), offen = Z.geaendert && Z.s.bauteile.length > 0;
+  dt.textContent = (offen ? '● ' : '') + titel; dt.title = offen ? `${titel} – ${t('ungespeichert')}` : titel;
+  document.title = (offen ? '● ' : '') + titel + ' – ' + t('titel');
+  const vf = w.querySelector('[data-k="vorfuehren"]');
+  vf.hidden = !hatAblauf();
+  vf.setAttribute('aria-pressed', fuehrtVor() ? 'true' : 'false');
+  vf.title = t(fuehrtVor() ? 'vorfuehrenStop' : 'vorfuehren'); vf.setAttribute('aria-label', vf.title);
+  vf.querySelector('.ik-text').textContent = vf.title;
   zeit();
 }
 function zeit() {

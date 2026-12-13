@@ -1,5 +1,5 @@
 // Start der Werkbank: Zugang prüfen, Einstellungen, Aufbau der Oberfläche, Adressparameter, Tastaturkürzel.
-// Adressparameter: ?beispiel=<bereich>/<id> · ?probe=1 · ?thema=hell|dunkel · ?sprache=de|fr · ?beamer=1 · ?leer=1
+// Adressparameter: ?beispiel=<bereich>/<id> · ?bibliothek=1 · ?probe=1 · ?thema=hell|dunkel · ?sprache=de|fr · ?beamer=1 · ?leer=1
 import { pruefeZugang } from '../zugang/tor.js';
 import { Z, an, melde, ladeEinst, ladeAuto, rueckgaengig, wiederholen, ersetze } from './zustand.js';
 import { t, setzeSprache } from './texte.js';
@@ -9,8 +9,10 @@ import { baueFlaeche, zoome, einpassen, imFeld, setzeWerkzeug, setzePlatzieren, 
 import { baueSeitenleiste } from './seitenleiste.js';
 import { baueUnten } from './unten.js';
 import { drehe, spiegle, loesche, kopiere, einfuegen, ausschneiden, alleWaehlen } from './aktionen.js';
-import { neu, oeffnen, speichern, ladeBeispiel, ladeSchaltung } from './datei.js';
-import { drucke } from './export.js';
+import { neu, oeffnen, speichern, speichernUnter, ladeBeispiel, ladeSchaltung, installiereDateiwege, folgeSprache, erneuereBeispielBezug } from './datei.js';
+import { drucke, zeigeExportDialog } from './export.js';
+import { oeffneBibliothek, bibliothekOffen } from './bibliothek.js';
+import { fuehrtVor, beende as beendeVorfuehrung } from './ablauf.js';
 import { umschalten, schritt } from './lauf.js';
 import { PROBE } from './probe.js';
 
@@ -46,13 +48,13 @@ async function start() {
 
   an('einst', (teil = {}) => {
     wendeEinstAn();
-    if ('sprache' in teil) { setzeSprache(Z.einst.sprache); document.title = t('titel'); melde('sprache'); aktualisiereLeiste(); zeichne(); }
+    if ('sprache' in teil) { setzeSprache(Z.einst.sprache); folgeSprache(); melde('sprache'); aktualisiereLeiste(); zeichne(); melde('datei'); }
   });
   dunkelSystem.addEventListener('change', () => { wendeEinstAn(); melde('bild'); });
   an('hinweis', zeigeHinweis);
   document.querySelector('.schublade-schleier')?.addEventListener('click', () => html.removeAttribute('data-schublade'));
-  document.title = t('titel');
   tasten();
+  installiereDateiwege();
 
   // Schaltung: Adressparameter, sonst letzte Sitzung
   const bsp = q.get('beispiel');
@@ -61,11 +63,12 @@ async function start() {
   else if (!q.has('leer')) {
     const a = ladeAuto();
     if (a && a.s.bauteile.length) {
-      try { ersetze(a.s, { geaendert: true }); Z.simOpt = a.simOpt ?? {}; Z.oszi = (a.oszi ?? []).filter((k) => Z.s.bauteile.some((b) => b.id === k.bid)); Z.zeigerWahl = (a.zeiger ?? []).filter((k) => Z.s.bauteile.some((b) => b.id === k.bid)); melde('kanaele'); zeigeHinweis(t('autosaveGeladen')); requestAnimationFrame(einpassen); }
+      try { ersetze(a.s, { geaendert: true }); Z.simOpt = a.simOpt ?? {}; Z.oszi = (a.oszi ?? []).filter((k) => Z.s.bauteile.some((b) => b.id === k.bid)); Z.zeigerWahl = (a.zeiger ?? []).filter((k) => Z.s.bauteile.some((b) => b.id === k.bid)); erneuereBeispielBezug(a.beispiel); melde('kanaele'); zeigeHinweis(t('autosaveGeladen')); requestAnimationFrame(einpassen); }
       catch (e) { console.warn(e); }
     }
   }
-  melde('bild');
+  melde('bild'); melde('datei');
+  if (q.get('bibliothek') && q.get('bibliothek') !== '0') oeffneBibliothek();
   if (!Z.s.bauteile.length) requestAnimationFrame(() => { const r = document.getElementById('flaeche').getBoundingClientRect(); zoome(1, r.width / 2, r.height / 2); einpassen(); });
 }
 
@@ -78,6 +81,7 @@ function zeigeHinweis(text, dauer = 2600) {
 function tasten() {
   addEventListener('keydown', (e) => {
     if (imFeld(e)) { if (e.key === 'Escape') e.target.blur(); return; }
+    if (bibliothekOffen() || document.querySelector('.dialog-schleier')) return;   // eigene Tasten
     const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
     let ok = true;
     if (mod && k === 'z' && !e.shiftKey) rueckgaengig();
@@ -86,12 +90,15 @@ function tasten() {
     else if (mod && k === 'x') ausschneiden();
     else if (mod && k === 'v') einfuegen();
     else if (mod && k === 'a') alleWaehlen();
+    else if (mod && k === 's' && e.shiftKey) speichernUnter();
     else if (mod && k === 's') speichern();
+    else if (mod && k === 'e') zeigeExportDialog();
     else if (mod && k === 'o') oeffnen();
     else if (mod && k === 'p') drucke();
     else if (mod && e.altKey && k === 'n') neu();
     else if (mod) ok = false;
     else if (e.key === '?' || k === 'f1') zeigeHilfe();
+    else if (k === 'b' && !e.altKey) oeffneBibliothek();
     else if (k === 'r') drehe();
     else if (k === 'm') spiegle();
     else if (k === 'delete' || k === 'backspace') loesche();
@@ -104,7 +111,8 @@ function tasten() {
     else if (k === '-') { const r = document.getElementById('flaeche').getBoundingClientRect(); zoome(0.8, r.width / 2, r.height / 2); }
     else if (k === '0') einpassen();
     else if (k === 'escape') {
-      if (Z.platzieren) setzePlatzieren(null);
+      if (fuehrtVor()) beendeVorfuehrung(true);
+      else if (Z.platzieren) setzePlatzieren(null);
       else if (!brichFolgeAb()) { if (html.dataset.schublade) html.removeAttribute('data-schublade'); else { Z.auswahl.clear(); melde('auswahl'); } }
       aktualisiereLeiste();
     } else ok = false;

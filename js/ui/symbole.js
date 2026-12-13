@@ -28,6 +28,10 @@ const FORMEN = {
   oszi: '<rect x="3" y="4" width="18" height="16" rx="2"/>' + P('M5 14c2-6 3-6 4.5 0s3 6 4.5 0 3-6 5 0'),
   zeiger: '<circle cx="12" cy="12" r="8" stroke-dasharray="2 2.5"/>' + P('M12 12l6-5M14 7h4v4'),
   zu: P('M6 6l12 12M18 6L6 18'),
+  buch: P('M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z') + P('M20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z'),
+  stift: P('M4 20l1-4L16 5l3 3L8 19z') + P('M14 7l3 3'),
+  zurueckPfeil: P('M15 5l-7 7 7 7'),
+  vorfuehren: '<circle cx="12" cy="12" r="9"/>' + '<path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/>',
   ab: P('M6 9l6 6 6-6'), auf: P('M6 15l6-6 6 6'),
   hilfe: '<circle cx="12" cy="12" r="9"/>' + P('M9.3 9.4a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.3-2.7 4') + '<circle cx="12" cy="17.6" r="0.9" fill="currentColor" stroke="none"/>',
 };

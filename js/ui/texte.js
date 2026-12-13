@@ -8,7 +8,7 @@ export const TEXTE = {
     zugangFehlt: 'Kein Zugang. Bitte anmelden.',
     // Leiste
     datei: 'Datei', neu: 'Neu', oeffnen: 'Öffnen …', speichern: 'Speichern', exportPng: 'Bild (PNG)', exportSvg: 'Zeichnung (SVG)',
-    drucken: 'Druckansicht (A4)', rueckgaengig: 'Rückgängig', wiederholen: 'Wiederholen',
+    drucken: 'Drucken …', rueckgaengig: 'Rückgängig', wiederholen: 'Wiederholen',
     start: 'Start', pause: 'Pause', schritt: 'Schritt', zuruecksetzen: 'Zurücksetzen', tempo: 'Tempo', echtzeit: 'Echtzeit',
     betriebsart: 'Betriebsart', auto: 'automatisch', gleich: 'Gleichstrom', wechsel: 'Wechselstrom (Zeiger)', zeit: 'Zeitverlauf',
     sprache: 'Sprache', ansicht: 'Ansicht', thema: 'Farben', themaAuto: 'wie System', hell: 'hell', dunkel: 'dunkel',
@@ -55,11 +55,39 @@ export const TEXTE = {
     m_algebraische_schleife: 'Signalfluss ohne Verzögerung im Kreis (algebraische Schleife).',
     m_unbekannt: 'Hinweis der Rechnung: {0}',
     // Datei
-    gespeichert: 'Gespeichert.', geoeffnet: 'Geöffnet: {0}', dateiFehler: 'Die Datei ist keine Werkbank-Datei.',
+    gespeichert: 'Gespeichert.', geoeffnet: 'Geöffnet: {0}', dateiFehler: 'Die Datei ist beschädigt oder kein gültiges JSON: {0}',
     autosaveGeladen: 'Letzte Sitzung wiederhergestellt.', unbekannterTyp: 'Unbekanntes Bauteil: {0}',
     beispielFehlt: 'Beispiel nicht gefunden: {0}', unbenannt: 'Schaltung',
     druckTitel: 'Schaltung', druckMesswerte: 'Messwerte', druckDiagramme: 'Diagramme', druckStand: 'Stand der Simulation: t = {0}, Betriebsart: {1}',
     kontext: 'Aktionen', schliessen: 'Schließen',
+    // Bibliothek
+    bibliothek: 'Bibliothek', bibOeffnen: 'Bibliothek öffnen', bibSuche: 'Suchen: Titel, Stichwort, Bauteil … (mehrere Wörter = alle)',
+    bibStufe: 'Stufe', stufe: 'Stufe', stufe1: 'Grundlagen', stufe2: 'Aufbau', stufe3: 'Vertiefung', favoriten: 'Favoriten', favorit: 'Favorit',
+    sortierung: 'Sortierung', sortReihe: 'Reihenfolge', sortName: 'Name', mehrfach: 'Auswählen', bibGliederung: 'Bereiche und Themen',
+    bibAlle: 'Alle Beispiele', meine: 'Meine Schaltungen', treffer: '{0} Einträge', alsPdfAlle: 'Diese {0} als PDF', bibKeine: 'Nichts gefunden. Suchwörter oder Filter ändern.',
+    gewaehlt: '{0} gewählt', alleWaehlen: 'Alle wählen', alsPdf: 'Als PDF (eine Seite je Schaltung)', fertig: 'Fertig', waehlen: 'Wählen',
+    ablegen: 'Aktuelle Schaltung ablegen', ablegenName: 'Name der Schaltung in der Bibliothek:', sammelSichern: 'Alle sichern (eine Datei)', importieren: 'Importieren …',
+    meineLeer: 'Noch keine eigenen Schaltungen. „Speichern“ oder „Aktuelle Schaltung ablegen“ legt sie hier ab.',
+    oeffnenStarten: 'Öffnen und starten', oeffnenNur: 'Öffnen', umbenennen: 'Umbenennen', alsDatei: 'Als .wbe-Datei sichern', loeschenKurz: 'Löschen',
+    loeschenFrage: '„{0}“ aus „Meine Schaltungen“ löschen?', zuletzt: 'Zuletzt geöffnet', zuletztLeer: 'Noch nichts geöffnet.', zurueck: 'Zurück',
+    alsBildPdf: 'Als Bild/PDF exportieren', frageWas: 'Was passiert, wenn …?', bauteileListe: 'Bauteile', stichworte: 'Stichworte', allgemein: 'Allgemein',
+    sammelDateiname: 'Meine-Schaltungen', importiert: '{0} Schaltungen in „Meine Schaltungen“ übernommen.', abgelegt: 'In „Meine Schaltungen“ abgelegt.',
+    beschreibung: 'Beschreibung',
+    vorfuehren: 'Ablauf vorführen', vorfuehrenStop: 'Vorführung beenden', vorfuehrungLaeuft: 'Der Ablauf wird vorgeführt …', vorfuehrungAbbruch: 'Vorführung abgebrochen.', vorfuehrungFertig: 'Vorführung beendet.',
+    // Export
+    exportDialog: 'Exportieren …', exportTitel: 'Exportieren', exFormat: 'Format', exZugeschnitten: 'nur Schaltung, zugeschnitten', exPapier: 'Papier',
+    hoch: 'hoch', quer: 'quer', exInhalt: 'Inhalt', exSchaltung: 'Schaltung', exTitel: 'Titel und Beschreibung', exSchriftfeld: 'Schriftfeld',
+    sfTitel: 'Titel', sfDatum: 'Datum', sfName: 'Name', sfKlasse: 'Klasse',
+    exNurImLauf: 'Messwerte und Diagramme gibt es, sobald die Simulation gelaufen ist.', exNurAktuell: 'Messwerte und Diagramme nur für die geöffnete Schaltung.',
+    exDarstellung: 'Darstellung', exFarbe: 'Farbe', exSw: 'Schwarz-Weiß', exNormal: 'Linien normal', exKraeftig: 'Linien kräftig', exRaster: 'Raster',
+    exWerte: 'Werte neben den Zeichen', exLauf: 'Einfärbung aus dem Lauf', exVorschau: 'Vorschau der Seite', druckenKurz: 'Drucken', abbrechen: 'Abbrechen',
+    exportieren: 'Exportieren', exMassstab: 'Schaltung {0} %', exSeiten: '{0} Seiten', exGeteilt: 'Schaltung auf zwei Seiten geteilt',
+    exKlein: 'Hinweis: Schaltung kleiner als {0} %', exSammelInfo: '{0} Schaltungen, eine je Seite', pngVerkleinert: 'Das Bild war für dieses Gerät zu groß und wurde verkleinert.',
+    teil: 'Teil', sammelTitel: 'Arbeitsmappe', sammelExport: 'Sammel-PDF ({0} Schaltungen)', sammelFertig: 'PDF mit {0} Seiten erstellt.',
+    exportFertig: 'Export erstellt.', exportFehler: 'Der Export ist fehlgeschlagen.',
+    // Datei
+    speichernUnter: 'Speichern unter …', dateiTyp: 'Werkbank-Schaltung', zwischenablage: 'Zwischenablage', inBibliothek: 'In „Meine Schaltungen“ ablegen',
+    dateiFremd: 'Keine Werkbank-Datei: {0}', dateiLeer: 'Die Datei ist leer: {0}', ungespeichert: 'ungespeicherte Änderungen',
     // Steckbriefe als Liste, Hilfe
     sbSuche: 'Steckbrief suchen …', sbAlle: 'Alle Steckbriefe', sbKeineTreffer: 'Kein Steckbrief gefunden.', sbBauteile: 'Bauteile', sbThemen: 'Themen',
     hilfe: 'Hilfe', hilfeTitel: 'Kurzanleitung', kuerzel: 'Tastenkürzel',
@@ -71,16 +99,16 @@ export const TEXTE = {
       + 'Messwerte stehen rechts; Oszilloskop und Zeigerdiagramm unten (Kanäle über das Bauteil hinzufügen).|'
       + 'Langes Drücken oder Rechtsklick auf ein Bauteil öffnet das Menü (Drehen, Spiegeln, Kanäle).|'
       + 'Ansicht: Zoomen mit zwei Fingern, Rad oder +/−; „Einpassen“ (0) zeigt die ganze Schaltung.|'
-      + 'Beispiele und Steckbriefe findest du in den Reitern rechts.|'
-      + 'Datei: Speichern legt eine .wbe-Datei ab; die letzte Sitzung bleibt im Browser erhalten.',
-    hilfeKuerzel: '↵|Start / Pause;.|Ein Schritt;R|Drehen;M|Spiegeln;W|Draht ein/aus;Entf|Löschen;⌘Z / ⇧⌘Z|Rückgängig / Wiederholen;⌘C / ⌘V|Kopieren / Einfügen;⌘S / ⌘O|Speichern / Öffnen;0|Einpassen;+ / −|Zoomen;Leertaste|Fläche verschieben;Esc|Abbrechen',
+      + 'Bibliothek (B): alle Beispiele mit Suche, Vorschau, Favoriten und „Meine Schaltungen“; Steckbriefe rechts.|'
+      + 'Speichern (⌘S) legt eine .wbe-Datei ab und merkt sie unter „Meine Schaltungen“; .wbe-Dateien lassen sich aufs Fenster ziehen. Exportieren (⌘E): PNG, SVG, PDF in A4/A3.',
+    hilfeKuerzel: '↵|Start / Pause;.|Ein Schritt;R|Drehen;M|Spiegeln;W|Draht ein/aus;Entf|Löschen;⌘Z / ⇧⌘Z|Rückgängig / Wiederholen;⌘C / ⌘V|Kopieren / Einfügen;⌘S / ⌘O|Speichern / Öffnen;⇧⌘S|Speichern unter;⌘E|Exportieren;⌘P|Drucken;B|Bibliothek;0|Einpassen;+ / −|Zoomen;Leertaste|Fläche verschieben;Esc|Abbrechen',
   },
   fr: {
     titel: 'Atelier d’électrotechnique',
     laden: 'Chargement de l’atelier …',
     zugangFehlt: 'Pas d’accès. Veuillez vous connecter.',
     datei: 'Fichier', neu: 'Nouveau', oeffnen: 'Ouvrir …', speichern: 'Enregistrer', exportPng: 'Image (PNG)', exportSvg: 'Dessin (SVG)',
-    drucken: 'Aperçu avant impression (A4)', rueckgaengig: 'Annuler', wiederholen: 'Rétablir',
+    drucken: 'Imprimer …', rueckgaengig: 'Annuler', wiederholen: 'Rétablir',
     start: 'Démarrer', pause: 'Pause', schritt: 'Pas', zuruecksetzen: 'Réinitialiser', tempo: 'Vitesse', echtzeit: 'Temps réel',
     betriebsart: 'Mode de calcul', auto: 'automatique', gleich: 'Courant continu', wechsel: 'Courant alternatif (phaseurs)', zeit: 'Régime temporel',
     sprache: 'Langue', ansicht: 'Affichage', thema: 'Couleurs', themaAuto: 'comme le système', hell: 'clair', dunkel: 'sombre',
@@ -121,11 +149,39 @@ export const TEXTE = {
     m_digital_schwingt: 'Le circuit logique oscille (pas d’état stable).',
     m_algebraische_schleife: 'Boucle de signal sans retard (boucle algébrique).',
     m_unbekannt: 'Remarque du calcul : {0}',
-    gespeichert: 'Enregistré.', geoeffnet: 'Ouvert : {0}', dateiFehler: 'Ce fichier n’est pas un fichier de l’atelier.',
+    gespeichert: 'Enregistré.', geoeffnet: 'Ouvert : {0}', dateiFehler: 'Le fichier est endommagé ou n’est pas du JSON valable : {0}',
     autosaveGeladen: 'Dernière session restaurée.', unbekannterTyp: 'Composant inconnu : {0}',
     beispielFehlt: 'Exemple introuvable : {0}', unbenannt: 'Schéma',
     druckTitel: 'Schéma', druckMesswerte: 'Mesures', druckDiagramme: 'Diagrammes', druckStand: 'État de la simulation : t = {0}, mode : {1}',
     kontext: 'Actions', schliessen: 'Fermer',
+    // Bibliothèque
+    bibliothek: 'Bibliothèque', bibOeffnen: 'Ouvrir la bibliothèque', bibSuche: 'Chercher : titre, mot-clé, composant … (plusieurs mots = tous)',
+    bibStufe: 'Niveau', stufe: 'Niveau', stufe1: 'Bases', stufe2: 'Approfondissement', stufe3: 'Expert', favoriten: 'Favoris', favorit: 'Favori',
+    sortierung: 'Tri', sortReihe: 'Ordre', sortName: 'Nom', mehrfach: 'Sélectionner', bibGliederung: 'Domaines et thèmes',
+    bibAlle: 'Tous les exemples', meine: 'Mes schémas', treffer: '{0} entrées', alsPdfAlle: 'Ces {0} en PDF', bibKeine: 'Aucun résultat. Modifier les mots ou les filtres.',
+    gewaehlt: '{0} sélectionné(s)', alleWaehlen: 'Tout sélectionner', alsPdf: 'En PDF (un schéma par page)', fertig: 'Terminé', waehlen: 'Sélectionner',
+    ablegen: 'Ranger le schéma actuel', ablegenName: 'Nom du schéma dans la bibliothèque :', sammelSichern: 'Tout sauvegarder (un fichier)', importieren: 'Importer …',
+    meineLeer: 'Pas encore de schémas personnels. « Enregistrer » ou « Ranger le schéma actuel » les place ici.',
+    oeffnenStarten: 'Ouvrir et démarrer', oeffnenNur: 'Ouvrir', umbenennen: 'Renommer', alsDatei: 'Sauvegarder en fichier .wbe', loeschenKurz: 'Supprimer',
+    loeschenFrage: 'Supprimer « {0} » de « Mes schémas » ?', zuletzt: 'Ouverts récemment', zuletztLeer: 'Rien d’ouvert pour l’instant.', zurueck: 'Retour',
+    alsBildPdf: 'Exporter en image/PDF', frageWas: 'Que se passe-t-il si … ?', bauteileListe: 'Composants', stichworte: 'Mots-clés', allgemein: 'Général',
+    sammelDateiname: 'Mes-schemas', importiert: '{0} schémas ajoutés à « Mes schémas ».', abgelegt: 'Rangé dans « Mes schémas ».',
+    beschreibung: 'Description',
+    vorfuehren: 'Démonstration', vorfuehrenStop: 'Arrêter la démonstration', vorfuehrungLaeuft: 'Démonstration de la séquence …', vorfuehrungAbbruch: 'Démonstration interrompue.', vorfuehrungFertig: 'Démonstration terminée.',
+    // Export
+    exportDialog: 'Exporter …', exportTitel: 'Exporter', exFormat: 'Format', exZugeschnitten: 'schéma seul, recadré', exPapier: 'Papier',
+    hoch: 'portrait', quer: 'paysage', exInhalt: 'Contenu', exSchaltung: 'Schéma', exTitel: 'Titre et description', exSchriftfeld: 'Cartouche',
+    sfTitel: 'Titre', sfDatum: 'Date', sfName: 'Nom', sfKlasse: 'Classe',
+    exNurImLauf: 'Mesures et diagrammes sont disponibles dès que la simulation a tourné.', exNurAktuell: 'Mesures et diagrammes seulement pour le schéma ouvert.',
+    exDarstellung: 'Présentation', exFarbe: 'Couleur', exSw: 'Noir et blanc', exNormal: 'Traits normaux', exKraeftig: 'Traits épais', exRaster: 'Grille',
+    exWerte: 'Valeurs à côté des symboles', exLauf: 'Coloration de la simulation', exVorschau: 'Aperçu de la page', druckenKurz: 'Imprimer', abbrechen: 'Annuler',
+    exportieren: 'Exporter', exMassstab: 'Schéma {0} %', exSeiten: '{0} pages', exGeteilt: 'Schéma partagé sur deux pages',
+    exKlein: 'Remarque : schéma réduit à moins de {0} %', exSammelInfo: '{0} schémas, un par page', pngVerkleinert: 'L’image était trop grande pour cet appareil et a été réduite.',
+    teil: 'Partie', sammelTitel: 'Classeur', sammelExport: 'PDF groupé ({0} schémas)', sammelFertig: 'PDF de {0} pages créé.',
+    exportFertig: 'Export créé.', exportFehler: 'L’export a échoué.',
+    // Fichier
+    speichernUnter: 'Enregistrer sous …', dateiTyp: 'Schéma de l’atelier', zwischenablage: 'Presse-papiers', inBibliothek: 'Ranger dans « Mes schémas »',
+    dateiFremd: 'Pas un fichier de l’atelier : {0}', dateiLeer: 'Le fichier est vide : {0}', ungespeichert: 'modifications non enregistrées',
     // Fiches en liste, aide
     sbSuche: 'Chercher une fiche …', sbAlle: 'Toutes les fiches', sbKeineTreffer: 'Aucune fiche trouvée.', sbBauteile: 'Composants', sbThemen: 'Thèmes',
     hilfe: 'Aide', hilfeTitel: 'Mode d’emploi', kuerzel: 'Raccourcis clavier',
@@ -137,9 +193,9 @@ export const TEXTE = {
       + 'Les mesures sont à droite ; oscilloscope et diagramme vectoriel en bas (ajouter des voies depuis le composant).|'
       + 'Appui long ou clic droit sur un composant : menu (tourner, retourner, voies).|'
       + 'Vue : zoomer à deux doigts, avec la molette ou +/− ; « Ajuster » (0) montre tout le schéma.|'
-      + 'Exemples et fiches se trouvent dans les onglets à droite.|'
-      + 'Fichier : Enregistrer crée un fichier .wbe ; la dernière session reste dans le navigateur.',
-    hilfeKuerzel: '↵|Démarrer / Pause;.|Un pas;R|Tourner;M|Retourner;W|Fil oui/non;Suppr|Supprimer;⌘Z / ⇧⌘Z|Annuler / Rétablir;⌘C / ⌘V|Copier / Coller;⌘S / ⌘O|Enregistrer / Ouvrir;0|Ajuster;+ / −|Zoomer;Espace|Déplacer la surface;Échap|Annuler',
+      + 'Bibliothèque (B) : tous les exemples avec recherche, aperçu, favoris et « Mes schémas » ; fiches à droite.|'
+      + 'Enregistrer (⌘S) crée un fichier .wbe et le range dans « Mes schémas » ; on peut glisser des fichiers .wbe sur la fenêtre. Exporter (⌘E) : PNG, SVG, PDF en A4/A3.',
+    hilfeKuerzel: '↵|Démarrer / Pause;.|Un pas;R|Tourner;M|Retourner;W|Fil oui/non;Suppr|Supprimer;⌘Z / ⇧⌘Z|Annuler / Rétablir;⌘C / ⌘V|Copier / Coller;⌘S / ⌘O|Enregistrer / Ouvrir;⇧⌘S|Enregistrer sous;⌘E|Exporter;⌘P|Imprimer;B|Bibliothèque;0|Ajuster;+ / −|Zoomer;Espace|Déplacer la surface;Échap|Annuler',
   },
 };
 

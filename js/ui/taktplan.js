@@ -2,7 +2,7 @@
 import { fmt } from '../core/einheit.js';
 import { Z, an } from './zustand.js';
 import { t, aktuelleSprache } from './texte.js';
-import { farben, bereite, schoen } from './diagramm.js';
+import { farben, bereite, schoen, umgeleitet } from './diagramm.js';
 import { istEchtzeit } from './lauf.js';
 
 let el = {};
@@ -17,7 +17,7 @@ export function baueTaktplan(wurzel) {
 export const spanne = (sim) => (istEchtzeit(sim) ? Math.max(10, sim.fenster) : sim.fenster);
 
 export function zeichneTaktplan() {
-  if (!el.canvas || el.wurzel.closest('[hidden]')) return;
+  if (!el.canvas || (!umgeleitet() && el.wurzel.closest('[hidden]'))) return;
   const { ctx, w, h } = bereite(el.canvas), f = farben(), sp = aktuelleSprache(), gr = f.schriftGr, sim = Z.sim;
   const spuren = sim?.schreiber.spuren() ?? [];
   el.leer.textContent = !sim ? t('simAus') : spuren.length ? '' : t('keineSpuren');

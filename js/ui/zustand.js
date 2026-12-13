@@ -59,7 +59,7 @@ let zeitAuto = null;
 export function speichereAuto() {
   clearTimeout(zeitAuto);
   zeitAuto = setTimeout(() => {
-    try { localStorage.setItem(AUTO, JSON.stringify({ s: bereinigt(Z.s), oszi: Z.oszi, zeiger: Z.zeigerWahl, simOpt: Z.simOpt })); } catch { /* voll oder gesperrt */ }
+    try { localStorage.setItem(AUTO, JSON.stringify({ s: bereinigt(Z.s), oszi: Z.oszi, zeiger: Z.zeigerWahl, simOpt: Z.simOpt, beispiel: Z.beispielRef ?? null })); } catch { /* voll oder gesperrt */ }
   }, 300);
 }
 export function ladeAuto() {

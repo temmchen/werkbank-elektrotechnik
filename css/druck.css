@@ -1,22 +1,13 @@
-/* druck.css – Druckansicht „ein A4-Blatt“ (js/ui/export.js legt #druck an): Schaltung, Messwerte, Diagramme. */
+/* druck.css – Druck: js/ui/export.js legt #druck mit fertigen Seiten (SVG in Millimetern) an und setzt dazu
+   @page in der passenden Größe (A4/A3, hoch/quer). Ohne Druckansicht wird nur die Arbeitsfläche gedruckt. */
 @media screen { #druck { display: none !important; } }
 @media print {
-  @page { size: A4 portrait; margin: 12mm; }
   html, body { height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important; }
-  html.druckt #app, html.druckt #hinweis, html.druckt .menue { display: none !important; }
-  #druck { display: block; font: 10pt/1.35 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #000; max-height: 271mm; overflow: hidden; }
-  #druck h1 { font-size: 15pt; margin: 0 0 4mm; }
-  #druck h2 { font-size: 11pt; margin: 4mm 0 2mm; }
-  #druck .druck-schaltung svg { display: block; width: 100%; height: auto; max-height: 120mm; }
-  #druck .druck-stand { color: #333; margin: 2mm 0; }
-  #druck table { border-collapse: collapse; width: 100%; font-size: 8.5pt; font-variant-numeric: tabular-nums; }
-  #druck th, #druck td { border-bottom: 0.3pt solid #999; padding: 1mm 1.5mm; text-align: right; }
-  #druck th:first-child { text-align: left; }
-  #druck .leise { color: #444; }
-  #druck .druck-bilder { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
-  #druck figure { margin: 0; break-inside: avoid; }
-  #druck figure img { width: 100%; height: auto; max-height: 60mm; object-fit: contain; border: 0.3pt solid #999; }
-  #druck figcaption { font-size: 8pt; color: #333; }
+  html.druckt body > *:not(#druck) { display: none !important; }
+  #druck { display: block; margin: 0; padding: 0; }
+  #druck .druck-blatt { break-after: page; page-break-after: always; line-height: 0; overflow: hidden; }
+  #druck .druck-blatt:last-child { break-after: auto; page-break-after: auto; }
+  #druck .druck-blatt svg { display: block; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   /* direkter Druck ohne Druckansicht: nur die Arbeitsfläche */
   html:not(.druckt) .leiste, html:not(.druckt) .links, html:not(.druckt) .rechts, html:not(.druckt) .unten, html:not(.druckt) .flaechen-werkzeuge { display: none !important; }

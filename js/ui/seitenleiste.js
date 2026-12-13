@@ -47,8 +47,10 @@ function eigenschaften() {
   const f = el.eigenschaften; f.innerHTML = '';
   const bt = gewaehlteBauteile(), dr = Z.s.draehte.filter((d) => Z.auswahl.has(d.id));
   if (!bt.length && !dr.length) {
-    f.innerHTML = `<label class="feld"><span>${t('schaltungTitel')}</span><input type="text" class="titel" value="${schuetze(Z.s.titel ?? '')}"></label><p class="leise">${t('nichtsGewaehlt')}</p>`;
-    f.querySelector('.titel').addEventListener('change', (e) => aendere((s) => { s.titel = e.target.value; }, { neuBauen: false }));
+    f.innerHTML = `<label class="feld"><span>${t('schaltungTitel')}</span><input type="text" class="titel" value="${schuetze(Z.s.titel ?? '')}"></label>
+      <label class="feld"><span>${t('beschreibung')}</span><textarea class="beschreibung" rows="4">${schuetze(Z.s.beschreibung ?? '')}</textarea></label><p class="leise">${t('nichtsGewaehlt')}</p>`;
+    f.querySelector('.titel').addEventListener('change', (e) => { aendere((s) => { s.titel = e.target.value; }, { neuBauen: false }); melde('datei'); });
+    f.querySelector('.beschreibung').addEventListener('change', (e) => aendere((s) => { s.beschreibung = e.target.value.trim() || undefined; if (!s.beschreibung) delete s.beschreibung; }, { neuBauen: false }));
     return;
   }
   const reihe = document.createElement('div'); reihe.className = 'knopfreihe';
@@ -120,7 +122,8 @@ function paramFeld(b, def, pd) {
     inp.addEventListener('focus', () => inp.select());
     let rg = null;
     if (pd.regler) {
-      const lo = pd.min ?? 0, hi = pd.max ?? Math.max(1, 2 * Math.abs(pd.std));
+      const weit = 2 * Math.abs(Number(v) || 0);                         // Bereich wächst mit, wenn das Beispiel einen größeren Wert mitbringt
+      const lo = pd.min == null ? 0 : Math.min(pd.min, -weit), hi = Math.max(pd.max ?? Math.max(1, 2 * Math.abs(pd.std)), weit);
       rg = document.createElement('input'); rg.type = 'range'; rg.min = lo; rg.max = hi; rg.step = (hi - lo) / 200; rg.value = v; rg.className = 'regler';
       rg.setAttribute('aria-label', nam(pd.name));
       let gemerkt = false;
@@ -144,12 +147,12 @@ function messwerte() {
   f.innerHTML = messwertTabelle();
   f.querySelectorAll('tr[data-id]').forEach((tr) => tr.addEventListener('click', () => waehle([tr.dataset.id])));
 }
-export function messwertTabelle() {
+// Messwerte als Daten (auch für Export und PDF): { spalten: [[Kopf, Schlüssel, Einheit], …], zeilen: [{ b, z }], hinweis } oder null
+export function messwertDaten() {
   const sim = Z.sim, sp = aktuelleSprache();
-  if (!sim) return `<p class="leise">${t('keineMesswerte')}</p>`;
+  if (!sim) return null;
   const max = groesstwerte(sim, Z.s, katalog);
-  const wechsel = sim.modus === 'wechsel', f = (v, e, g) => (v == null ? '–' : fmt(istRest(v, max[g]) ? 0 : v, e, 3, sp));
-  // Wechselstrom: zwei schmale Tabellen (Spannung, Strom, Winkel | Leistungen), damit nichts abgeschnitten wird
+  const wechsel = sim.modus === 'wechsel';
   const spalten = wechsel ? [[['U', 'U', 'V'], ['I', 'I', 'A'], ['φ', 'phi', '°']], [['P', 'P', 'W'], ['Q', 'Q', 'var'], ['S', 'S', 'VA'], ['cos φ', 'cos', '']]] : [[['U', 'U', 'V'], ['I', 'I', 'A'], ['P', 'P', 'W']]];
   const daten = []; let quelle = false, art = 'gleich';
   for (const b of Z.s.bauteile) {
@@ -157,11 +160,18 @@ export function messwertTabelle() {
     const z = zeile(sim, b, def); if (!z) continue;
     if (def.quelle) quelle = true; art = z.art; daten.push({ b, z });
   }
-  if (!daten.length) return `<p class="leise">${t('keineMesswerte')}</p>`;
-  const tabellen = spalten.map((sp_) => `<div class="tabelle-huelle"><table class="messwerte"><thead><tr><th>${t('mwBauteil')}</th>${sp_.map(([k]) => `<th>${k}</th>`).join('')}</tr></thead><tbody>`
-    + daten.map(({ b, z }) => `<tr data-id="${b.id}"${Z.auswahl.has(b.id) ? ' class="gewaehlt"' : ''}><th>${schuetze(b.name ?? '')}</th>${sp_.map(([, g, e]) => `<td>${g === 'cos' ? (z.cos == null ? '–' : fmt(z.cos, '', 3, sp)) : f(z[g], e, g)}</td>`).join('')}</tr>`).join('')
+  if (!daten.length) return null;
+  const wert = (z, g, e) => (g === 'cos' ? (z.cos == null ? '–' : fmt(z.cos, '', 3, sp)) : z[g] == null ? '–' : fmt(istRest(z[g], max[g]) ? 0 : z[g], e, 3, sp));
+  const hinweis = `${art === 'eff' ? t('mwEff') : art === 'augen' ? t('mwAugen') : ''} ${quelle ? t('mwHinweisQuelle') : ''}`.trim();
+  return { spalten, zeilen: daten, wert, hinweis };
+}
+export function messwertTabelle() {
+  const d = messwertDaten();
+  if (!d) return `<p class="leise">${t('keineMesswerte')}</p>`;
+  const tabellen = d.spalten.map((sp_) => `<div class="tabelle-huelle"><table class="messwerte"><thead><tr><th>${t('mwBauteil')}</th>${sp_.map(([k]) => `<th>${k}</th>`).join('')}</tr></thead><tbody>`
+    + d.zeilen.map(({ b, z }) => `<tr data-id="${b.id}"${Z.auswahl.has(b.id) ? ' class="gewaehlt"' : ''}><th>${schuetze(b.name ?? '')}</th>${sp_.map(([, g, e]) => `<td>${d.wert(z, g, e)}</td>`).join('')}</tr>`).join('')
     + '</tbody></table></div>').join('');
-  return tabellen + `<p class="leise klein">${art === 'eff' ? t('mwEff') : art === 'augen' ? t('mwAugen') : ''} ${quelle ? t('mwHinweisQuelle') : ''}</p>`;
+  return tabellen + `<p class="leise klein">${d.hinweis}</p>`;
 }
 
 // ------------------------------------------------------------ Steckbrief
@@ -172,7 +182,7 @@ const bauteilSteckbriefe = () => new Set(Object.values(katalog).map((d) => d.ste
 const sbText = (x) => x?.[aktuelleSprache()] ?? x?.de;
 export function zeigeSteckbrief(schluessel) { if (schluessel && steckbriefe[schluessel]) { sbAktuell = schluessel; steckbrief(); } }
 
-function steckbriefArtikel(k, ersatzTitel = '') {
+export function steckbriefArtikel(k, ersatzTitel = '') {
   const x = sbText(steckbriefe[k]); if (!x) return '';
   const teil = (f, titel, kl = '') => (x[f] ? `<h4>${t(titel)}</h4><p class="${kl}">${formel(x[f])}</p>` : '');
   return `<article class="steckbrief"><h3>${formel(x.titel ?? ersatzTitel)}</h3>${teil('was', 'sbWas')}${teil('formel', 'sbFormel', 'formel')}${teil('verhalten', 'sbVerhalten')}${teil('einsatz', 'sbEinsatz')}${teil('fehler', 'sbFehler')}</article>`;
@@ -222,12 +232,18 @@ function sbListe(ziel, offen = new Set()) {
 // ------------------------------------------------------------ Beispiele
 function beispiele() {
   const f = el.beispiele, mit = bereiche.filter((b) => b.beispiele?.length);
-  if (!mit.length) { f.innerHTML = `<p class="leise">${t('keineBeispiele')}</p>`; return; }
-  f.innerHTML = mit.map((ber) => `<details class="bereich"><summary>${schuetze(nam(ber.name))} <span class="zahl">${ber.beispiele.length}</span></summary>`
+  const kopf = `<div class="knopfreihe bib-einstieg"><button type="button" class="knopf haupt" data-bib-oeffnen>${symbol('buch')}<span>${t('bibOeffnen')}</span></button></div>`;
+  if (!mit.length) { f.innerHTML = kopf + `<p class="leise">${t('keineBeispiele')}</p>`; f.querySelector('[data-bib-oeffnen]').addEventListener('click', bibOeffnen); return; }
+  f.innerHTML = kopf + mit.map((ber) => `<details class="bereich"><summary>${schuetze(nam(ber.name))} <span class="zahl">${ber.beispiele.length}</span></summary>`
     + ber.beispiele.map((bsp) => `<div class="beispiel"><h4>${schuetze(nam(bsp.titel))}</h4>${bsp.text ? `<p>${formel(nam(bsp.text))}</p>` : ''}`
       + `${bsp.frage ? `<p class="frage"><strong>${t('frage')}:</strong> ${formel(nam(bsp.frage))}</p>` : ''}`
       + `<div class="knopfreihe"><button type="button" class="knopf" data-ber="${ber.id}" data-bsp="${schuetze(bsp.id)}">${t('bspLaden')}</button>`
       + (bsp.steckbrief && steckbriefe[bsp.steckbrief] ? `<button type="button" class="knopf" data-zeige-sb="${schuetze(bsp.steckbrief)}">${t('steckbrief')}</button>` : '') + '</div></div>').join('') + '</details>').join('');
   f.querySelectorAll('[data-zeige-sb]').forEach((k) => k.addEventListener('click', () => { if (gewaehlteBauteile().length) waehle([]); zeigeSteckbrief(k.dataset.zeigeSb); zeigeReiter('steckbrief'); }));
   f.querySelectorAll('[data-bsp]').forEach((k) => k.addEventListener('click', () => { if (ladeBeispiel(k.dataset.ber, k.dataset.bsp)) document.documentElement.removeAttribute('data-schublade'); }));
+  f.querySelector('[data-bib-oeffnen]').addEventListener('click', bibOeffnen);
+}
+function bibOeffnen() {
+  document.documentElement.removeAttribute('data-schublade');
+  import('./bibliothek.js').then((m) => m.oeffneBibliothek());
 }

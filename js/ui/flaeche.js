@@ -295,7 +295,7 @@ function kontext(e, bidVorgabe) {
 
 // ------------------------------------------------------------ Zeichnen
 // Drähte, die Strom führen: berührt der Draht Anschlüsse, entscheiden deren Bauteile; sonst sein Knoten
-function aktiveDraehte(aktivB) {
+export function aktiveDraehte(aktivB) {
   const r = new Set(), sim = Z.sim; if (!sim) return r;
   const pins = []; for (const b of Z.s.bauteile) { const def = katalog[b.typ]; if (def) for (const p of pinLage(b, def)) pins.push({ bid: b.id, q: [p.x, p.y], key: b.id + '.' + p.id }); }
   const gruppeAktiv = new Map();

@@ -7,7 +7,7 @@ import { t, aktuelleSprache } from './texte.js';
 import { schuetze } from './formel.js';
 import { zeigerVon, polar, leistung, normWinkel } from './messwerte.js';
 import { ausZeiger } from './aktionen.js';
-import { farben, bereite, schoenFein, textMitIndex, pfeilCanvas } from './diagramm.js';
+import { farben, bereite, schoenFein, textMitIndex, pfeilCanvas, umgeleitet } from './diagramm.js';
 import { zeigerZeit } from './oszi.js';
 import { groesstwerte, istRest } from './zeichnen.js';
 
@@ -49,7 +49,7 @@ function kopf() {
 }
 
 export function zeichneZeiger() {
-  if (!el.canvas || el.wurzel.closest('[hidden]')) return;
+  if (!el.canvas || (!umgeleitet() && el.wurzel.closest('[hidden]'))) return;
   const { ctx, w, h } = bereite(el.canvas), f = farben(), sp = aktuelleSprache(), gr = f.schriftGr, sim = Z.sim;
   if (!sim) { el.leer.textContent = t('simAus'); return; }
   if (sim.modus !== 'wechsel') { el.leer.textContent = t('zeigerNurWechsel'); return; }

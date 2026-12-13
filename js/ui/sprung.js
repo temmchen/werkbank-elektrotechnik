@@ -4,7 +4,7 @@ import { fmt } from '../core/einheit.js';
 import { Z, an } from './zustand.js';
 import { t, aktuelleSprache } from './texte.js';
 import { schuetze } from './formel.js';
-import { farben, bereite, schoen } from './diagramm.js';
+import { farben, bereite, schoen, umgeleitet } from './diagramm.js';
 
 let el = {};
 const aus = new Set();            // abgewählte Blöcke
@@ -26,7 +26,7 @@ function kopf() {
 }
 
 export function zeichneSprung() {
-  if (!el.canvas || el.wurzel.closest('[hidden]')) return;
+  if (!el.canvas || (!umgeleitet() && el.wurzel.closest('[hidden]'))) return;
   const { ctx, w, h } = bereite(el.canvas), f = farben(), sp = aktuelleSprache(), gr = f.schriftGr, sim = Z.sim;
   const alle = bloecke();
   el.leer.textContent = !alle.length ? t('keineBloecke') : !sim ? t('simAus') : '';

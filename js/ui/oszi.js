@@ -7,7 +7,7 @@ import { t, aktuelleSprache } from './texte.js';
 import { schuetze } from './formel.js';
 import { verlaufVon, einheitVon } from './messwerte.js';
 import { ausOszi } from './aktionen.js';
-import { farben, bereite, schoen, textMitIndex } from './diagramm.js';
+import { farben, bereite, schoen, textMitIndex, umgeleitet } from './diagramm.js';
 import { groesstwerte } from './zeichnen.js';
 
 const TEIL_X = 10, TEIL_Y = 8;
@@ -107,7 +107,7 @@ export function zeigerZeit() {
 }
 
 export function zeichneOszi() {
-  if (!el.canvas || el.wurzel.closest('[hidden]')) return;
+  if (!el.canvas || (!umgeleitet() && el.wurzel.closest('[hidden]'))) return;
   const { ctx, w, h } = bereite(el.canvas), f = farben(), sp = aktuelleSprache(), gr = f.schriftGr;
   const d = standbild ?? daten();
   el.leer.textContent = !Z.sim && !standbild ? t('simAus') : !Z.oszi.length ? t('keinKanal') : '';

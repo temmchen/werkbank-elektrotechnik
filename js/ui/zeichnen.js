@@ -156,7 +156,7 @@ export function anzeigeOhneRest(text, max, sprache = 'de') {
   return Number.isFinite(v) && (v === 0 || istRest(v, max?.[g] ?? 0)) ? fmt(0, m[3], 3, sprache) : text;
 }
 
-// opt: { sim, sprache, auswahl:Set, aktivB:Set(bid), aktivD:Set(did), farbeD:Map(did→Farbe), offen:Set('bid.pin'), pins:bool, exportiert:bool }
+// opt: { sim, sprache, ohneWerte:bool (keine Werte/Anzeigen neben den Zeichen), auswahl:Set, aktivB:Set(bid), aktivD:Set(did), farbeD:Map(did→Farbe), offen:Set('bid.pin'), pins:bool, exportiert:bool }
 export function schaltungSvg(s, katalog, opt = {}) {
   const { sim = null, sprache = 'de', auswahl = new Set(), aktivB = new Set(), aktivD = new Set(), farbeD = new Map(), offen = new Set() } = opt;
   let draehte = '', bauteile = '', punkte = '', pins = '';
@@ -178,7 +178,7 @@ export function schaltungSvg(s, katalog, opt = {}) {
     const kl = 'bt' + (auswahl.has(b.id) ? ' gewaehlt' : '') + (aktivB.has(b.id) ? ' aktiv' : '') + (def.bedien ? ' bedienbar' : '') + (def.deko ? ' deko' : '');
     const zeilen = [];
     if (!def.ohneName && b.name) zeilen.push({ text: b.name, kl: 'name', w: textBreite(b.name, gr, true) });
-    if (sim && def.anzeige) {
+    if (opt.ohneWerte) { /* nur Namen */ } else if (sim && def.anzeige) {
       let a = ''; try { a = anzeigeOhneRest(def.anzeige(b, sim, sprache) ?? '', max, sprache); } catch { a = ''; }
       // Breite mit mindestens acht Zeichen schätzen, damit die Lage beim Wechsel der Ziffern nicht springt
       if (a) zeilen.push({ text: a, kl: 'anzeige', w: Math.max(textBreite(a, gr, true), textBreite('00,00 mA', gr, true)) });
