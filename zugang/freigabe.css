@@ -25,7 +25,7 @@ button.leise { background: none; color: var(--blau); text-decoration: underline;
 .zeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .zeile > .wachsen { flex: 1; min-width: 8em; }
 label { display: block; font-weight: 600; margin: 10px 0 4px; font-size: 15px; }
-input { width: 100%; font: inherit; padding: 10px; border: 2px solid var(--rand); border-radius: 10px; background: var(--karte); color: var(--text); }
+input, select { width: 100%; font: inherit; padding: 10px; border: 2px solid var(--rand); border-radius: 10px; background: var(--karte); color: var(--text); }
 .hinweis { color: var(--grau); font-size: 14px; margin: 6px 0; }
 .meldung { min-height: 1.3em; margin: 10px 2px 0; font-weight: 600; }
 .meldung.fehler { color: var(--rot); }
@@ -46,6 +46,7 @@ input { width: 100%; font: inherit; padding: 10px; border: 2px solid var(--rand)
 .marke.wartet { background: #ffb300; }
 .marke.frei, .marke.offen { background: #c8e6c9; }
 .marke.abgelehnt, .marke.gesperrt, .marke.beendet, .marke.abgelaufen { background: #ffcdd2; }
+.marke.software { background: transparent; color: var(--text); border: 1px solid var(--rand); }
 .gaeste { list-style: none; margin: 8px 0 0; padding: 0; }
 .gaeste li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px dashed var(--rand); }
 .gaeste li .name { flex: 1; min-width: 6em; font-weight: 600; overflow-wrap: anywhere; }

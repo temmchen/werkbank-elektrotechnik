@@ -352,3 +352,34 @@ test('Tor: Antrag abgelehnt → Maske „start“ mit Hinweis; verfallen; gesper
   await antragStellen(w.umg(), 'Ina Probe', 'passwort-123');
   assert.equal((await w.zugang(`http://127.0.0.1:8000/?einladung=${'C'.repeat(22)}`)).maske.zustand, 'name');
 });
+
+// ------------------------------------------------------------------ Software je Zugang (Dienst 1.3.0)
+
+test('Tor: sendet software "elektrotechnik"; Zugang nur für Smarthome → Meldung „software“, Zeichen danach entfernt', async () => {
+  const w = welt();
+  const sitzung = await lehrerEinrichten(w);
+  entfernen('zeichen');
+  const koerper = [];
+  const holen = w.holen;
+  w.holen = async (url, init = {}) => { if (init.body) koerper.push(JSON.parse(init.body)); return holen(url, init); };
+  const neu = await verwalte(w, sitzung, 'lizenz-neu', { name: 'Lena Muller', art: 'schueler', bis: '2027-07-15', software: ['smarthome'] });
+  koerper.length = 0;
+  assert.deepEqual(await zugangAnmelden(w.umg(), 'lena.muller', neu.passwort), { fehler: 'software' });
+  assert.equal(koerper[0].software, 'elektrotechnik');
+  assert.ok(TEXTE.de.software && TEXTE.fr.software);
+  assert.equal(lesen('zeichen'), null);
+
+  // Beide Softwaren: Anmeldung geht; danach nur Smarthome → beim nächsten Start Maske mit Meldung
+  await verwalte(w, sitzung, 'lizenz-aendern', { lizenz: neu.lizenz.id, software: ['elektrotechnik', 'smarthome'] });
+  assert.equal((await zugangAnmelden(w.umg(), 'lena.muller', neu.passwort)).ok, true);
+  await verwalte(w, sitzung, 'lizenz-aendern', { lizenz: neu.lizenz.id, software: ['smarthome'] });
+  koerper.length = 0;
+  const r = await entscheide(w.umg());
+  assert.deepEqual(r, { maske: { zustand: 'zugang', kennung: 'lena.muller', grund: 'software' } });
+  assert.equal(koerper[0].software, 'elektrotechnik');
+  assert.equal(lesen('zeichen'), null);
+
+  // Einladung nur für Smarthome: Anfrage aus der Werkbank wird abgewiesen
+  const e = (await verwalte(w, sitzung, 'einladung-neu', { bezeichnung: '1BAT', bis: '2027-02-01', software: 'smarthome' })).einladung;
+  assert.deepEqual(await anfrageSenden(w.umg(), e.code, 'Mia'), { zustand: 'fehler', fehler: 'software' });
+});

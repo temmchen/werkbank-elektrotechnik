@@ -407,13 +407,14 @@ test('Name mit HTML wird entschärft (abgelehnt); Regeln für den Anzeigenamen',
   assert.ok(!u.ablage.alsText().includes('<'), 'nichts mit spitzen Klammern gespeichert');
 });
 
-test('Datenhaltung: Gast enthält nur Name, Einladung, Gerätekennung, Zeiten, Zustand (+ Hash des Abholschlüssels)', async () => {
+test('Datenhaltung: Gast enthält nur Name, Einladung, Gerätekennung, Zeiten, Zustand, Software (+ Hash des Abholschlüssels)', async () => {
   const u = umgebung();
   const { sitzung } = await einrichten(u);
   const e = await einladung(u, sitzung);
   const a = await anfrage(u, e.code, 'Lou');
   const g = u.ablage.daten.get(`gast:${a.daten.gast}`);
-  assert.deepEqual(Object.keys(g).sort(), ['einladung', 'erstellt', 'geaendert', 'geraet', 'id', 'name', 'schluessel', 'zustand']);
+  assert.deepEqual(Object.keys(g).sort(), ['einladung', 'erstellt', 'geaendert', 'geraet', 'id', 'name', 'schluessel', 'software', 'zustand']);
+  assert.deepEqual(g.software, ['elektrotechnik'], 'erbt die Software der Einladung');
   assert.notEqual(g.schluessel, a.daten.schluessel, 'Abholschlüssel nur als Hash');
   // Sitzungen nur als Hash
   assert.ok(!u.ablage.alsText().includes(sitzung));

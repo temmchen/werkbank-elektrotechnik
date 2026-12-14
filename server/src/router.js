@@ -120,13 +120,13 @@ async function verarbeite(request, env, zugang, ursprung, cors) {
   switch (pfad) {
     case '/api/gast/anfrage':
       await begrenzen('anfrage', 60, 'LIMIT_ANFRAGE');
-      return rufe('anfrage', { einladung: k.einladung, name: k.name, geraet: k.geraet });
+      return rufe('anfrage', { einladung: k.einladung, name: k.name, geraet: k.geraet, software: k.software });
     case '/api/gast/status':
       await begrenzen('status', 1200, 'LIMIT_STATUS');
-      return rufe('status', { gast: k.gast, schluessel: k.schluessel });
+      return rufe('status', { gast: k.gast, schluessel: k.schluessel, software: k.software });
     case '/api/zeichen/pruefen':
       await begrenzen('pruefen', 1200, 'LIMIT_PRUEFEN');
-      return rufe('zeichenPruefen', { zeichen: k.zeichen });
+      return rufe('zeichenPruefen', { zeichen: k.zeichen, software: k.software });
     case '/api/passkey/registrieren/optionen':
       await begrenzen('passkey', 30, 'LIMIT_PASSKEY');
       return rufe('registrierenOptionen', { einrichtung: k.einrichtung, sitzung: bearer(request) });
@@ -141,16 +141,16 @@ async function verarbeite(request, env, zugang, ursprung, cors) {
       return rufe('anmelden', { vorgang: k.vorgang, antwort: k.antwort, ursprung: webUrsprung(ursprung) });
     case '/api/lizenz/anmelden':
       await begrenzen('lizenz', 30, 'LIMIT_LIZENZ');
-      return rufe('lizenzAnmelden', { kennung: k.kennung, passwort: k.passwort });
+      return rufe('lizenzAnmelden', { kennung: k.kennung, passwort: k.passwort, software: k.software });
     case '/api/lage':
       await begrenzen('pruefen', 1200, 'LIMIT_PRUEFEN');
       return rufe('lage', {});
     case '/api/antrag/stellen':
       await begrenzen('antrag', 10, 'LIMIT_ANTRAG');
-      return rufe('antragStellen', { name: k.name, passwort: k.passwort, notiz: k.notiz });
+      return rufe('antragStellen', { name: k.name, passwort: k.passwort, notiz: k.notiz, software: k.software });
     case '/api/antrag/status':
       await begrenzen('status', 1200, 'LIMIT_STATUS');
-      return rufe('antragStatus', { antrag: k.antrag, schluessel: k.schluessel });
+      return rufe('antragStatus', { antrag: k.antrag, schluessel: k.schluessel, software: k.software });
     case '/api/app/koppeln':
       await begrenzen('koppeln', 10, 'LIMIT_KOPPELN');
       return rufe('koppeln', { code: k.code, geraet: k.geraet });

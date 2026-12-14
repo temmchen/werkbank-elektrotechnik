@@ -12,6 +12,10 @@
 //   konto:<id>   passkey:<credId>   sitzung:<hash>   vorgang:<id>   wartung → Zeitpunkt
 //   lizenz:<id>  lizenzname:<anmeldename> → id   app:<hash des App-Schlüssels>   koppeln:<hash des Codes>
 //   einstellung → { antraege }   (Zugänge mit Passwort, Anträge und Koppeln der iPhone-App: docs/LIZENZEN.md)
+//
+// Software (Dienst 1.3.0, docs/LIZENZEN.md › „Software je Zugang“): Einladungen, Gäste und Lizenzen tragen
+// `software` (Liste aus SOFTWARE). Fehlt das Feld (Altbestand), gilt nur 'elektrotechnik'. Die Web-Tore nennen ihre
+// Software bei jeder Prüfung; ohne Angabe gilt 'elektrotechnik'. Die Lehrkraft (Passkey, Verwaltung) hat alles.
 import {
   CODE, KENNUNG, anmeldenameAusName, gleichText, hash, kodiere, passwortErzeugen, passwortHash, passwortNormal,
   pruefeAnmeldename, pruefeBezeichnung, pruefeName, schuljahresende, tagesende, zahl, zifferncode, zufall,
@@ -46,6 +50,37 @@ const ERSATZ_SALZ = kodiere(new Uint8Array(16).fill(7));
 const ERSATZ_HASH = kodiere(new Uint8Array(32));
 
 const f = (fehler, status = 400) => ({ fehler, status });
+
+/** Bekannte Software in fester Reihenfolge. */
+export const SOFTWARE = Object.freeze(['elektrotechnik', 'smarthome']);
+const STANDARD_SOFTWARE = 'elektrotechnik';
+
+/** Software eines gespeicherten Eintrags (Einladung, Gast, Lizenz); ohne Feld (Altbestand) nur 'elektrotechnik'. */
+export function softwareVon(eintrag) {
+  const s = eintrag && Array.isArray(eintrag.software) ? eintrag.software : [];
+  const liste = SOFTWARE.filter((w) => s.includes(w));
+  return liste.length ? liste : [STANDARD_SOFTWARE];
+}
+
+/** Eingabe der Verwaltung (Text oder Liste) → Liste in fester Reihenfolge; fehlt sie → vorgabe; ungültig → null. */
+function softwareListe(wert, vorgabe) {
+  if (wert === undefined || wert === null) return vorgabe;
+  const roh = typeof wert === 'string' ? [wert] : wert;
+  if (!Array.isArray(roh) || !roh.length || roh.length > SOFTWARE.length * 2
+    || !roh.every((w) => typeof w === 'string' && SOFTWARE.includes(w))) return null;
+  return SOFTWARE.filter((w) => roh.includes(w));
+}
+
+/** Software, die ein Web-Tor nennt: fehlt sie → 'elektrotechnik' (veröffentlichte Werkbank); unbekannt → null. */
+function softwareDesTors(wert) {
+  if (wert === undefined || wert === null || wert === '') return STANDARD_SOFTWARE;
+  return typeof wert === 'string' && SOFTWARE.includes(wert) ? wert : null;
+}
+
+/** Software eines Gasts: eigene (geerbt bei der Anfrage), sonst die seiner Einladung. */
+function gastSoftware(gast, einladung) {
+  return gast && Array.isArray(gast.software) ? softwareVon(gast) : softwareVon(einladung);
+}
 
 export class Zugang {
   /**
@@ -140,8 +175,10 @@ export class Zugang {
   }
 
   /** Prüft ein Zeichen beim Start der Werkbank. Liefert bei Erfolg ein frisches Zeichen. */
-  async zeichenPruefen({ zeichen }) {
+  async zeichenPruefen({ zeichen, software }) {
     if (!this.signaturDa) return f('nicht_eingerichtet', 503);
+    const sw = softwareDesTors(software);
+    if (!sw) return f('software');
     const inhalt = await zeichenLesen(this.signatur, zeichen);
     if (!inhalt) return { gueltig: false, grund: 'form' };
     if (inhalt.bis <= this.uhr()) return { gueltig: false, grund: 'abgelaufen' };
@@ -154,6 +191,7 @@ export class Zugang {
       const l = KENNUNG.test(inhalt.k) ? await this.ablage.get(`lizenz:${inhalt.k}`) : null;
       if (!l || l.zustand !== 'aktiv' || l.pv !== inhalt.pv) return { gueltig: false, grund: 'widerrufen' };
       if (l.bis <= this.uhr()) return { gueltig: false, grund: 'abgelaufen' };
+      if (!softwareVon(l).includes(sw)) return { gueltig: false, grund: 'software' };
       return { gueltig: true, art: l.art, name: l.name, ...(await this.lizenzZeichen(l)) };
     }
     if (inhalt.a !== 'g') return { gueltig: false, grund: 'form' };
@@ -163,6 +201,7 @@ export class Zugang {
     if (!einladung) return { gueltig: false, grund: 'widerrufen' };
     const ez = this.einladungsZustand(einladung);
     if (ez === 'beendet' || ez === 'abgelaufen') return { gueltig: false, grund: 'einladung' };
+    if (!gastSoftware(gast, einladung).includes(sw)) return { gueltig: false, grund: 'software' };
     return { gueltig: true, art: 'gast', name: gast.name, ...(await this.gastZeichen(gast, einladung)) };
   }
 
@@ -177,8 +216,10 @@ export class Zugang {
   }
 
   /** Ein Gast fragt mit dem Code der Einladung, einem Anzeigenamen und seiner Gerätekennung an. */
-  async anfrage({ einladung: code, name, geraet }) {
+  async anfrage({ einladung: code, name, geraet, software }) {
     if (!this.signaturDa) return f('nicht_eingerichtet', 503);
+    const sw = softwareDesTors(software);
+    if (!sw) return f('software');
     await this.wartung();
     const e = await this.einladungZumCode(code);
     if (!e) return f('einladung', 404);
@@ -186,6 +227,7 @@ export class Zugang {
     if (ez === 'beendet') return f('einladung_beendet', 410);
     if (ez === 'abgelaufen') return f('einladung_abgelaufen', 410);
     if (ez === 'geschlossen') return f('einladung_geschlossen', 403);
+    if (!softwareVon(e).includes(sw)) return f('software', 403);
     if (!this.begrenzen('einladung', e.id, zahl(this.env.LIMIT_ANFRAGE_EINLADUNG, 120))) return f('zu_viele', 429);
     const sauber = pruefeName(name);
     if (!sauber) return f('name');
@@ -213,7 +255,7 @@ export class Zugang {
 
     const gast = {
       id: zufall(16), einladung: e.id, name: sauber, geraet, schluessel: await hash(schluessel),
-      zustand: 'wartet', erstellt: jetzt, geaendert: jetzt,
+      zustand: 'wartet', erstellt: jetzt, geaendert: jetzt, software: softwareVon(e), // erbt die Software der Einladung
     };
     await this.ablage.put(`gast:${gast.id}`, gast);
     await this.ablage.put(`geraet:${e.id}:${geraet}`, gast.id);
@@ -228,8 +270,10 @@ export class Zugang {
   }
 
   /** Das Gerät des Gasts fragt nach, ob entschieden wurde. */
-  async status({ gast: id, schluessel }) {
+  async status({ gast: id, schluessel, software }) {
     if (!this.signaturDa) return f('nicht_eingerichtet', 503);
+    const sw = softwareDesTors(software);
+    if (!sw) return f('software');
     if (typeof id !== 'string' || !KENNUNG.test(id) || typeof schluessel !== 'string' || schluessel.length > 100) return f('eingabe');
     const gast = await this.ablage.get(`gast:${id}`);
     if (!gast || !gleichText(gast.schluessel, await hash(schluessel))) return f('unbekannt', 404);
@@ -238,6 +282,7 @@ export class Zugang {
     const ez = this.einladungsZustand(e);
     if (ez === 'beendet') return f('einladung_beendet', 410);
     if (ez === 'abgelaufen') return f('einladung_abgelaufen', 410);
+    if (!gastSoftware(gast, e).includes(sw)) return f('software', 403);
     return this.gastAntwort(gast, e, null);
   }
 
@@ -429,9 +474,12 @@ export class Zugang {
       .sort((a, b) => b.erstellt - a.erstellt)
       .map((e) => ({
         id: e.id, code: e.code, bezeichnung: e.bezeichnung, bis: e.bis, hoechst: e.hoechst || null,
-        erstellt: e.erstellt, zustand: this.einladungsZustand(e),
+        erstellt: e.erstellt, zustand: this.einladungsZustand(e), software: softwareVon(e),
         gaeste: gaeste.filter((g) => g.einladung === e.id).sort((a, b) => a.erstellt - b.erstellt)
-          .map((g) => ({ id: g.id, name: g.name, zustand: g.zustand, erstellt: g.erstellt, geaendert: g.geaendert })),
+          .map((g) => ({
+            id: g.id, name: g.name, zustand: g.zustand, erstellt: g.erstellt, geaendert: g.geaendert,
+            software: gastSoftware(g, e),
+          })),
       }));
     const lizenzen = [...(await this.ablage.list({ prefix: 'lizenz:' })).values()]
       .sort((a, b) => a.name.localeCompare(b.name, 'de') || a.erstellt - b.erstellt)
@@ -446,9 +494,11 @@ export class Zugang {
     return { jetzt, schuljahresende: schuljahresende(jetzt), einladungen, offen, lizenzen, apps, antraege };
   }
 
-  async einladungNeu({ bezeichnung, bis, hoechst }) {
+  async einladungNeu({ bezeichnung, bis, hoechst, software }) {
     const b = pruefeBezeichnung(bezeichnung);
     if (!b) return f('bezeichnung');
+    const sw = softwareListe(software, [STANDARD_SOFTWARE]);
+    if (!sw) return f('software');
     let ende = tagesende(bis);
     const jetzt = this.uhr();
     if (!ende || ende <= jetzt) return f('bis');
@@ -459,10 +509,13 @@ export class Zugang {
       if (!Number.isInteger(h) || h < 1 || h > MAX_GAESTE_JE_EINLADUNG) return f('hoechst');
     }
     if ((await this.ablage.list({ prefix: 'einladung:' })).size >= MAX_EINLADUNGEN) return f('zu_viele_einladungen', 409);
-    const e = { id: zufall(16), code: zufall(16), bezeichnung: b, bis: ende, hoechst: h, offen: true, beendet: 0, erstellt: jetzt };
+    const e = {
+      id: zufall(16), code: zufall(16), bezeichnung: b, bis: ende, hoechst: h, offen: true, beendet: 0, erstellt: jetzt,
+      software: sw,
+    };
     await this.ablage.put(`einladung:${e.id}`, e);
     await this.ablage.put(`code:${e.code}`, e.id);
-    return { einladung: { id: e.id, code: e.code, bezeichnung: b, bis: ende, hoechst: h, zustand: 'offen' } };
+    return { einladung: { id: e.id, code: e.code, bezeichnung: b, bis: ende, hoechst: h, zustand: 'offen', software: sw } };
   }
 
   async einladungHolen(id) {
@@ -470,15 +523,25 @@ export class Zugang {
     return this.ablage.get(`einladung:${id}`);
   }
 
-  async einladungAendern({ einladung, aktion }) {
+  /** Aktion (schliessen | oeffnen | beenden) und/oder neue Software; die Gäste der Einladung erben die neue Software. */
+  async einladungAendern({ einladung, aktion, software }) {
+    const sw = softwareListe(software, null);
+    if (software !== undefined && software !== null && !sw) return f('software');
+    if (aktion === undefined && !sw) return f('eingabe');
+    if (aktion !== undefined && !['schliessen', 'oeffnen', 'beenden'].includes(aktion)) return f('eingabe');
     const e = await this.einladungHolen(einladung);
     if (!e) return f('unbekannt', 404);
     if (aktion === 'schliessen') e.offen = false;
     else if (aktion === 'oeffnen') { if (e.beendet) return f('einladung_beendet', 409); e.offen = true; }
     else if (aktion === 'beenden') { e.offen = false; e.beendet = e.beendet || this.uhr(); }
-    else return f('eingabe');
+    if (sw) {
+      e.software = sw;
+      for (const g of await this.gaesteListe()) {
+        if (g.einladung === e.id) await this.ablage.put(`gast:${g.id}`, { ...g, software: sw });
+      }
+    }
     await this.ablage.put(`einladung:${e.id}`, e);
-    return { ok: true, zustand: this.einladungsZustand(e) };
+    return { ok: true, zustand: this.einladungsZustand(e), software: softwareVon(e) };
   }
 
   /** Alle Gäste einer Einladung löschen (mitEinladung: auch die Einladung selbst). */
@@ -530,7 +593,7 @@ export class Zugang {
     return {
       id: l.id, name: l.name, art: l.art, kennung: l.kennung, bis: l.bis ?? null, zustand: this.lizenzZustand(l),
       erstellt: l.erstellt, geaendert: l.geaendert, zuletzt: l.zuletzt || null, anmeldungen: l.anmeldungen || 0,
-      notiz: l.notiz || null,
+      notiz: l.notiz || null, software: softwareVon(l),
     };
   }
 
@@ -567,10 +630,12 @@ export class Zugang {
     return (await this.ablage.get(`lizenz:${id}`)) || null;
   }
 
-  async lizenzNeu({ name, art, kennung, passwort, bis }) {
+  async lizenzNeu({ name, art, kennung, passwort, bis, software }) {
     const n = pruefeName(name, 40);
     if (!n) return f('name');
     if (!LIZENZ_ARTEN.has(art)) return f('art');
+    const sw = softwareListe(software, [STANDARD_SOFTWARE]);
+    if (!sw) return f('software');
     const ende = this.lizenzBis(bis);
     if (!ende) return f('bis');
     let k = null;
@@ -591,7 +656,7 @@ export class Zugang {
     const jetzt = this.uhr();
     const l = {
       id: zufall(16), name: n, art, kennung: k, bis: ende, zustand: 'aktiv', erstellt: jetzt, geaendert: jetzt,
-      zuletzt: null, anmeldungen: 0, salz: pw.salz, hash: pw.hash, pv: 1,
+      zuletzt: null, anmeldungen: 0, salz: pw.salz, hash: pw.hash, pv: 1, software: sw,
     };
     await this.ablage.put(`lizenz:${l.id}`, l);
     await this.ablage.put(`lizenzname:${k}`, l.id);
@@ -608,12 +673,13 @@ export class Zugang {
     return null;
   }
 
-  async lizenzAendern({ lizenz, name, art, bis, zustand }) {
-    let n, ende;
+  async lizenzAendern({ lizenz, name, art, bis, zustand, software }) {
+    let n, ende, sw;
     if (name !== undefined && !(n = pruefeName(name, 40))) return f('name');
     if (art !== undefined && !LIZENZ_ARTEN.has(art)) return f('art');
     if (bis !== undefined && !(ende = this.lizenzBis(bis))) return f('bis');
     if (zustand !== undefined && !LIZENZ_ZUSTAENDE.has(zustand)) return f('zustand');
+    if (software !== undefined && !(sw = softwareListe(software, null))) return f('software');
     const l = await this.lizenzHolen(lizenz);
     if (!l) return f('unbekannt', 404);
     // Freigeben eines Antrags (beantragt → aktiv/gesperrt): Ablauf ist Pflicht.
@@ -622,6 +688,7 @@ export class Zugang {
     if (art !== undefined) l.art = art;
     if (ende) l.bis = ende;
     if (zustand !== undefined) l.zustand = zustand;
+    if (sw) l.software = sw;
     l.geaendert = this.uhr();
     await this.ablage.put(`lizenz:${l.id}`, l);
     return { lizenz: this.lizenzAus(l) };
@@ -672,11 +739,13 @@ export class Zugang {
   }
 
   /** Anmeldung mit Anmeldename und Passwort (Werkbank). */
-  async lizenzAnmelden({ kennung, passwort }) {
+  async lizenzAnmelden({ kennung, passwort, software }) {
     if (!this.signaturDa) return f('nicht_eingerichtet', 503);
     if (typeof kennung !== 'string' || typeof passwort !== 'string' || kennung.length > 100 || passwort.length > 200) {
       return f('eingabe');
     }
+    const sw = softwareDesTors(software);
+    if (!sw) return f('software');
     await this.wartung();
     const schluessel = kennung.trim().toLowerCase();
     if (this.gesperrtWegenFehlern(schluessel)) return f('zu_viele', 429);
@@ -693,6 +762,8 @@ export class Zugang {
     const l = await this.lizenzHolen(gefunden.id); // nach der Rechnung frisch lesen
     if (!l || l.pv !== gefunden.pv) return f('anmeldung', 401);
     this.fehlversuche.delete(schluessel);
+    // Erst nach richtigem Passwort: Zugang gilt nicht für die Software dieses Tors.
+    if (!softwareVon(l).includes(sw)) return f('software', 403);
     if (l.zustand === 'beantragt') return f('wartet', 403);
     if (l.zustand === 'gesperrt') return f('gesperrt', 403);
     if (l.bis <= this.uhr()) return f('abgelaufen', 410);
@@ -784,7 +855,9 @@ export class Zugang {
   }
 
   /** Jemand ohne Zugang beantragt einen: Lizenz im Zustand „beantragt“ mit selbst gewähltem Passwort. */
-  async antragStellen({ name, passwort, notiz }) {
+  async antragStellen({ name, passwort, notiz, software }) {
+    const sw = softwareDesTors(software);
+    if (!sw) return f('software');
     if (!(await this.antraegeAn())) return f('aus', 403);
     await this.wartung();
     const n = pruefeName(name, 40);
@@ -809,7 +882,7 @@ export class Zugang {
     const l = {
       id: zufall(16), name: n, art: 'schueler', kennung: k, bis: null, zustand: 'beantragt', notiz: nz,
       erstellt: jetzt, geaendert: jetzt, zuletzt: null, anmeldungen: 0, salz: pw.salz, hash: pw.hash, pv: 1,
-      schluessel: sh,
+      schluessel: sh, software: [sw], // Antrag gilt für die Software des Tors, an dem er gestellt wurde
     };
     await this.ablage.put(`lizenz:${l.id}`, l);
     await this.ablage.put(`lizenzname:${k}`, l.id);
@@ -817,8 +890,10 @@ export class Zugang {
   }
 
   /** Das Gerät des Antragstellers fragt nach, ob freigegeben wurde. */
-  async antragStatus({ antrag, schluessel }) {
+  async antragStatus({ antrag, schluessel, software }) {
     if (!this.signaturDa) return f('nicht_eingerichtet', 503);
+    const sw = softwareDesTors(software);
+    if (!sw) return f('software');
     if (typeof antrag !== 'string' || !KENNUNG.test(antrag) || typeof schluessel !== 'string' || schluessel.length > 100) {
       return f('eingabe');
     }
@@ -830,6 +905,8 @@ export class Zugang {
     const zustand = this.lizenzZustand(l);
     const aus = { zustand, kennung: l.kennung, name: l.name };
     if (zustand !== 'aktiv') return aus;
+    // Freigegeben, aber nicht für diese Software: kein Zeichen, der Abholschlüssel bleibt gültig.
+    if (!softwareVon(l).includes(sw)) return { ...aus, zustand: 'software' };
     l.zuletzt = this.uhr();
     l.anmeldungen = (l.anmeldungen || 0) + 1;
     // Der Abholschlüssel gilt genau einmal: danach zählen nur noch Anmeldename und Passwort

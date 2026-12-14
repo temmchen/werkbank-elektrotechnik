@@ -54,9 +54,21 @@ function sitzung() {
   return s && s.server === server && s.bis > Date.now() ? s.sitzung : null;
 }
 
-/** Werkbank-Adresse der Einladung: …/index.html?einladung=<code> (neben dem Ordner zugang/). */
-function einladungsAdresse(code) {
-  const u = new URL('../index.html', location.href);
+/** Seite der Smarthome-Werkstatt (gleicher Ursprung temmchen.github.io). */
+const WERKSTATT = 'https://temmchen.github.io/smarthome-werkstatt/';
+
+/** Software einer Einladung (Dienst 1.3.0); ohne Feld (älterer Dienst) Elektrotechnik. */
+function softwareVon(e) {
+  const s = e && Array.isArray(e.software) ? e.software : [];
+  return s.length ? s : ['elektrotechnik'];
+}
+
+/**
+ * Adresse der Einladung: Werkbank …/index.html?einladung=<code> (neben dem Ordner zugang/); gilt die Einladung nur
+ * für Smarthome, die Werkstatt …/smarthome-werkstatt/?einladung=<code>.
+ */
+function einladungsAdresse(code, software = ['elektrotechnik']) {
+  const u = new URL(software.includes('elektrotechnik') ? new URL('../index.html', location.href) : WERKSTATT);
   u.search = '';
   u.hash = '';
   u.searchParams.set('einladung', code);
@@ -372,6 +384,10 @@ function neuesFormular() {
   const bis = el('input', { id: 'bis', type: 'date', min: isoTag(Date.now()), max: isoTag(ende) });
   bis.value = isoTag(Math.min(Date.now() + 7 * 86_400_000, ende));
   const hoechst = el('input', { id: 'hoechst', type: 'number', min: '1', max: '300', inputmode: 'numeric' });
+  const software = el('select', { id: 'software' },
+    el('option', { value: 'elektrotechnik', text: t('sw_elektrotechnik'), id: 'sw-et' }),
+    el('option', { value: 'smarthome', text: t('sw_smarthome'), id: 'sw-sh' }),
+    el('option', { value: 'beide', text: t('sw_beide'), id: 'sw-beide' }));
   const anlegen = el('button', { class: 'haupt', type: 'submit', text: t('anlegen'), id: 'anlegen' });
   const formular = el('form', { class: 'karte', id: 'abschnitt-form' },
     el('h2', { text: t('neueEinladung'), id: 'form-titel' }),
@@ -379,6 +395,7 @@ function neuesFormular() {
     el('div', { class: 'zeile' },
       el('div', { class: 'wachsen' }, el('label', { for: 'bis', text: t('ablauf'), id: 'l-bis' }), bis),
       el('div', { class: 'wachsen' }, el('label', { for: 'hoechst', text: t('hoechst'), id: 'l-hoechst' }), hoechst)),
+    el('label', { for: 'software', text: t('softwareWahl'), id: 'l-software' }), software,
     el('p', { class: 'hinweis', id: 'ende-hinweis' }),
     el('div', { class: 'zeile' }, anlegen));
   formular.addEventListener('submit', async (ev) => {
@@ -390,7 +407,8 @@ function neuesFormular() {
     const h = hoechst.value.trim();
     if (h && !(Number.isInteger(Number(h)) && Number(h) >= 1 && Number(h) <= 300)) return melde(t('hoechstFehler'), true);
     anlegen.disabled = true;
-    const r = await verwaltung('einladung-neu', { bezeichnung: b, bis: bis.value, hoechst: h ? Number(h) : null });
+    const sw = software.value === 'beide' ? ['elektrotechnik', 'smarthome'] : [software.value];
+    const r = await verwaltung('einladung-neu', { bezeichnung: b, bis: bis.value, hoechst: h ? Number(h) : null, software: sw });
     anlegen.disabled = false;
     if (!r) return;
     bezeichnung.value = '';
@@ -409,6 +427,10 @@ function formularTexte() {
   $('l-bezeichnung').textContent = t('bezeichnung');
   $('l-bis').textContent = t('ablauf');
   $('l-hoechst').textContent = t('hoechst');
+  $('l-software').textContent = t('softwareWahl');
+  $('sw-et').textContent = t('sw_elektrotechnik');
+  $('sw-sh').textContent = t('sw_smarthome');
+  $('sw-beide').textContent = t('sw_beide');
   $('anlegen').textContent = t('anlegen');
   $('weiter').textContent = t('weitererPasskey');
   appTexte();
@@ -450,8 +472,11 @@ function zeichneEinladung(e, offen) {
     ));
   }
   const kopf = `${e.bezeichnung}`;
+  const sw = softwareVon(e);
+  const swText = sw.length > 1 ? t('sw_beide') : t(`sw_${sw[0]}`);
   return el('div', { class: 'einladung' },
-    el('h3', {}, document.createTextNode(kopf), el('span', { class: `marke ${e.zustand}`, text: t(`ez_${e.zustand}`) })),
+    el('h3', {}, document.createTextNode(kopf), el('span', { class: `marke ${e.zustand}`, text: t(`ez_${e.zustand}`) }),
+      el('span', { class: 'marke software', text: swText })),
     el('p', { class: 'hinweis', text: `${t('bis')} ${datum(e.bis)} · ${zaehlung}${e.hoechst ? ` / ${e.hoechst}` : ''} ${t('zustand_frei')}` }),
     knoepfe,
     el('details', { 'data-id': e.id, open: offen }, el('summary', { text: `${t('gaeste')} (${e.gaeste.length})` }), gaeste),
@@ -472,8 +497,9 @@ async function loeschen(aktion, body, frage) {
 
 function zeigeQr(e) {
   qrEinladung = e;
-  const adresse = einladungsAdresse(e.code);
-  $('qr-titel').textContent = `${t('titel')} – ${e.bezeichnung}`;
+  const sw = softwareVon(e);
+  const adresse = einladungsAdresse(e.code, sw);
+  $('qr-titel').textContent = `${sw.includes('elektrotechnik') ? t('titel') : t('sw_smarthome')} – ${e.bezeichnung}`;
   // Das SVG entsteht nur aus der eigenen Matrix (keine fremden Zeichen darin).
   $('qr-bild').innerHTML = qrSvg(qrMatrix(adresse), { beschriftung: 'QR-Code' });
   $('qr-hinweis').textContent = t('scannen');

@@ -1,0 +1,63 @@
+WERKBANK ELEKTROTECHNIK – Stick-Fassung
+=======================================
+
+DEUTSCH
+
+Starten
+  Doppelklick auf „Werkbank-Elektrotechnik.html“. Die Werkbank öffnet
+  sich im Browser. Kein Internet, keine Anmeldung, keine Installation.
+  Am besten mit Edge oder Chrome (Windows) bzw. Chrome oder Safari (Mac).
+  Firefox geht auch; dort wird beim Speichern heruntergeladen.
+
+Schaltungen auf dem Stick sichern
+  Die Werkbank merkt sich die letzte Schaltung und „Meine Schaltungen“
+  im Browser DIESES Rechners. Schul-PCs löschen das oft beim Abmelden.
+  Darum: Datei › „Speichern“ (Strg+S) und die .wbe-Datei direkt auf dem
+  Stick ablegen. In Firefox/Safari wird sie heruntergeladen – danach aus
+  dem Download-Ordner auf den Stick ziehen.
+  Bilder und Blätter (PNG, SVG, PDF) über „Exportieren“ (Strg+E); sie
+  landen im Download-Ordner.
+
+Schaltung wieder öffnen
+  Werkbank starten, „Öffnen …“ (Strg+O) und die .wbe-Datei wählen –
+  oder die Datei einfach aufs Fenster ziehen.
+
+Datenschutz
+  Nichts geht ins Internet. Die Schaltungen bleiben auf diesem Rechner
+  und in den Dateien, die Sie selbst sichern.
+
+Nicht auf dem Stick: automatische Aktualisierung. Neue Fassungen gibt es
+nur in der Internet-Fassung (mit Anmeldung):
+https://temmchen.github.io/werkbank-elektrotechnik/
+
+
+FRANÇAIS
+
+Démarrer
+  Double-cliquer sur « Werkbank-Elektrotechnik.html ». L’atelier s’ouvre
+  dans le navigateur. Ni Internet, ni connexion, ni installation.
+  De préférence avec Edge ou Chrome (Windows), Chrome ou Safari (Mac).
+  Firefox fonctionne aussi ; l’enregistrement s’y fait par
+  téléchargement.
+
+Enregistrer les schémas sur la clé
+  L’atelier garde le dernier schéma et « Mes schémas » dans le
+  navigateur de CET ordinateur. Les PC de l’école l’effacent souvent à
+  la déconnexion. Donc : Fichier › « Enregistrer » (Ctrl+S) et placer
+  le fichier .wbe directement sur la clé. Dans Firefox/Safari il est
+  téléchargé – le glisser ensuite du dossier de téléchargement sur la
+  clé.
+  Images et feuilles (PNG, SVG, PDF) via « Exporter » (Ctrl+E) ; elles
+  arrivent dans le dossier de téléchargement.
+
+Rouvrir un schéma
+  Lancer l’atelier, « Ouvrir … » (Ctrl+O) et choisir le fichier .wbe –
+  ou simplement glisser le fichier sur la fenêtre.
+
+Protection des données
+  Rien n’est envoyé sur Internet. Les schémas restent sur cet
+  ordinateur et dans les fichiers que vous enregistrez vous-même.
+
+Pas sur la clé : mise à jour automatique. Les nouvelles versions sont
+uniquement dans la version Internet (avec connexion) :
+https://temmchen.github.io/werkbank-elektrotechnik/

@@ -4,6 +4,8 @@ Die Werkbank liegt öffentlich auf GitHub Pages. Wer sie benutzen darf, entschei
 Einladung (QR-Code) hinein und werden einzeln zugelassen. Tom selbst meldet sich mit einem Passkey (Face ID) an.
 Dazu kommen feste Zugänge mit Anmeldename und Passwort, die Tom über die iPhone-App verwaltet: Vertrag in
 [`docs/LIZENZEN.md`](LIZENZEN.md) (seit Dienst-Fassung 1.1.0), dazu „Zugang beantragen“ mit Freigabe durch Tom (seit 1.2.0).
+Seit 1.3.0 gilt jeder Zugang je Software (Werkbank Elektrotechnik und/oder Werkstatt Smarthome Smartbuilding):
+[`docs/LIZENZEN.md` › „Software je Zugang“](LIZENZEN.md#software-je-zugang-dienst-130).
 
 **Ehrlicher Hinweis:** Das Repository ist öffentlich. Die Anmeldung schützt die gehostete Seite (wer sie im Browser
 öffnet, sieht ohne Zulassung nur die Anmeldemaske), nicht den Quelltext. Wer das Repository herunterlädt, kann die

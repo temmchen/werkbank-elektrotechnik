@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.11.1 – 14.12.2026
+
+- Zugänge je Software: Einladungen und Zugänge gelten für die Werkbank Elektrotechnik, für die Werkstatt Smarthome
+  Smartbuilding oder für beide (Dienst 1.3.0, `docs/LIZENZEN.md`). Die Freigabeseite zeigt die Software je Einladung und
+  lässt sie beim Anlegen wählen.
+- Werkzeug für die Stick-Fassung (`werkzeug/stick.mjs`): eine Datei ohne Anmeldung; sie liegt nicht im Repository.
+
 ## 0.11.0 – 13.12.2026
 
 - Bibliothek auf 580 Schaltungen erweitert: Dahlander, Steinmetz, Kondensatormotor, Anlaufüberbrückung, Phasenausfall,

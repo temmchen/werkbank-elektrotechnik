@@ -154,3 +154,70 @@ heißt: Lizenz gibt es nicht mehr. `uebersicht` liefert zusätzlich `antraege` (
 
 Webseite: Die Maske zeigt nach dem Absenden „Wartet auf Freigabe …“ samt Anmeldename („bitte merken“), fragt alle 4 s
 nach und öffnet die Werkbank nach der Freigabe von selbst; später geht die Anmeldung mit Anmeldename und Passwort.
+
+## Software je Zugang (Dienst 1.3.0)
+
+Derselbe Dienst bedient zwei Web-Apps auf demselben Ursprung `https://temmchen.github.io`: die **Werkbank
+Elektrotechnik** (`elektrotechnik`) und die **Werkstatt Smarthome Smartbuilding** (`smarthome`). Jeder Zugang gilt
+nur für die Software, die er nennt.
+
+- **Feld `software`** an Einladungen, Gästen, Lizenzen und Anträgen: Liste aus `"elektrotechnik"` und/oder
+  `"smarthome"`, im Dienst immer in dieser Reihenfolge und ohne Doppelte gespeichert. Fehlt das Feld (Altbestand vor
+  1.3.0), gilt `["elektrotechnik"]` – Altdaten müssen nicht angepasst werden.
+- **Lehrkraft** (Passkey-Zeichen `a: "l"`, Verwaltung mit Sitzung oder App-Schlüssel) hat immer alles; die
+  Verwaltung sieht und ändert alle Einträge beider Softwaren.
+- **Gäste erben** die Software ihrer Einladung bei der Anfrage. Ändert die Lehrkraft die Software einer Einladung,
+  bekommen alle ihre Gäste die neue Software. Gäste ohne eigenes Feld folgen der Einladung.
+- **Anträge** gelten für die Software des Tors, an dem sie gestellt wurden (`[software]`); beim Freigeben kann die
+  Lehrkraft `software` mitschicken.
+
+### Parameter der Web-Tore
+
+Die Tore senden bei `/api/zeichen/pruefen`, `/api/gast/anfrage`, `/api/gast/status`, `/api/lizenz/anmelden`,
+`/api/antrag/stellen` und `/api/antrag/status` zusätzlich `software` (ein Text). **Ohne `software` gilt
+`elektrotechnik`** – die veröffentlichte Werkbank läuft ohne Änderung weiter. Ein unbekannter Wert → `software` (400).
+
+| Pfad | Zugang enthält die Software nicht |
+| --- | --- |
+| `/api/zeichen/pruefen` | `{ gueltig: false, grund: "software" }` (Lizenz- und Gastzeichen; Lehrerzeichen immer gültig) |
+| `/api/lizenz/anmelden` | `software` 403 – erst nach richtigem Passwort (vorher wie bisher `anmeldung` 401); vor `wartet`/`gesperrt`/`abgelaufen` |
+| `/api/gast/anfrage` | `software` 403 (nach den Prüfungen der Einladung, bevor ein Gast entsteht) |
+| `/api/gast/status` | `software` 403 |
+| `/api/antrag/status` | freigegeben, aber nicht für diese Software: `{ zustand: "software", kennung, name }` ohne Zeichen; der Abholschlüssel bleibt gültig |
+
+### Verwaltung
+
+| Pfad | neu |
+| --- | --- |
+| `/api/verwaltung/einladung-neu` | `software?` (Text oder Liste; ohne Angabe `["elektrotechnik"]`); Antwort `einladung.software` |
+| `/api/verwaltung/einladung-aendern` | `{ einladung, aktion?, software? }` – mindestens eins von beiden; Antwort `{ ok, zustand, software }` |
+| `/api/verwaltung/lizenz-neu` | `software?` (ohne Angabe `["elektrotechnik"]`) |
+| `/api/verwaltung/lizenz-aendern` | `software?` |
+| `/api/verwaltung/uebersicht` | `software` an jeder Einladung, jedem Gast und jeder Lizenz |
+
+Ungültige `software` (leere Liste, unbekannter Wert, kein Text/keine Liste) → `software` (400). `offen` zählt wie
+bisher über beide Softwaren; die App zählt je Software selbst.
+
+### Webseiten
+
+- Werkbank (`js/zugang/tor.js`): sendet `software: "elektrotechnik"`; Meldung „Dieser Zugang gilt nicht für die
+  Werkbank Elektrotechnik“ (Textschlüssel `software`, DE/FR).
+- Freigabeseite (`zugang/`): beim Anlegen „Gilt für“ (Elektrotechnik, Smarthome, beide); je Einladung eine Marke mit
+  der Software; der QR-Code einer reinen Smarthome-Einladung führt zur Werkstatt
+  (`https://temmchen.github.io/smarthome-werkstatt/?einladung=<code>`).
+- Werkstatt (`smarthome-werkstatt/js/zugang/`): sendet `software: "smarthome"`, eigener Vorsatz in localStorage
+  (`smarthome-werkstatt.zugang.`), siehe dort `docs/ZUGANG.md`.
+
+### App „Werkbank-Zugänge“
+
+Beim Öffnen die Auswahl „Werkbank Elektrotechnik“ / „Smarthome Smartbuilding“ (je aktive Zugänge und offene
+Anfragen). In einer Software zeigen Zugänge, Anfragen und Einladungen nur Einträge, die diese Software enthalten;
+Neues bekommt diese Software (im Blatt umschaltbar auf „beide“). Links und QR-Codes führen zur Seite der Software:
+`https://temmchen.github.io/werkbank-elektrotechnik/` bzw. `https://temmchen.github.io/smarthome-werkstatt/`
+(`?zugang=<kennung>`, `?einladung=<code>`).
+
+### Inbetriebnahme
+
+Reihenfolge: Dienst 1.3.0 → Seiten (Werkbank, Werkstatt) → App. Der neue Dienst nimmt die alten Seiten und die alte
+App unverändert an (fehlendes `software` = Elektrotechnik). Die neue Werkstatt-Seite braucht den neuen Dienst; mit
+dem alten Dienst würde sie Elektrotechnik-Zugänge weiter einlassen (der alte Dienst kennt `software` nicht).
