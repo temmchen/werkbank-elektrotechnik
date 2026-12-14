@@ -22,6 +22,9 @@ Schaltung wieder öffnen
   Werkbank starten, „Öffnen …“ (Strg+O) und die .wbe-Datei wählen –
   oder die Datei einfach aufs Fenster ziehen.
 
+Handbuch
+  Das Handbuch (PDF) liegt im selben Ordner wie die Werkbank.
+
 Datenschutz
   Nichts geht ins Internet. Die Schaltungen bleiben auf diesem Rechner
   und in den Dateien, die Sie selbst sichern.
@@ -39,6 +42,9 @@ Démarrer
   De préférence avec Edge ou Chrome (Windows), Chrome ou Safari (Mac).
   Firefox fonctionne aussi ; l’enregistrement s’y fait par
   téléchargement.
+
+Manuel
+  Le manuel (PDF) se trouve dans le même dossier que l’atelier.
 
 Enregistrer les schémas sur la clé
   L’atelier garde le dernier schéma et « Mes schémas » dans le
