@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.11.2 – 14.12.2026
+
+- Französischer Name in der Anmeldemaske einheitlich „Atelier d’électrotechnique“.
+- Handbuch und Manuel als PDF unter `handbuch/`.
+
 ## 0.11.1 – 14.12.2026
 
 - Zugänge je Software: Einladungen und Zugänge gelten für die Werkbank Elektrotechnik, für die Werkstatt Smarthome

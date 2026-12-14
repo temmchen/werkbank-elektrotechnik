@@ -146,7 +146,7 @@ export const TEXTE = {
     unbekannt: 'Nicht mehr vorhanden.',
   },
   fr: {
-    titel: 'Établi électrotechnique',
+    titel: 'Atelier d’électrotechnique',
     sprache: 'DE',
     nurMitEinladung: 'Accès uniquement sur invitation. Scanne le code QR de ton enseignant·e.',
     nameFrage: 'Comment veux-tu t’appeler ?',
@@ -230,7 +230,7 @@ export const TEXTE = {
     bisFehler: 'Choisir une date dans le futur.',
     hoechstFehler: 'Nombre maximal : entier de 1 à 300 ou vide.',
     softwareWahl: 'Valable pour',
-    sw_elektrotechnik: 'Établi électrotechnique',
+    sw_elektrotechnik: 'Atelier d’électrotechnique',
     sw_smarthome: 'Smarthome Smartbuilding (atelier)',
     sw_beide: 'les deux (électrotechnique et Smarthome)',
     einladungen: 'Invitations',
