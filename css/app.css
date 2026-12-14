@@ -441,3 +441,6 @@ html[data-ziehen]::after { content: ''; position: fixed; inset: 8px; z-index: 40
   .vorschau-blatt svg { height: 38vh; }
   .vorschau-seiten[data-lage="quer"] .vorschau-blatt svg { height: auto; width: 100%; }
 }
+
+.hilfe-handbuch { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--linie, #8884); font-weight: 600; }
+.hilfe-handbuch a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

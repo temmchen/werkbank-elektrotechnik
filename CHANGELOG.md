@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.11.3 – 14.12.2026
+
+- Hilfe (?) führt zum Handbuch und zum Manuel (PDF).
+
 ## 0.11.2 – 14.12.2026
 
 - Französischer Name in der Anmeldemaske einheitlich „Atelier d’électrotechnique“.

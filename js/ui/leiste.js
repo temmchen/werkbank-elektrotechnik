@@ -119,6 +119,15 @@ function zeit() {
   if (z.textContent !== s) z.textContent = s;
 }
 
+// Handbuch als PDF: online im Ordner handbuch/, in der Stick-Fassung im selben Ordner wie die Datei
+function handbuchLinks() {
+  const ort = globalThis.__WERKBANK_STICK === true ? '' : 'handbuch/';
+  const fr = aktuelleSprache() === 'fr';
+  const paare = [['Handbuch-Werkbank-Elektrotechnik.pdf', fr ? 'Manuel en allemand (PDF)' : 'Handbuch (PDF)'], ['Manuel-Werkbank-Elektrotechnik.pdf', fr ? 'Manuel (PDF)' : 'Handbuch französisch (PDF)']];
+  if (fr) paare.reverse();
+  return paare.map(([d, n]) => `<a href="${ort}${d}" target="_blank" rel="noopener">${n}</a>`).join(' · ');
+}
+
 // Kurze eingebaute Hilfe: Bedienung in zehn Zeilen und die Tastenkürzel (Esc, Klick daneben oder ✕ schließt)
 export function zeigeHilfe() {
   if (document.querySelector('.hilfe-schleier')) return;
@@ -127,7 +136,8 @@ export function zeigeHilfe() {
   s.innerHTML = `<div class="hilfe" role="dialog" aria-modal="true" aria-labelledby="hilfe-titel">
     <button type="button" class="knopf klein zu" aria-label="${t('schliessen')}">${symbol('zu')}</button>
     <h2 id="hilfe-titel">${t('hilfeTitel')}</h2><ol>${zeilen.map((z) => `<li>${schuetze(z)}</li>`).join('')}</ol>
-    <h3>${t('kuerzel')}</h3><table>${kuerzel.map(([a, b]) => `<tr><td>${schuetze(a)}</td><td>${schuetze(b)}</td></tr>`).join('')}</table></div>`;
+    <h3>${t('kuerzel')}</h3><table>${kuerzel.map(([a, b]) => `<tr><td>${schuetze(a)}</td><td>${schuetze(b)}</td></tr>`).join('')}</table>
+    <p class="hilfe-handbuch">${handbuchLinks()}</p></div>`;
   const zu = () => { s.remove(); removeEventListener('keydown', taste, true); };
   const taste = (e) => { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); e.stopPropagation(); zu(); } };
   s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('.zu')) zu(); });
