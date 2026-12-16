@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.11.4 – 16.12.2026
+
+- Lizenz: alle Rechte vorbehalten, Nutzung nur mit einem erteilten Zugang (DE/FR, `LICENSE`).
+- Zugangsdienst 1.4.0: dritte Software „Digital-Werkstatt“; die Freigabeseite legt Einladungen auch für die
+  Digital-Werkstatt und für alle drei Softwaren an (QR-Code führt dann zur jeweiligen Seite).
+
 ## 0.11.3 – 14.12.2026
 
 - Hilfe (?) führt zum Handbuch und zum Manuel (PDF).

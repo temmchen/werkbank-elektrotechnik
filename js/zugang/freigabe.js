@@ -54,8 +54,9 @@ function sitzung() {
   return s && s.server === server && s.bis > Date.now() ? s.sitzung : null;
 }
 
-/** Seite der Smarthome-Werkstatt (gleicher Ursprung temmchen.github.io). */
+/** Seiten der anderen Softwaren (gleicher Ursprung temmchen.github.io). */
 const WERKSTATT = 'https://temmchen.github.io/smarthome-werkstatt/';
+const DIGITAL = 'https://temmchen.github.io/digital-werkstatt-schueler/';
 
 /** Software einer Einladung (Dienst 1.3.0); ohne Feld (älterer Dienst) Elektrotechnik. */
 function softwareVon(e) {
@@ -65,10 +66,11 @@ function softwareVon(e) {
 
 /**
  * Adresse der Einladung: Werkbank …/index.html?einladung=<code> (neben dem Ordner zugang/); gilt die Einladung nur
- * für Smarthome, die Werkstatt …/smarthome-werkstatt/?einladung=<code>.
+ * nicht für die Werkbank, die Seite der ersten genannten Software (…/smarthome-werkstatt/ bzw.
+ * …/digital-werkstatt-schueler/) mit ?einladung=<code>.
  */
 function einladungsAdresse(code, software = ['elektrotechnik']) {
-  const u = new URL(software.includes('elektrotechnik') ? new URL('../index.html', location.href) : WERKSTATT);
+  const u = new URL(software.includes('elektrotechnik') ? new URL('../index.html', location.href) : software[0] === 'digital' ? DIGITAL : WERKSTATT);
   u.search = '';
   u.hash = '';
   u.searchParams.set('einladung', code);
@@ -387,7 +389,9 @@ function neuesFormular() {
   const software = el('select', { id: 'software' },
     el('option', { value: 'elektrotechnik', text: t('sw_elektrotechnik'), id: 'sw-et' }),
     el('option', { value: 'smarthome', text: t('sw_smarthome'), id: 'sw-sh' }),
-    el('option', { value: 'beide', text: t('sw_beide'), id: 'sw-beide' }));
+    el('option', { value: 'digital', text: t('sw_digital'), id: 'sw-dg' }),
+    el('option', { value: 'beide', text: t('sw_beide'), id: 'sw-beide' }),
+    el('option', { value: 'alle', text: t('sw_alle'), id: 'sw-alle' }));
   const anlegen = el('button', { class: 'haupt', type: 'submit', text: t('anlegen'), id: 'anlegen' });
   const formular = el('form', { class: 'karte', id: 'abschnitt-form' },
     el('h2', { text: t('neueEinladung'), id: 'form-titel' }),
@@ -407,7 +411,7 @@ function neuesFormular() {
     const h = hoechst.value.trim();
     if (h && !(Number.isInteger(Number(h)) && Number(h) >= 1 && Number(h) <= 300)) return melde(t('hoechstFehler'), true);
     anlegen.disabled = true;
-    const sw = software.value === 'beide' ? ['elektrotechnik', 'smarthome'] : [software.value];
+    const sw = software.value === 'beide' ? ['elektrotechnik', 'smarthome'] : software.value === 'alle' ? ['elektrotechnik', 'smarthome', 'digital'] : [software.value];
     const r = await verwaltung('einladung-neu', { bezeichnung: b, bis: bis.value, hoechst: h ? Number(h) : null, software: sw });
     anlegen.disabled = false;
     if (!r) return;
@@ -430,7 +434,9 @@ function formularTexte() {
   $('l-software').textContent = t('softwareWahl');
   $('sw-et').textContent = t('sw_elektrotechnik');
   $('sw-sh').textContent = t('sw_smarthome');
+  $('sw-dg').textContent = t('sw_digital');
   $('sw-beide').textContent = t('sw_beide');
+  $('sw-alle').textContent = t('sw_alle');
   $('anlegen').textContent = t('anlegen');
   $('weiter').textContent = t('weitererPasskey');
   appTexte();
@@ -473,7 +479,7 @@ function zeichneEinladung(e, offen) {
   }
   const kopf = `${e.bezeichnung}`;
   const sw = softwareVon(e);
-  const swText = sw.length > 1 ? t('sw_beide') : t(`sw_${sw[0]}`);
+  const swText = sw.length > 2 ? t('sw_alle') : sw.length > 1 ? sw.map(x => t(`sw_${x}`)).join(' + ') : t(`sw_${sw[0]}`);
   return el('div', { class: 'einladung' },
     el('h3', {}, document.createTextNode(kopf), el('span', { class: `marke ${e.zustand}`, text: t(`ez_${e.zustand}`) }),
       el('span', { class: 'marke software', text: swText })),
@@ -499,7 +505,7 @@ function zeigeQr(e) {
   qrEinladung = e;
   const sw = softwareVon(e);
   const adresse = einladungsAdresse(e.code, sw);
-  $('qr-titel').textContent = `${sw.includes('elektrotechnik') ? t('titel') : t('sw_smarthome')} – ${e.bezeichnung}`;
+  $('qr-titel').textContent = `${sw.includes('elektrotechnik') ? t('titel') : t(`sw_${sw[0]}`)} – ${e.bezeichnung}`;
   // Das SVG entsteht nur aus der eigenen Matrix (keine fremden Zeichen darin).
   $('qr-bild').innerHTML = qrSvg(qrMatrix(adresse), { beschriftung: 'QR-Code' });
   $('qr-hinweis').textContent = t('scannen');
