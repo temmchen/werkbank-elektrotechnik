@@ -36,12 +36,17 @@ Reine Web-App ohne Build-Schritt, ohne fremde Pakete und ohne Verbindungen zu fr
 ersten Laden auch offline. Lokal starten: `python3 werkzeug/serve.py 8765`, dann `http://127.0.0.1:8765/`.
 Tests: `werkzeug/pruefen.sh`. Aufbau und Schnittstellen: `docs/PLAN.md`.
 
-Der Zugang zur gehosteten Seite kann auf eingeladene Personen beschränkt werden (`docs/ZUGANG.md`). Der Quelltext
-ist offen; die Anmeldung schützt die gehostete Seite, nicht den Code.
+Die gehostete Seite ist nur mit einem Zugang nutzbar: Einladung per QR-Code, Anmeldename und Passwort oder
+freigegebener Antrag (`docs/ZUGANG.md`, `docs/LIZENZEN.md`). Der Quelltext ist einsehbar, aber nicht frei
+(siehe Lizenz).
 
 ## Grenzen
 
 Lehrmodelle, keine Bauteil-Datenblätter: Dioden und Transistoren mit Knickkennlinie, MOSFET und IGBT als Schalter.
 Für die Auslegung echter Anlagen ist das Werkzeug nicht gedacht.
 
-Lizenz: MIT · © 2026 Tom Bleyer
+## Lizenz
+
+© 2026 Tom Bleyer – alle Rechte vorbehalten. Nutzung nur mit einem von Tom Bleyer erteilten Zugang; keine
+Vervielfältigung, Veränderung, Weitergabe oder eigenes Hosting ohne schriftliche Erlaubnis. Wortlaut (DE/FR):
+[LICENSE](LICENSE). Früher unter MIT veröffentlichte Stände bleiben unter MIT.

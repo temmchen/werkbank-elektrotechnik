@@ -1,21 +1,41 @@
-MIT License
+Werkbank Elektrotechnik
+© 2026 Tom Bleyer – Alle Rechte vorbehalten / Tous droits réservés
 
-© 2026 Tom Bleyer
+DEUTSCH
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Der Quelltext dieses Repositorys ist einsehbar, aber nicht frei. Ohne vorherige
+   schriftliche Erlaubnis von Tom Bleyer ist es nicht gestattet, die Software ganz
+   oder teilweise zu nutzen, zu vervielfältigen, zu verändern, zu veröffentlichen,
+   weiterzugeben, zu unterlizenzieren oder selbst zu hosten.
+2. Nutzen darf die Werkbank, wem Tom Bleyer einen Zugang (Lizenz) erteilt hat –
+   per Einladung, mit Anmeldename und Passwort oder als freigegebener Antrag –,
+   und zwar über die gehostete Seite oder die ihm ausgegebene Fassung, für den
+   Unterricht und das eigene Lernen, solange der Zugang gilt.
+3. Der Zugang ist persönlich und nicht übertragbar. Anmeldedaten dürfen nicht
+   weitergegeben werden.
+4. Die Software wird ohne Gewähr bereitgestellt. Sie ist ein Lehrmittel und nicht
+   für die Auslegung echter Anlagen gedacht. Eine Haftung ist, soweit gesetzlich
+   zulässig, ausgeschlossen.
+5. Stände, die früher unter der MIT-Lizenz veröffentlicht wurden, bleiben unter
+   dieser Lizenz; für alle späteren Stände gilt ausschließlich dieser Text.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+FRANÇAIS
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+1. Le code source de ce dépôt est consultable, mais il n'est pas libre. Sans
+   l'autorisation écrite préalable de Tom Bleyer, il est interdit d'utiliser, de
+   reproduire, de modifier, de publier, de diffuser, de sous-licencier ou
+   d'héberger le logiciel, en tout ou en partie.
+2. Peut utiliser l'atelier toute personne à qui Tom Bleyer a accordé un accès
+   (licence) – par invitation, avec identifiant et mot de passe ou par demande
+   acceptée –, via la page hébergée ou la version qui lui a été remise, pour
+   l'enseignement et son propre apprentissage, tant que l'accès est valable.
+3. L'accès est personnel et non transmissible. Les identifiants ne doivent pas
+   être communiqués à des tiers.
+4. Le logiciel est fourni sans garantie. C'est un outil pédagogique, non destiné
+   au dimensionnement d'installations réelles. Toute responsabilité est exclue
+   dans la mesure permise par la loi.
+5. Les versions publiées antérieurement sous licence MIT restent soumises à
+   cette licence ; toutes les versions ultérieures relèvent exclusivement du
+   présent texte.
+
+Kontakt / contact : über das Repository temmchen/werkbank-elektrotechnik
