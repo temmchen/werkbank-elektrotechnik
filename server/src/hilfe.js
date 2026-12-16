@@ -1,7 +1,7 @@
 // Kleine Helfer des Zugangs-Servers. Läuft im Worker und unter Node (Tests): nur Web-Standards, keine Pakete.
 // Nie Codes, Zeichen, Schlüssel oder IP-Adressen protokollieren.
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 
 const kodierer = new TextEncoder();
 

@@ -75,7 +75,7 @@ async function appKoppeln(u, sitzung, geraet) {
 // ------------------------------------------------------------------ Helfer
 
 test('Lizenz-Helfer: Version, Passwortform, Anmeldename aus dem Namen, Koppel-Code', () => {
-  assert.equal(VERSION, '1.3.0');
+  assert.equal(VERSION, '1.4.0');
   const gesehen = new Set();
   for (let i = 0; i < 300; i++) { const p = passwortErzeugen(); assert.match(p, PASSWORT_FORM); gesehen.add(p); }
   assert.equal(gesehen.size, 300);
@@ -518,7 +518,7 @@ test('Ohne Origin nur /api/app/koppeln und /api/verwaltung/*; alles andere weite
   assert.equal((await verwaltung(u, 'A'.repeat(43), 'uebersicht', {}, null)).status, 401);
   assert.equal((await verwaltung(u, s, 'uebersicht', {}, null)).status, 200);
   // Status ohne Origin weiter erlaubt; OPTIONS ohne Origin nicht
-  assert.equal((await u.api('GET', '/api/status', { ursprung: null })).daten.version, '1.3.0');
+  assert.equal((await u.api('GET', '/api/status', { ursprung: null })).daten.version, '1.4.0');
   assert.notEqual((await u.api('OPTIONS', '/api/app/koppeln', { ursprung: null })).status, 204);
 });
 

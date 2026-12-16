@@ -109,7 +109,7 @@ try {
 
   // Zugang mit Passwort
   const st = await (await fetch(basis + '/api/status')).json();
-  assert.equal(st.version, '1.3.0');
+  assert.equal(st.version, '1.4.0');
   const ln = await api('/api/verwaltung/lizenz-neu', { name: 'Marc Weber', art: 'schueler', bis: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) }, sitzung);
   assert.equal(ln.status, 200, JSON.stringify(ln.daten));
   assert.equal(ln.daten.lizenz.kennung, 'marc.weber');

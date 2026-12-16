@@ -1,5 +1,6 @@
-// Tests „Software je Zugang“ (Dienst 1.3.0, docs/LIZENZEN.md): Einladungen, Gäste, Zugänge und Anträge gelten je
-// Software ('elektrotechnik', 'smarthome'). Ohne Angabe des Tors gilt 'elektrotechnik', Altbestand ohne Feld ebenso.
+// Tests „Software je Zugang“ (Dienst 1.3.0, 'digital' seit 1.4.0, docs/LIZENZEN.md): Einladungen, Gäste, Zugänge und
+// Anträge gelten je Software ('elektrotechnik', 'smarthome', 'digital'). Ohne Angabe des Tors gilt 'elektrotechnik',
+// Altbestand ohne Feld ebenso.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bearbeite, aufrufAn } from '../server/src/router.js';
@@ -11,6 +12,7 @@ const URSPRUNG = 'http://localhost:8080';
 const EINRICHTUNG = 'test-einrichtung-nur-lokal';
 const ET = 'elektrotechnik';
 const SH = 'smarthome';
+const DI = 'digital';
 
 function umgebung() {
   let jetzt = Date.UTC(2026, 11, 14, 9, 0, 0);
@@ -54,10 +56,12 @@ const anfrage = (u, code, sw, name = 'Lea', g = geraet()) => u.api('/api/gast/an
 const gastStatus = (u, gast, schluessel, sw) => u.api('/api/gast/status', { body: mit({ gast, schluessel }, sw) });
 
 test('Software: Hilfen – feste Reihenfolge, Altbestand ohne Feld = nur Elektrotechnik', () => {
-  assert.deepEqual([...SOFTWARE], [ET, SH]);
+  assert.deepEqual([...SOFTWARE], [ET, SH, DI]);
   assert.deepEqual(softwareVon({}), [ET]);
   assert.deepEqual(softwareVon({ software: [] }), [ET]);
   assert.deepEqual(softwareVon({ software: [SH, ET, 'x'] }), [ET, SH]);
+  assert.deepEqual(softwareVon({ software: [DI, 'x', ET, SH] }), [ET, SH, DI]);
+  assert.deepEqual(softwareVon({ software: [DI] }), [DI]);
   assert.deepEqual(softwareVon(null), [ET]);
 });
 
@@ -209,9 +213,80 @@ test('Software: Antrag am Smarthome-Tor gilt für Smarthome; Freigabe nur für E
 
 test('Software: Lehrkraft (Passkey) hat immer alles', async () => {
   const { u, lehrerZeichen } = await bereit();
-  for (const sw of [undefined, ET, SH]) {
+  for (const sw of [undefined, ET, SH, DI]) {
     const r = await pruefen(u, lehrerZeichen, sw);
     assert.equal(r.daten.gueltig, true, String(sw));
     assert.equal(r.daten.art, 'lehrer');
   }
+});
+
+// ------------------------------------------------------------------ Digital-Werkstatt (Dienst 1.4.0)
+
+test('Digital: Zugang nur Digital – Anmeldung und Zeichen nur dort, dann alle drei, dann ohne Digital', async () => {
+  const { u, s } = await bereit();
+  const neu = await verwaltung(u, s, 'lizenz-neu', { name: 'Paul Hoffmann', art: 'schueler', bis: '2027-07-15', software: DI });
+  assert.equal(neu.status, 200, JSON.stringify(neu.daten));
+  assert.deepEqual(neu.daten.lizenz.software, [DI]);
+  const { id } = neu.daten.lizenz;
+  const pw = neu.daten.passwort;
+  assert.equal((await anmelden(u, 'paul.hoffmann', pw)).daten.fehler, 'software', 'Werkbank ohne Parameter');
+  assert.equal((await anmelden(u, 'paul.hoffmann', pw, ET)).daten.fehler, 'software');
+  assert.equal((await anmelden(u, 'paul.hoffmann', pw, SH)).daten.fehler, 'software');
+  const ok = await anmelden(u, 'paul.hoffmann', pw, DI);
+  assert.equal(ok.status, 200);
+  const { zeichen } = ok.daten;
+  assert.equal((await pruefen(u, zeichen, DI)).daten.gueltig, true);
+  for (const sw of [undefined, ET, SH]) assert.deepEqual((await pruefen(u, zeichen, sw)).daten, { gueltig: false, grund: 'software' });
+
+  const alle = await verwaltung(u, s, 'lizenz-aendern', { lizenz: id, software: [DI, SH, ET, DI] });
+  assert.deepEqual(alle.daten.lizenz.software, [ET, SH, DI], 'feste Reihenfolge, ohne Doppelte');
+  for (const sw of [undefined, ET, SH, DI]) assert.equal((await pruefen(u, zeichen, sw)).daten.gueltig, true, String(sw));
+  const ohne = await verwaltung(u, s, 'lizenz-aendern', { lizenz: id, software: [SH, ET] });
+  assert.deepEqual(ohne.daten.lizenz.software, [ET, SH]);
+  assert.deepEqual((await pruefen(u, zeichen, DI)).daten, { gueltig: false, grund: 'software' });
+  // Höchstlänge der Liste: dreifach doppelt (6) geht noch, 7 Einträge nicht
+  assert.equal((await verwaltung(u, s, 'lizenz-aendern', { lizenz: id, software: [ET, SH, DI, ET, SH, DI] })).status, 200);
+  const lang = await verwaltung(u, s, 'lizenz-aendern', { lizenz: id, software: [ET, SH, DI, ET, SH, DI, ET] });
+  assert.deepEqual([lang.status, lang.daten.fehler], [400, 'software']);
+  const fremd = await anmelden(u, 'paul.hoffmann', pw, 'Digital');
+  assert.deepEqual([fremd.status, fremd.daten.fehler], [400, 'software'], 'Großschreibung gilt nicht');
+});
+
+test('Digital: Einladung für Digital – Gast erbt, Übersicht zeigt die Software, Änderung auf Digital+Smarthome', async () => {
+  const { u, s } = await bereit();
+  const e = (await verwaltung(u, s, 'einladung-neu', { bezeichnung: '3TPEL Digital', bis: '2027-02-01', software: [DI] })).daten.einladung;
+  assert.deepEqual(e.software, [DI]);
+  assert.equal((await anfrage(u, e.code)).daten.fehler, 'software', 'Werkbank-Tor ohne Parameter');
+  assert.equal((await anfrage(u, e.code, SH)).daten.fehler, 'software');
+  const a = await anfrage(u, e.code, DI, 'Noah');
+  assert.equal(a.status, 200);
+  const ue = await verwaltung(u, s, 'uebersicht');
+  assert.deepEqual(ue.daten.einladungen[0].software, [DI]);
+  assert.deepEqual(ue.daten.einladungen[0].gaeste[0].software, [DI]);
+  await verwaltung(u, s, 'gast-setzen', { gast: a.daten.gast, zustand: 'frei' });
+  assert.equal((await gastStatus(u, a.daten.gast, a.daten.schluessel, ET)).status, 403);
+  const st = await gastStatus(u, a.daten.gast, a.daten.schluessel, DI);
+  assert.equal(st.daten.zustand, 'frei');
+  assert.equal((await pruefen(u, st.daten.zeichen, DI)).daten.gueltig, true);
+  assert.equal((await pruefen(u, st.daten.zeichen)).daten.grund, 'software');
+  const ae = await verwaltung(u, s, 'einladung-aendern', { einladung: e.id, software: [DI, SH] });
+  assert.deepEqual(ae.daten, { ok: true, zustand: 'offen', software: [SH, DI] });
+  assert.equal((await pruefen(u, st.daten.zeichen, SH)).daten.gueltig, true);
+  assert.equal((await pruefen(u, st.daten.zeichen, ET)).daten.grund, 'software');
+});
+
+test('Digital: Antrag am Digital-Tor gilt für Digital; Freigabe ohne Digital → Zustand „software“', async () => {
+  const { u, s } = await bereit();
+  await verwaltung(u, s, 'einstellung', { antraege: true });
+  const a = await u.api('/api/antrag/stellen', { body: { name: 'Emma Schmit', passwort: 'Mein Passwort 4', software: DI } });
+  assert.equal(a.status, 200, JSON.stringify(a.daten));
+  assert.deepEqual((await verwaltung(u, s, 'uebersicht')).daten.lizenzen[0].software, [DI]);
+  assert.equal((await anmelden(u, a.daten.kennung, 'Mein Passwort 4', DI)).daten.fehler, 'wartet');
+  const st = (sw) => u.api('/api/antrag/status', { body: mit({ antrag: a.daten.antrag, schluessel: a.daten.schluessel }, sw) });
+  await verwaltung(u, s, 'lizenz-aendern', { lizenz: a.daten.antrag, zustand: 'aktiv', bis: '2027-07-15', software: [SH] });
+  assert.equal((await st(DI)).daten.zustand, 'software');
+  await verwaltung(u, s, 'lizenz-aendern', { lizenz: a.daten.antrag, software: [SH, DI] });
+  const frei = await st(DI);
+  assert.equal(frei.daten.zustand, 'aktiv');
+  assert.equal((await pruefen(u, frei.daten.zeichen, DI)).daten.gueltig, true);
 });

@@ -13,7 +13,7 @@
 //   lizenz:<id>  lizenzname:<anmeldename> → id   app:<hash des App-Schlüssels>   koppeln:<hash des Codes>
 //   einstellung → { antraege }   (Zugänge mit Passwort, Anträge und Koppeln der iPhone-App: docs/LIZENZEN.md)
 //
-// Software (Dienst 1.3.0, docs/LIZENZEN.md › „Software je Zugang“): Einladungen, Gäste und Lizenzen tragen
+// Software (Dienst 1.3.0, 'digital' seit 1.4.0, docs/LIZENZEN.md › „Software je Zugang“): Einladungen, Gäste und Lizenzen tragen
 // `software` (Liste aus SOFTWARE). Fehlt das Feld (Altbestand), gilt nur 'elektrotechnik'. Die Web-Tore nennen ihre
 // Software bei jeder Prüfung; ohne Angabe gilt 'elektrotechnik'. Die Lehrkraft (Passkey, Verwaltung) hat alles.
 import {
@@ -51,8 +51,8 @@ const ERSATZ_HASH = kodiere(new Uint8Array(32));
 
 const f = (fehler, status = 400) => ({ fehler, status });
 
-/** Bekannte Software in fester Reihenfolge. */
-export const SOFTWARE = Object.freeze(['elektrotechnik', 'smarthome']);
+/** Bekannte Software in fester Reihenfolge (Werkbank Elektrotechnik, Werkstatt Smarthome, Digital-Werkstatt). */
+export const SOFTWARE = Object.freeze(['elektrotechnik', 'smarthome', 'digital']);
 const STANDARD_SOFTWARE = 'elektrotechnik';
 
 /** Software eines gespeicherten Eintrags (Einladung, Gast, Lizenz); ohne Feld (Altbestand) nur 'elektrotechnik'. */
