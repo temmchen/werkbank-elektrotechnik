@@ -2,7 +2,9 @@
 // eigene Anmeldemaske über die Seite, bis der Zugang frei ist. Liefert { frei, name }.
 //
 // Ablauf (docs/ZUGANG.md):
-//   - shared/zugang.json ohne Server-Adresse oder mit "aktiv": false (oder nicht ladbar, z. B. file://) → frei.
+//   - Der Aufruf aus VoltJournal braucht eine gültige, online bestätigte Freigabe für diese Werkstatt.
+//     Das Tor liest dafür keine lokalen Lizenzen und überschreibt sie auch nicht.
+//   - shared/zugang.json ohne Server-Adresse oder mit "aktiv": false (oder lokal nicht ladbar, z. B. file://) → frei.
 //   - Gespeichertes Zugangszeichen → beim Server prüfen (Widerruf wirkt sofort). Ohne Netz gilt ein früher
 //     bestätigtes Zeichen bis zu seinem Ablauf weiter.
 //   - Sonst: Mit ?einladung=<code> fragt die Maske nur einen Anzeigenamen, sendet die Anfrage und wartet auf die
@@ -11,6 +13,7 @@
 //     den Anmeldenamen vor; das Passwort steht nie in der Adresse.
 //   - Zugang beantragen (nur wenn /api/lage es meldet): Name + Passwort → wartet auf Freigabe (Nachfragen alle 4 s),
 //     danach frei; der Antrag steht wie die Gastanfrage im Speicher des Browsers.
+import { voltJournal } from './voltjournal.js';
 import { NetzFehler, ladeKonfig, rufe } from './api.js';
 import { entfernen, geraeteKennung, lesen, schreiben } from './ablage.js';
 import { passkeyAnmelden, passkeysMoeglich } from './passkey.js';
@@ -259,6 +262,8 @@ export async function pruefeZugang(opt = {}) {
   // Stick-Fassung (werkzeug/stick.mjs): ohne Server und ohne Anmeldung, kein Netzaufruf
   if (globalThis.__WERKBANK_STICK === true) return { frei: true, name: '' };
   const holen = opt.fetch ?? ((...a) => globalThis.fetch(...a));
+  const journal = await voltJournal(holen);
+  if (journal !== null) return { frei: journal, name: '' };
   const konfig = opt.konfig ?? await ladeKonfig(holen);
   if (!konfig.aktiv || !konfig.server) return { frei: true, name: '' };
   const umg = {

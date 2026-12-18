@@ -12,6 +12,24 @@ auch Digital-Werkstatt): [`docs/LIZENZEN.md` › „Software je Zugang“](LIZEN
 Werkbank lokal ohne Anmeldung starten. Geheim sind nur die Werte, die beim Worker liegen (`SIGNATUR`, `EINRICHTUNG`),
 und die Daten im Worker.
 
+## Aus VoltJournal öffnen
+
+Angemeldete Lehrkräfte wählen **Übersicht → Tools** oder **Aperçu → Outils**. Die gewählte
+Werkstatt öffnet sich ohne zweite Anmeldung. Wer die Seite direkt öffnet, nutzt weiterhin
+den regulären Zugang.
+
+Die Freigabe aus VoltJournal gilt nur für die gewählte Werkstatt. Sie bleibt im aktuellen
+Browser-Tab beim Neuladen erhalten, sofern der Browser Sitzungsspeicher erlaubt.
+Die Werkstätten teilen sich den Ursprung auf GitHub Pages. Ihre Freigaben werden deshalb
+je Werkstatt getrennt und serverseitig geprüft. Weder der persönliche Anmeldelink noch
+das Passwort gelangen in die Werkstatt. Die Freigabe gewährt keine Verwaltungsrechte.
+
+Der geöffnete Tab prüft die Freigabe bei der Rückkehr und im Vordergrund alle 45 Sekunden.
+Abmelden in VoltJournal oder eine Sperre beendet den Zugriff bei der nächsten Prüfung.
+Bei einem Netzausfall lässt sich die Prüfung im selben Tab wiederholen, ohne die
+laufende Schaltung neu zu laden. Der Zugang über VoltJournal erfordert eine Verbindung.
+Die eigenständige Stick-Fassung bleibt unverändert nutzbar.
+
 ## Teile
 
 | Teil | Ort | Aufgabe |
@@ -24,8 +42,9 @@ und die Daten im Worker.
 
 ## Ablauf
 
-1. **Aus oder an:** `tor.js` lädt `shared/zugang.json`. Ohne Server-Adresse, mit `"aktiv": false` oder wenn die Datei
-   nicht ladbar ist (z. B. `file://`), ist alles frei (Entwicklung und bis Tom veröffentlicht).
+1. **Aus oder an:** `tor.js` lädt `shared/zugang.json`. Mit `"aktiv": false` ist der Zugang frei.
+   Ist die Datei lokal nicht ladbar, bleibt die Entwicklung ohne Server möglich. Auf GitHub Pages bleibt bei
+   fehlender Einstellung der reguläre Zugangsdienst aktiv.
 2. **Tom richtet einmal seinen Passkey ein:** Freigabeseite → „Erst-Einrichtung“ → Einrichtungscode (Geheimnis
    `EINRICHTUNG`) → Face ID. Sobald ein Passkey besteht, ist dieser Weg gesperrt; weitere Passkeys (z. B. Mac) nur
    angemeldet über „Weiteren Passkey hinzufügen“.

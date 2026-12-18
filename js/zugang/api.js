@@ -3,18 +3,24 @@
 export class NetzFehler extends Error {}
 
 /**
- * Lädt die Einstellung { server, aktiv }. Schlägt das fehl (z. B. file://), gilt der Zugang als aus.
+ * Lädt die Einstellung { server, aktiv }. Schlägt das fehl (z. B. file://), gilt der Zugang nur lokal als aus.
  * @param basis  Adresse, gegen die "shared/zugang.json" aufgelöst wird (Standard: Wurzel der Werkbank)
  */
 export async function ladeKonfig(holen = globalThis.fetch, basis = new URL('../../', import.meta.url)) {
+  // Auf GitHub Pages darf ein fehlgeschlagener Abruf das Tor nicht abschalten.
+  const fallback = globalThis.location?.origin === 'https://temmchen.github.io'
+    ? { server: 'https://werkbank-zugang.temmchen.workers.dev', aktiv: true }
+    : { server: '', aktiv: false };
   try {
     const r = await holen(new URL('shared/zugang.json', basis), { cache: 'no-store' });
-    if (!r.ok) return { server: '', aktiv: false };
+    if (!r.ok) return fallback;
     const k = await r.json();
     const server = typeof k.server === 'string' ? k.server.trim().replace(/\/+$/, '') : '';
-    return { server: /^https?:\/\/[^\s]+$/.test(server) ? server : '', aktiv: k.aktiv === true };
+    const gueltig = /^https?:\/\/[^\s]+$/.test(server);
+    if (fallback.aktiv && (!gueltig || typeof k.aktiv !== 'boolean')) return fallback;
+    return { server: gueltig ? server : '', aktiv: k.aktiv === true };
   } catch {
-    return { server: '', aktiv: false };
+    return fallback;
   }
 }
 

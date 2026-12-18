@@ -368,6 +368,8 @@ function baueHtml() {
   html = html.replace(/^([ \t]*)<link rel="stylesheet" href="([^"]+)">\n/gm, (_, einzug, p) =>
     `${einzug}<style>/* ${p} */\n${sicherFuerHtml(cssMitDaten(lies(p).replace(/\r\n/g, '\n').replace(/\s+$/, ''), p), 'style')}\n${einzug}</style>\n`);
   // Modul-Skript → klassisches Skript am Ende von <body> (dann steht das DOM schon)
+  // Die Stick-Fassung erhält keine Anmeldedaten aus dem Browser.
+  html = html.replace(/^[ \t]*<script data-voltjournal>[\s\S]*?<\/script>\n/m, '');
   const skriptTag = /^[ \t]*<script type="module" src="([^"]+)"><\/script>\n/m;
   const m = skriptTag.exec(html);
   if (!m || m[1] !== EINSTIEG) fehler(`index.html: <script type="module" src="${EINSTIEG}"> fehlt`);
